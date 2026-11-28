@@ -612,9 +612,17 @@ class Worker {
 
 #if RC_FEAT_UNREAD
   // Unread's Mark all read, from one key press: every notification (mentions
-  // and Feed notices) in one call, then each unread conversation. Not retried.
+  // and Feed notices), calling read-all again while the API reports hasMore
+  // (5,000 a call, at most kReadAllCalls), then each unread conversation.
+  // Not retried.
   void markAllRead() {
-    ApiError e = api_.markAllNotificationsRead();
+    constexpr int kReadAllCalls = 10;
+    ApiError e;
+    bool more = true;
+    for (int i = 0; more && i < kReadAllCalls; ++i) {
+      e = api_.markAllNotificationsRead(more);
+      if (!e.ok()) break;
+    }
     if (e.ok()) {
       pendingMentions_.clear();
 #if RC_FEAT_ENTRIES

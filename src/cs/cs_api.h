@@ -72,8 +72,9 @@ class CsApi {
   // Unread notifications of the types the filter takes (ui/notice_text.h).
   ApiError mentions(std::vector<Mention>&, UnreadFilter filter);
   ApiError markNotificationRead(const std::string& id);
-  // POST /v1/notifications/read-all, once (up to 5,000 per call).
-  ApiError markAllNotificationsRead();
+  // POST /v1/notifications/read-all, once (up to 5,000 per call); hasMore
+  // when more are left for another call.
+  ApiError markAllNotificationsRead(bool& hasMore);
 
   // Feed. List cursors are "" at the end. `limit` is the page size.
   ApiError feed(const std::string& cursor, int limit, std::vector<Entry>&, std::string& next);

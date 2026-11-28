@@ -356,11 +356,14 @@ ApiError CsApi::markNotificationRead(const std::string& id) {
   return call("PATCH", "/v1/notifications/" + enc(id), "", r);
 }
 
-ApiError CsApi::markAllNotificationsRead() {
+ApiError CsApi::markAllNotificationsRead(bool& hasMore) {
+  hasMore = false;
   ApiError l = limited(readAllL_);
   if (!l.ok()) return l;
   HttpResult r;
-  return call("POST", "/v1/notifications/read-all", "", r);
+  ApiError e = call("POST", "/v1/notifications/read-all", "", r);
+  if (e.ok() && !parseReadAll(r.body, hasMore)) return badBody(r.status);
+  return e;
 }
 
 namespace {

@@ -67,6 +67,10 @@ bool parseMentions(std::string_view body, std::vector<Mention>& out);
 
 bool parseUnreadCount(std::string_view body, int& count, bool& exact);
 
+// POST /v1/notifications/read-all: hasMore when over 5,000 were unread (call
+// it again). A missing hasMore reads as false.
+bool parseReadAll(std::string_view body, bool& hasMore);
+
 // GET /v1/settings → mutedUsersByRoom: room key (id or slug) → lower-cased
 // usernames. Each room may hold an array of names or a {name: bool} object.
 using MutedUsers = std::map<std::string, std::set<std::string>>;

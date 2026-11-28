@@ -172,6 +172,15 @@ bool parseUnreadCount(std::string_view body, int& count, bool& exact) {
   return true;
 }
 
+bool parseReadAll(std::string_view body, bool& hasMore) {
+  JsonDocument doc;
+  if (!load(body, doc)) return false;
+  JsonVariantConst d = doc["data"];
+  if (!d.is<JsonObjectConst>()) return false;
+  hasMore = d["hasMore"] | false;
+  return true;
+}
+
 bool parseMutedUsers(std::string_view body, MutedUsers& out) {
   JsonDocument doc;
   if (!load(body, doc)) return false;

@@ -200,6 +200,19 @@ void test_unread_count() {
   TEST_ASSERT_FALSE(parseUnreadCount("<html>", count, exact));
 }
 
+void test_read_all() {
+  bool more = false;
+  TEST_ASSERT_TRUE(parseReadAll(R"({"data":{"updated":5000,"hasMore":true}})", more));
+  TEST_ASSERT_TRUE(more);
+  TEST_ASSERT_TRUE(parseReadAll(R"({"data":{"updated":12,"hasMore":false}})", more));
+  TEST_ASSERT_FALSE(more);
+  // Older servers send no hasMore: done.
+  more = true;
+  TEST_ASSERT_TRUE(parseReadAll(R"({"data":{"updated":3}})", more));
+  TEST_ASSERT_FALSE(more);
+  TEST_ASSERT_FALSE(parseReadAll("<html>", more));
+}
+
 void test_muted_users() {
   MutedUsers m;
   // Room keys map to arrays or {name: true} objects; false entries are not muted.
@@ -279,6 +292,7 @@ int main() {
   RUN_TEST(test_mentions);
   RUN_TEST(test_mention_without_created_at);
   RUN_TEST(test_unread_count);
+  RUN_TEST(test_read_all);
   RUN_TEST(test_muted_users);
   RUN_TEST(test_conversations);
   RUN_TEST(test_start_conversation);

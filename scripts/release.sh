@@ -67,8 +67,9 @@ ESPTOOL_VERSION="4.11.0"
 # OTA signing. Each -ota.bin gets a detached ECDSA P-256 signature (.sig) that
 # devices check against the public key baked into the firmware before they
 # boot an update. The private key stays out of git: ota_signing_key.pem here,
-# or the OTA_SIGNING_KEY secret of the `release` environment in CI.
-SIGNING_KEY="ota_signing_key.pem"
+# or the OTA_SIGNING_KEY secret of the `release` environment in CI, which
+# writes it outside the checkout and names it in OTA_SIGNING_KEY_FILE.
+SIGNING_KEY="${OTA_SIGNING_KEY_FILE:-ota_signing_key.pem}"
 PUBKEY_HEADER="src/app/ota_signing_pubkey.h"
 SIGN_ASSETS=false
 
@@ -723,6 +724,11 @@ elif [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
     git fetch -q --tags origin
     if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH" 2>/dev/null || true)" ]]; then
         echo "$BRANCH is not in sync with origin/$BRANCH. Push or pull first." >&2
+        exit 1
+    fi
+    if [[ "$REMOTE" == true && "$BRANCH" != main ]]; then
+        echo "Releases are signed only from main (release.yml refuses $BRANCH). Merge it first," >&2
+        echo "or use --from-main, or --build-local for images of this branch." >&2
         exit 1
     fi
 fi

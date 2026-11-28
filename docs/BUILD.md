@@ -302,9 +302,11 @@ keeps the `.elf` files as a workflow artifact. `--build-local` does the same on
 your machine. `--from-main` skips the local checks and releases `origin/main`
 as pushed, whatever branch or changes this clone has; unpushed commits are not
 included. `.github/workflows/build.yml` builds every board from a clean
-checkout on each push and pull request and runs the unit tests; it publishes
-nothing. A new firmware env must be added to `RELEASE_ENVS` in
-`scripts/release.sh` and run `tools/set_app_version.py`; CI checks both. An env
+checkout on each push and pull request, runs the unit tests and prints each
+board's free app-slot space (`tools/flash_headroom.py`, failing under 1 MiB);
+it publishes nothing. A new firmware env must be added to `RELEASE_ENVS` in
+`scripts/release.sh`, CI's build and headroom lists, and run
+`tools/set_app_version.py`; CI checks the first and last. An env
 that builds but isn't ready to ship (the X4 for now) goes in `UNRELEASED_ENVS`
 instead, which keeps it out of releases and the flasher. The X4 is also left
 out of CI's build and, through `test_ignore` in `[env:native]`, its native
@@ -438,7 +440,9 @@ streams and its ECDSA P-256 signature checked against
 that crashes before 30 s of uptime is rolled back by the bootloader.
 
 The private key is `ota_signing_key.pem` (git-ignored) at the repo root, and
-the `OTA_SIGNING_KEY` secret of the `release` environment for the workflow.
+the `OTA_SIGNING_KEY` secret of the `release` environment for the workflow,
+which writes it outside the checkout (`OTA_SIGNING_KEY_FILE`) and runs only
+from `main`; set the environment's deployment branches to `main` too.
 A release refuses to run without it, and `release.sh` and the workflow both
 check it matches the committed header. **Keep a copy somewhere safe:** without
 it no device in the field accepts another update until reflashed over USB. A

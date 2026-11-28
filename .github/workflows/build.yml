@@ -107,3 +107,12 @@ jobs:
 
       - name: Build firmware (verify all environments compile)
         run: pio run -e m9 -e wio_l2 -e tdeck -e crowpanel35 -e crowpanel50 -e pager -e tdeck_pro -e mesh_deck -e cyber_deck_plus -e cardputer_adv -e tdisplay_p4 -e tanmatsu -e tab5
+
+      # Each board's free app-slot space, tightest first, so a board nearing
+      # its ceiling shows here rather than in a failed release. Every env built
+      # above must be named, so none drops out of the check unnoticed. The
+      # floor is a ratchet well under the tightest board (about 2.9 MB free
+      # today): raise it as headroom allows, never to the point it trips on
+      # ordinary work.
+      - name: Flash headroom
+        run: python3 tools/flash_headroom.py --min-free 1048576 m9 wio_l2 tdeck crowpanel35 crowpanel50 pager tdeck_pro mesh_deck cyber_deck_plus cardputer_adv tdisplay_p4 tanmatsu tab5

@@ -18,7 +18,13 @@ name: Release
 # firmware: add required reviewers or a branch rule to it under Settings ->
 # Environments, and do not reference OTA_SIGNING_KEY from any other job.
 #
-# Ported from platy-aprs.
+# The job runs only from main. That check lives in this file, so it stops
+# mistakes, not someone who edits the file on another branch; the `release`
+# environment's deployment branch policy must allow only main for the secret
+# to be safe.
+#
+# Ported from platy-aprs; the branch guard and the key's place outside the
+# checkout follow camillia-mt.
 
 on:
   workflow_dispatch:
@@ -50,8 +56,18 @@ jobs:
     environment: release
     outputs:
       tag: ${{ steps.cut.outputs.tag }}
+    if: github.ref == 'refs/heads/main'
 
     steps:
+      - name: Refuse to sign from any other branch
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are signed only from main, not $REF."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -92,6 +108,8 @@ jobs:
           pio test -e native_lv
 
       - name: Install OTA signing key
+        # Outside the checkout, so no `git add` in the release can ever pick it
+        # up. release.sh finds it through OTA_SIGNING_KEY_FILE.
         env:
           OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
         run: |
@@ -101,9 +119,11 @@ jobs:
             echo "::error::Add the contents of ota_signing_key.pem as that secret."
             exit 1
           fi
-          printf '%s\n' "$OTA_SIGNING_KEY" > ota_signing_key.pem
-          chmod 600 ota_signing_key.pem
-          if ! openssl ec -in ota_signing_key.pem -noout 2>/dev/null; then
+          key="$RUNNER_TEMP/ota_signing_key.pem"
+          (umask 077 && printf '%s\n' "$OTA_SIGNING_KEY" > "$key")
+          chmod 600 "$key"
+          echo "OTA_SIGNING_KEY_FILE=$key" >> "$GITHUB_ENV"
+          if ! openssl ec -in "$key" -noout 2>/dev/null; then
             echo "::error::OTA_SIGNING_KEY is not a readable EC private key."
             exit 1
           fi
@@ -114,7 +134,7 @@ jobs:
         # reject the update and need a USB reflash. Catch that here.
         run: |
           set -euo pipefail
-          fresh=$(openssl ec -in ota_signing_key.pem -pubout 2>/dev/null | grep -v -- '-----' | tr -d '\n')
+          fresh=$(openssl ec -in "$OTA_SIGNING_KEY_FILE" -pubout 2>/dev/null | grep -v -- '-----' | tr -d '\n')
           baked=$(grep -oE '"[A-Za-z0-9+/=]+' src/app/ota_signing_pubkey.h | tr -d '"' | tr -d '\n')
           if [ -z "$fresh" ] || [ "$fresh" != "$baked" ]; then
             echo "::error::OTA_SIGNING_KEY does not match src/app/ota_signing_pubkey.h."
@@ -151,9 +171,9 @@ jobs:
           path: dist/*.elf
           retention-days: 90
 
-      - name: Remove the signing key from the workspace
+      - name: Remove the signing key
         if: always()
-        run: rm -f ota_signing_key.pem
+        run: rm -f "$RUNNER_TEMP/ota_signing_key.pem" ota_signing_key.pem
 
   linux:
     # The Linux packages (scripts/release.sh LINUX_TARGETS) build on an arm64

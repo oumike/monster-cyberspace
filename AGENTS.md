@@ -116,6 +116,7 @@ PLATFORMIO_BUILD_FLAGS="-DRC_LV_LEAN=1 -DRC_LOW_MEM=1" pio test -e native_lv  # 
 node --test site/*.test.mjs # flasher site tests (not `node --test site/`)
 python3 -m unittest discover -s tools -p 'test_*.py'  # tools/ tests (the PR checker)
 python3 tools/pr_guidelines.py origin/main HEAD      # CI's CONTRIBUTING.md check, run locally
+python3 tools/flash_headroom.py      # free app-slot space of each built env, tightest first (CI fails under 1 MiB)
 pio run -e m9               # firmware
 pio run -e wio_l2           # Seeed Wio Tracker L2 firmware
 pio run -e tdeck            # LilyGO T-Deck Plus firmware

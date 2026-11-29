@@ -262,14 +262,18 @@ void test_list_grid_moves() {
   TEST_ASSERT_EQUAL(4, lv.selected());
   TEST_ASSERT_TRUE(lv.atRightEdge());  // nothing to its right
   TEST_ASSERT_FALSE(lv.right());
-  lv.down();  // wraps to the top of its column
-  TEST_ASSERT_EQUAL(0, lv.selected());
-  TEST_ASSERT_TRUE(lv.right());
+  lv.down();  // past the first column's bottom: the second column's top
   TEST_ASSERT_EQUAL(1, lv.selected());
   TEST_ASSERT_TRUE(lv.atRightEdge());
-  lv.up();  // wraps to the last item in its column
+  lv.down();
   TEST_ASSERT_EQUAL(3, lv.selected());
-  lv.down();  // the row below has no item here: the last one
+  lv.down();  // past the last column: back to the first item
+  TEST_ASSERT_EQUAL(0, lv.selected());
+  lv.up();  // before the first: the last column's bottom
+  TEST_ASSERT_EQUAL(3, lv.selected());
+  lv.up();
+  TEST_ASSERT_EQUAL(1, lv.selected());
+  lv.up();  // the second column's top: the first column's bottom
   TEST_ASSERT_EQUAL(4, lv.selected());
   lv.up();
   TEST_ASSERT_EQUAL(2, lv.selected());

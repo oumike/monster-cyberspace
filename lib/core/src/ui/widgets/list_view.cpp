@@ -31,8 +31,10 @@ void ListView::up() {
     sel_ -= cols_;
     return;
   }
-  // Wrap to the last item in this column.
-  int i = (n - 1) / cols_ * cols_ + sel_;
+  // From a column's top to the previous column's bottom; from the first,
+  // the last column that holds an item.
+  const int col = sel_ > 0 ? sel_ - 1 : std::min(cols_, n) - 1;
+  int i = (n - 1) / cols_ * cols_ + col;
   if (i >= n) i -= cols_;
   sel_ = std::max(i, 0);
 }
@@ -40,12 +42,13 @@ void ListView::up() {
 void ListView::down() {
   const int n = static_cast<int>(items_.size());
   if (!n) return;
-  if (sel_ + cols_ < n)
+  if (sel_ + cols_ < n) {
     sel_ += cols_;
-  else if (sel_ / cols_ < (n - 1) / cols_)
-    sel_ = n - 1;  // the row below ends before this column
-  else
-    sel_ %= cols_;
+    return;
+  }
+  // From a column's bottom to the next column's top, or back to the first.
+  const int next = sel_ % cols_ + 1;
+  sel_ = next < cols_ && next < n ? next : 0;
 }
 
 bool ListView::atRightEdge() const {

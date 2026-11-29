@@ -25,8 +25,10 @@ struct ListItem {
 
 // A vertical menu that scrolls to keep the selection visible. Up and Down wrap.
 // With columns > 1 the items fill a grid across then down, each cell showing
-// its label with `right` at the cell's end; Up and Down move a row (wrapping
-// within the column), left and right a column.
+// its label with `right` at the cell's end; Up and Down move a row, and past
+// a column's end go on to the next column's top (Up: the previous column's
+// bottom), wrapping after the last; left and right move a column. So a board
+// with only Up and Down (the Pager's wheel) reaches every cell.
 class ListView {
  public:
   void setItems(std::vector<ListItem> items);

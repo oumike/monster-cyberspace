@@ -32,6 +32,17 @@ These were built without flashing and still need a run on the device. The
 scripted fake-API builds (`m9_fake`, `wio_l2_fake`, `tdeck_fake`) were removed
 on 2026-10-27; the sections marked `m9_fake` passed on it before then.
 
+**Enter on the on-screen keyboard sends (issue #21; a touch board without a keyboard, the Tab5 first):**
+
+- [ ] In a room and in a C-Mail conversation, type with the on-screen keyboard
+  and tap enter: the message is sent; no menu (the actions) opens.
+- [ ] Tap enter at its right edge, and tap it with a little sideways slide:
+  still sent, never the room menu or the who's here list.
+- [ ] With the who's here list open (an edge swipe from the right), tap the
+  input line and type: the list lets go of the keys, and enter sends.
+- [ ] An edge swipe from the right that starts above the keyboard still
+  brings up options; one from the left still goes back.
+
 **Launcher (issue #14; each board in `LAUNCHER_ENVS`, a Tab5 first):**
 
 Passed on hardware on 2026-11-20 (a Tab5 and a T-Deck Plus first, then the

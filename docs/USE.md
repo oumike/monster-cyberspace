@@ -112,7 +112,8 @@ Every screen works by touch. Touch never wakes a dark screen.
   screen goes back. One from the right eighth brings up options: in a room it
   slides in the who's here list (or the room menu when the list is already
   showing), elsewhere the screen's menu. Edge swipes may be slower than other
-  swipes (up to 0.8 s). Tapping
+  swipes (up to 0.8 s). A swipe that starts on the on-screen keyboard is
+  typing, not an edge swipe. Tapping
   outside an open menu or confirm closes it. A tap on a banner dismisses it.
 - **Scroll:** drag a list or log to move line by line; swipe up or down to
   move a page. Dragging past the end of a list stops there.
@@ -702,7 +703,8 @@ The keyboard always types into the input line at the bottom.
 - **Cursor:** Left/Right move the text cursor.
 - **Who's here drawer:** Right with the cursor at the end of the line opens
   it. Up/Down pick a person, Centre opens their menu (mention, mute or
-  unmute), and Left or Back closes it. The drawer stays open or closed as you
+  unmute), and Left or Back closes it. Typing, or a tap on the input line,
+  also closes it, so Enter sends what you typed. The drawer stays open or closed as you
   move between rooms. On wide landscape screens (the CrowPanels, the Pager,
   the T-Display P4 and the Tanmatsu) the list is docked on the right by
   default; on a touch screen, tap a name for their menu. To close it, tap the

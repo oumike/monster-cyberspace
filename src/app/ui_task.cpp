@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cstdio>
 #include <iterator>
 #include <memory>
@@ -196,6 +197,13 @@ struct TapKey {
 std::vector<TapKey> tapKeys;
 // An edge swipe acted this frame: LVGL's tap from the same finger is dropped.
 bool dropTaps = false;
+// The docked keyboard's top edge in px (the display's height while it is
+// hidden), and whether the finger on the glass went down on it: a touch that
+// starts on the keyboard is typing, never an edge swipe, so Enter at the
+// right edge can't turn into Options (the actions) and drop the key (issue #21).
+int oskTopPx = INT_MAX;
+bool touchWasDown = false;
+bool touchOnOsk = false;
 
 void queueKey(const KeyEvent& k) { tapKeys.push_back(TapKey{k, touch.down}); }
 
@@ -308,6 +316,7 @@ void relayout(TextSize ts) {
   const int kbRows = oskShown ? Osk::rows(ts) : 0;
   const int kbTop = oskShown ? hd.extra + std::max(0, (h - hd.extra) / std::max(1, c.h) - kbRows) * c.h : h;
   const int oskH = h - kbTop;
+  oskTopPx = oskShown ? kbTop : INT_MAX;
   lv_obj_set_style_pad_bottom(lv_screen_active(), oskH, LV_PART_MAIN);
   gestures.setWidth(board::panelWidth());
   const int cols = std::max(1, w / std::max(1, c.w)), rows = std::max(1, (h - oskH) / std::max(1, c.h));
@@ -1386,6 +1395,8 @@ void taskMain(void*) {
         touch.y = ty;
       }
     }
+    if (touch.down && !touchWasDown) touchOnOsk = oskShown && touch.y >= oskTopPx;
+    touchWasDown = touch.down;
     if (power != Power::On && readTouch) {
       const bool waking = board::doubleTapWakes() ? doubleTap.feed(touch.down, millis()) : touch.down;
       if (waking && nowMs() - lockedAt >= kLockQuietMs) {
@@ -1402,7 +1413,7 @@ void taskMain(void*) {
       // Edge swipes are the gesture recogniser's; LVGL's views take the rest.
       Gesture g;
       if (!touchSwallow && !board::pointerIsMouse() &&
-          gestures.feed(touch.down, touch.x, touch.y, millis(), g) &&
+          gestures.feed(touch.down, touch.x, touch.y, millis(), g) && !touchOnOsk &&
           (g.kind == GestureKind::EdgeBack || g.kind == GestureKind::EdgeOptions)) {
         dropTaps = true;
         if (app().cfg.tapVibrate && board::hasHaptic()) board::haptic(kTapBuzzMs);

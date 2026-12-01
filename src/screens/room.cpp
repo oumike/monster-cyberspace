@@ -192,6 +192,10 @@ void RoomScreen::typingKey(const KeyEvent& k) {
 #if RC_FEAT_SPELL
   if (spell_.key(k, input_)) return;
 #endif
+  // Typing (a character, or a tap on the input line) takes the keys back
+  // from the user list: Enter then sends what was typed instead of opening
+  // the selected name's actions (issue #21).
+  if (drawerOpen() && (k.action == Action::Char || k.action == Action::Focus)) setDrawer(false);
   const bool drawer = drawerOpen();
   switch (k.action) {
     case Action::Char:

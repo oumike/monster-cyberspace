@@ -797,20 +797,20 @@ Then the app:
 
 **CardputerZero GTK desktop app (spec 2026-12-08):**
 
-- [ ] Install: the desktop menu shows **Monster for Cyberspace** under Internet, with its icon; APPLaunch still lists it; `fonts-terminus-otb` comes in as a recommend
-- [ ] The desktop entry opens the GTK window (`[boot] Monster for Cyberspace … (GTK)`); APPLaunch's start still opens on the LCD (`[boot] display: LCD`); the LCD binary started from a desktop terminal hands over to the GTK app
-- [ ] A second start while one runs (from either) does nothing (`[boot] already running`)
-- [ ] Text is Terminus in the app's theme; changing Theme and Text size in Settings restyles the window at once
-- [ ] Sign in (fresh config), then Rooms, a room (log, user list, sending, a mention, slash commands with Tab), C-Mail and a conversation
-- [ ] Feed, an entry with replies, a reply, the Composer (new entry, edit within 5 min), Watched, Bookmarks, Topics and Following
-- [ ] Guilds (browse, a thread, info, members, join/leave, new thread), Unread (opening each kind marks it read), Notes (write, history, delete), Programs, Search (each group's More…)
-- [ ] Profile: your own, Edit profile, someone else's (follow, unfollow, poke), their Entries, Replies and Guilds
-- [ ] Settings: each item applies and is kept after a restart; web config switches on with a page password; backup, restore and delete; factory reset
-- [ ] Right click and the Menu key open the same menus as `⋯`; Esc and Alt+Left go back; leaving unsent text asks first; Alt+1–9 switch sections
-- [ ] F11 goes full screen and back; maximise and resize keep the layout; closing the window quits cleanly (`[boot] quit`)
-- [ ] Narrow window: it shrinks to about 320 px; under ~720 px the sections fold behind **≡** (slides out, a pick or Esc or a click beside it slides it back); under ~600 px a room's users fold behind the **‹ N here** tab (Hide user list hides the tab too); button rows wrap; widening docks both again
-- [ ] The built-in keyboard and a USB keyboard both type every character (desktop keymap); a mention beeps
-- [ ] No GTK warnings on the console through all of the above
+- [x] Install: the desktop menu shows **Monster for Cyberspace** under Internet, with its icon; APPLaunch still lists it; `fonts-terminus-otb` comes in as a recommend
+- [x] The desktop entry opens the GTK window (`[boot] Monster for Cyberspace … (GTK)`); APPLaunch's start still opens on the LCD (`[boot] display: LCD`); the LCD binary started from a desktop terminal hands over to the GTK app
+- [x] A second start while one runs (from either) does nothing (`[boot] already running`)
+- [x] Text is Terminus in the app's theme; changing Theme and Text size in Settings restyles the window at once
+- [x] Sign in (fresh config), then Rooms, a room (log, user list, sending, a mention, slash commands with Tab), C-Mail and a conversation
+- [x] Feed, an entry with replies, a reply, the Composer (new entry, edit within 5 min), Watched, Bookmarks, Topics and Following
+- [x] Guilds (browse, a thread, info, members, join/leave, new thread), Unread (opening each kind marks it read), Notes (write, history, delete), Programs, Search (each group's More…)
+- [x] Profile: your own, Edit profile, someone else's (follow, unfollow, poke), their Entries, Replies and Guilds
+- [x] Settings: each item applies and is kept after a restart; web config switches on with a page password; backup, restore and delete; factory reset
+- [x] Right click and the Menu key open the same menus as `⋯`; Esc and Alt+Left go back; leaving unsent text asks first; Alt+1–9 switch sections
+- [x] F11 goes full screen and back; maximise and resize keep the layout; closing the window quits cleanly (`[boot] quit`)
+- [x] Narrow window: it shrinks to about 320 px; under ~720 px the sections fold behind **≡** (slides out, a pick or Esc or a click beside it slides it back); under ~600 px a room's users fold behind the **‹ N here** tab (Hide user list hides the tab too); button rows wrap; widening docks both again
+- [x] The built-in keyboard and a USB keyboard both type every character (desktop keymap); a mention beeps
+- [x] No GTK warnings on the console through all of the above
 
 **GPS time, RTC and time zone (`m9`):**
 

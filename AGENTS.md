@@ -15,7 +15,7 @@ the LilyGO T-Display P4 (ESP32-P4, AMOLED). The Tanmatsu (ESP32-P4,
 keyboard) runs on hardware and is released and in the flasher. The M5Stack
 CardputerZero (Raspberry Pi CM0, Linux) is the first Linux port: an app for
 its launcher, packaged as a `.deb`, and runs on hardware; on a monitor its
-desktop menu opens a GTK 3 desktop app from the same `.deb`. The M5Stack Tab5
+desktop menu opens a GTK 3 desktop app from the same `.deb` (its hardware check passed). The M5Stack Tab5
 (ESP32-P4, touch, optional Tab5 Keyboard) runs on hardware (ST7121
 panel; its hardware check passed). More
 boards and Cyberspace features come later.
@@ -452,7 +452,7 @@ The Attaky Mesh Deck HAL (env `mesh_deck`) and the notification light were
 added on 2026-10-29 (flashed: it boots and finds touch, gauge and keyboard;
 the panel, touch mapping, keys and LEDs await the hardware check).
 **Still open:** the unticked items under "Open hardware checks" in
-`docs/TESTING.md` (themes, device Settings, touch UI, LVGL UI, Wio L2, T-Deck Plus, CrowPanels, Pager, T-Deck Pro, Mesh Deck, Cyber Deck Plus, Cardputer ADV, T-Display P4, Tanmatsu, CardputerZero GTK app, GPS time, API
+`docs/TESTING.md` (themes, device Settings, touch UI, LVGL UI, Wio L2, T-Deck Plus, CrowPanels, Pager, T-Deck Pro, Mesh Deck, Cyber Deck Plus, Cardputer ADV, T-Display P4, Tanmatsu, GPS time, API
 assumptions, settings backup, OTA, Fluffy Generator), then the human live checklist on the `m9` build.
 CI (`.github/workflows/build.yml`) runs on GitHub.
 OTA updates were added on 2026-10-28 (built without flashing): signed images

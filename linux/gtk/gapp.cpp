@@ -14,6 +14,7 @@
 #include "chat/chat_source.h"
 #include "feature_flags.h"
 #include "hal/board.h"
+#include "views.h"
 #include "store/locked_chat.h"
 #include "store/locked_feed.h"
 #include "store/settings.h"
@@ -62,6 +63,8 @@ GtkWidget* stack = nullptr;
 GtkWidget* sidebar = nullptr;
 GtkWidget* sideScroll = nullptr;
 GtkWidget* backBtn = nullptr;
+GtkWidget* menuBtn = nullptr;
+SlidePanel* navPanel = nullptr;
 GtkWidget* titleLbl = nullptr;
 GtkWidget* statusLbl = nullptr;
 GtkWidget* bannerRev = nullptr;
@@ -174,9 +177,14 @@ combobox button:focus, combobox button:hover { border-color: %s; }
 scale trough { background-color: %s; border: 1px solid %s; min-height: 4px; background-image: none; }
 scale highlight { background-color: %s; border: none; background-image: none; }
 scale slider { background-color: %s; border: 1px solid %s; background-image: none; box-shadow: none; }
+flowbox, flowboxchild { background-color: transparent; padding: 0; }
+.mc-scrim { background-color: rgba(0, 0, 0, 0.45); }
+.mc-users { border-left: 1px solid %s; }
+button.mc-handle { background-color: %s; color: %s; border: 1px solid %s; padding: 2px 8px; margin: 4px; }
 )css",
                 inputBg.c_str(), fg.c_str(), selBg.c_str(), inputBg.c_str(), edge.c_str(),
-                selBg.c_str(), fg.c_str(), edge.c_str());
+                selBg.c_str(), fg.c_str(), edge.c_str(), edge.c_str(), barBg.c_str(), barFg.c_str(),
+                edge.c_str());
   const std::string all = std::string(buf) + extra;
   gtk_css_provider_load_from_data(css, all.c_str(), -1, nullptr);
 }
@@ -225,7 +233,11 @@ void updateStatus() {
     lastStatus = s;
     gtk_label_set_text(GTK_LABEL(statusLbl), s.c_str());
   }
-  gtk_widget_set_visible(sideScroll, app().auth == 1);
+  const bool signedIn = app().auth == 1;
+  if (navPanel) {
+    navPanel->setEnabled(signedIn);
+    gtk_widget_set_visible(menuBtn, signedIn && navPanel->folded());
+  }
 }
 
 void syncSidebar() {
@@ -440,12 +452,14 @@ void onSideRow(GtkListBox*, GtkListBoxRow* row, gpointer) {
   if (sideSyncing || !row) return;
   const int i = gtk_list_box_row_get_index(row);
   if (i < 0 || size_t(i) >= sideItems.size()) return;
+  if (navPanel) navPanel->onPicked();
   userSection(sideItems[i].id);
 }
 
 gboolean onKey(GtkWidget*, GdkEventKey* k, gpointer) {
   noteInput();
   const bool alt = k->state & GDK_MOD1_MASK;
+  if (k->keyval == GDK_KEY_Escape && SlidePanel::closeAny()) return TRUE;
   if (k->keyval == GDK_KEY_Escape || (alt && k->keyval == GDK_KEY_Left) || k->keyval == GDK_KEY_Back) {
     if (pages.size() > 1) {
       userBack();
@@ -556,10 +570,22 @@ void startFrame() {
   backBtn = gtk_button_new_with_label("\u2039 Back");
   gtk_widget_set_can_focus(backBtn, FALSE);
   g_signal_connect(backBtn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) { userBack(); }), nullptr);
+  // While the window is too narrow for the sidebar it folds away; this
+  // button slides it out.
+  menuBtn = gtk_button_new_with_label("\u2261");
+  gtk_widget_set_can_focus(menuBtn, FALSE);
+  gtk_widget_set_tooltip_text(menuBtn, "Sections");
+  g_signal_connect(menuBtn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) {
+                     if (navPanel) navPanel->toggle();
+                   }),
+                   nullptr);
   titleLbl = label("", "mc-heading", false);
   gtk_label_set_ellipsize(GTK_LABEL(titleLbl), PANGO_ELLIPSIZE_END);
   gtk_widget_set_halign(titleLbl, GTK_ALIGN_START);
   statusLbl = label("", nullptr, false);
+  // Narrow, the status gives up its start first; the clock stays.
+  gtk_label_set_ellipsize(GTK_LABEL(statusLbl), PANGO_ELLIPSIZE_START);
+  gtk_box_pack_start(GTK_BOX(bar), menuBtn, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(bar), backBtn, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(bar), titleLbl, TRUE, TRUE, 0);
   gtk_box_pack_end(GTK_BOX(bar), statusLbl, FALSE, FALSE, 0);
@@ -574,9 +600,6 @@ void startFrame() {
   gtk_container_add(GTK_CONTAINER(bannerRev), bannerBox);
   gtk_box_pack_start(GTK_BOX(outer), bannerRev, FALSE, FALSE, 0);
 
-  GtkWidget* body = hbox(0);
-  gtk_box_pack_start(GTK_BOX(outer), body, TRUE, TRUE, 0);
-
   sidebar = gtk_list_box_new();
   gtk_list_box_set_selection_mode(GTK_LIST_BOX(sidebar), GTK_SELECTION_SINGLE);
   sideScroll = gtk_scrolled_window_new(nullptr, nullptr);
@@ -586,7 +609,6 @@ void startFrame() {
   addClass(sidebar, "mc-side");
   gtk_widget_set_size_request(sideScroll, 190, -1);
   gtk_widget_set_hexpand(sideScroll, FALSE);
-  gtk_box_pack_start(GTK_BOX(body), sideScroll, FALSE, FALSE, 0);
 
   addSide(PageId::Rooms, "Rooms");
   addSide(PageId::Conversations, "C-Mail");
@@ -604,10 +626,17 @@ void startFrame() {
 
   stack = gtk_stack_new();
   gtk_stack_set_transition_type(GTK_STACK(stack), GTK_STACK_TRANSITION_TYPE_NONE);
-  gtk_box_pack_start(GTK_BOX(body), stack, TRUE, TRUE, 0);
+  // Only the shown page sets how narrow the window can go.
+  gtk_stack_set_hhomogeneous(GTK_STACK(stack), FALSE);
+  gtk_stack_set_vhomogeneous(GTK_STACK(stack), FALSE);
+  // Docked at 190 px while the window has room for it and a page beside it.
+  navPanel = new SlidePanel(stack, sideScroll, SlidePanel::Edge::Left, 720, nullptr);
+  navPanel->onFold = [](bool folded) { gtk_widget_set_visible(menuBtn, folded && app().auth == 1); };
+  gtk_box_pack_start(GTK_BOX(outer), navPanel->widget(), TRUE, TRUE, 0);
 
   gtk_widget_show_all(win);
   gtk_widget_set_visible(backBtn, FALSE);
+  gtk_widget_set_visible(menuBtn, FALSE);
 
   if (app().cfg.refreshToken.empty()) {
     section(PageId::Login);

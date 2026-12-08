@@ -104,6 +104,31 @@ GtkWidget* vbox(int spacing) {
 
 GtkWidget* hbox(int spacing) { return gtk_box_new(GTK_ORIENTATION_HORIZONTAL, spacing); }
 
+GtkWidget* flowBar() {
+  GtkWidget* f = gtk_flow_box_new();
+  gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(f), GTK_SELECTION_NONE);
+  gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(f), FALSE);
+  gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(f), 6);
+  gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(f), 4);
+  gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(f), 32);
+  gtk_widget_set_valign(f, GTK_ALIGN_CENTER);
+  return f;
+}
+
+void flowAdd(GtkWidget* flow, GtkWidget* w) {
+  gtk_container_add(GTK_CONTAINER(flow), w);
+  GtkWidget* child = gtk_widget_get_parent(w);
+  if (!GTK_IS_FLOW_BOX_CHILD(child)) return;
+  gtk_widget_set_can_focus(child, FALSE);
+  // A hidden button hides its cell too, so it leaves no gap.
+  gtk_widget_set_no_show_all(child, gtk_widget_get_no_show_all(w));
+  gtk_widget_set_visible(child, gtk_widget_get_visible(w) || !gtk_widget_get_no_show_all(w));
+  g_signal_connect(w, "notify::visible", G_CALLBACK(+[](GObject* o, GParamSpec*, gpointer c) {
+                     gtk_widget_set_visible(GTK_WIDGET(c), gtk_widget_get_visible(GTK_WIDGET(o)));
+                   }),
+                   child);
+}
+
 namespace {
 
 GtkWidget* dialog(const std::string& title, const char* yes) {

@@ -26,7 +26,7 @@ class ProfileEditPage : public Page {
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(bio_), GTK_WRAP_WORD_CHAR);
     gtk_text_view_set_accepts_tab(GTK_TEXT_VIEW(bio_), FALSE);
     GtkWidget* bioScroll = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(bioScroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(bioScroll), GTK_POLICY_EXTERNAL, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(bioScroll), GTK_SHADOW_IN);
     gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(bioScroll), 120);
     gtk_container_add(GTK_CONTAINER(bioScroll), bio_);

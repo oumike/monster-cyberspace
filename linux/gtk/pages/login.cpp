@@ -17,7 +17,7 @@ class LoginPage : public Page {
     root_ = vbox(10);
     gtk_widget_set_halign(root_, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(root_, GTK_ALIGN_CENTER);
-    gtk_widget_set_size_request(root_, 420, -1);
+    gtk_widget_set_size_request(root_, 280, -1);
     GtkWidget* head = label("Monster for Cyberspace", "mc-heading", false);
     gtk_box_pack_start(GTK_BOX(root_), head, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_), label("Log in with your cyberspace.online account.", "dim"), FALSE,
@@ -35,13 +35,13 @@ class LoginPage : public Page {
     onActivate(pass_, [this] { logIn(); });
     note_ = label("", "mc-error");
     gtk_box_pack_start(GTK_BOX(root_), note_, FALSE, FALSE, 0);
-    GtkWidget* row = hbox(8);
-    gtk_box_pack_start(GTK_BOX(row), button("Log in", [this] { logIn(); }), FALSE, FALSE, 0);
+    GtkWidget* row = flowBar();
+    flowAdd(row, button("Log in", [this] { logIn(); }));
     resend_ = button("Resend verification e-mail", [] {
       chatSource().command(Command{CmdType::ResendVerification, "", "", 0});
     });
-    gtk_box_pack_start(GTK_BOX(row), resend_, FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(row), button("Restore backup\u2026", [] { restore(); }), FALSE, FALSE, 0);
+    flowAdd(row, resend_);
+    flowAdd(row, button("Restore backup\u2026", [] { restore(); }));
     gtk_box_pack_start(GTK_BOX(root_), row, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_),
                        label("Backups are read from ~/monster-cyberspace. Your password is never saved.", "dim"),

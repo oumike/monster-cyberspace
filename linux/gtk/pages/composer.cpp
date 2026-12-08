@@ -98,7 +98,7 @@ class ComposerPage : public Page {
     gtk_text_view_set_left_margin(GTK_TEXT_VIEW(body_), 6);
     gtk_text_view_set_right_margin(GTK_TEXT_VIEW(body_), 6);
     GtkWidget* sc = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_EXTERNAL, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sc), GTK_SHADOW_IN);
     gtk_container_add(GTK_CONTAINER(sc), body_);
     gtk_widget_set_vexpand(sc, TRUE);

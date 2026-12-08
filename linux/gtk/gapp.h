@@ -148,6 +148,9 @@ void addClass(GtkWidget* w, const char* cssClass);
 // A page body: a vertical box with the frame's padding.
 GtkWidget* vbox(int spacing = 6);
 GtkWidget* hbox(int spacing = 6);
+// A row of buttons that wraps onto more lines when the window is narrow.
+GtkWidget* flowBar();
+void flowAdd(GtkWidget* flow, GtkWidget* w);
 // Calls f when the widget is destroyed (frees a heap closure).
 void onDestroy(GtkWidget* w, std::function<void()> f);
 void onClicked(GtkWidget* b, std::function<void()> f);

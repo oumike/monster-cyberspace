@@ -69,6 +69,7 @@ class SearchPage : public Page {
     GtkWidget* top = hbox(6);
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     entry_ = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(entry_), 8);
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry_), "Search people, entries and replies");
     gtk_entry_set_max_length(GTK_ENTRY(entry_), int(kSearchQueryMax) + 64);
     gtk_entry_set_text(GTK_ENTRY(entry_), gQuery.c_str());

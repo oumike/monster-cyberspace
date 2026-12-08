@@ -808,6 +808,7 @@ Then the app:
 - [ ] Settings: each item applies and is kept after a restart; web config switches on with a page password; backup, restore and delete; factory reset
 - [ ] Right click and the Menu key open the same menus as `⋯`; Esc and Alt+Left go back; leaving unsent text asks first; Alt+1–9 switch sections
 - [ ] F11 goes full screen and back; maximise and resize keep the layout; closing the window quits cleanly (`[boot] quit`)
+- [ ] Narrow window: it shrinks to about 320 px; under ~720 px the sections fold behind **≡** (slides out, a pick or Esc or a click beside it slides it back); under ~600 px a room's users fold behind the **‹ N here** tab (Hide user list hides the tab too); button rows wrap; widening docks both again
 - [ ] The built-in keyboard and a USB keyboard both type every character (desktop keymap); a mention beeps
 - [ ] No GTK warnings on the console through all of the above
 

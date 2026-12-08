@@ -614,6 +614,12 @@ installing). Only one copy runs at a time: starting a second does nothing.
   on its right.
 - **Window:** resize, maximise or close it as any window; closing quits.
   **F11** goes full screen and back.
+- **Narrow window:** it can be made as narrow as about 320 pixels. Under
+  about 720 the sections fold away: **≡** at the top left slides them out
+  over the page, and picking one slides them back. Under about 600 a room's
+  user list folds the same way: the **‹ N here** tab at its top right slides
+  it out. **Esc** or a click beside a slid-out panel closes it. Button rows
+  wrap onto more lines.
 - **Mouse:** click a section, a room, an entry or a person to open it;
   right click a message, entry or row for its menu (as `⋯`); the wheel
   scrolls.

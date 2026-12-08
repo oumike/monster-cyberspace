@@ -100,7 +100,7 @@ class ProfilePage : public Page {
     gtk_text_view_set_top_margin(GTK_TEXT_VIEW(text_), 6);
     addClass(text_, "mc-log");
     scroll_ = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll_), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll_), GTK_POLICY_EXTERNAL, GTK_POLICY_AUTOMATIC);
     gtk_container_add(GTK_CONTAINER(scroll_), text_);
     empty_ = label("", "dim", true);
     gtk_widget_set_halign(empty_, GTK_ALIGN_START);
@@ -118,7 +118,7 @@ class ProfilePage : public Page {
       gtk_container_set_border_width(GTK_CONTAINER(fb), 2);
       gtk_box_pack_start(GTK_BOX(root_), fb, FALSE, FALSE, 0);
     }
-    status_ = label("", "dim", false);
+    status_ = label("", "dim", true);
     gtk_widget_set_halign(status_, GTK_ALIGN_START);
     gtk_widget_set_margin_start(status_, 8);
     gtk_box_pack_start(GTK_BOX(root_), status_, FALSE, FALSE, 2);

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <ctime>
+#include <memory>
 #include <set>
 
 #include "app/app_state.h"
@@ -66,11 +67,11 @@ class RoomPage : public Page {
   RoomPage(const std::string& arg, const std::string&, bool dm) : dm_(dm) {
     slug_ = arg.empty() && !dm_ ? std::string("cyberspace") : arg;
     root_ = vbox(0);
-    GtkWidget* mid = hbox(0);
-    gtk_box_pack_start(GTK_BOX(mid), log_.widget(), TRUE, TRUE, 0);
+    GtkWidget* mid = log_.widget();
     if (!dm_) {
       GtkWidget* side = vbox(0);
       addClass(side, "mc-side");
+      addClass(side, "mc-users");
       whoLbl_ = label("", "dim", false);
       gtk_widget_set_margin_start(whoLbl_, 8);
       gtk_box_pack_start(GTK_BOX(side), whoLbl_, FALSE, FALSE, 2);
@@ -79,8 +80,11 @@ class RoomPage : public Page {
       people_.setEmptyText("Nobody here");
       people_.onActivate = [this](const Row& r) { personMenu(r.key, nullptr); };
       people_.onMenu = [this](const Row& r, const GdkEvent* ev) { personMenu(r.key, ev); };
-      side_ = side;
-      gtk_box_pack_end(GTK_BOX(mid), side, FALSE, FALSE, 0);
+      // Docked beside the log while there's room for both; narrower, a
+      // handle at the right edge slides it out over the log.
+      users_ = std::make_unique<SlidePanel>(log_.widget(), side, SlidePanel::Edge::Right, 600,
+                                            "\u2039 users");
+      mid = users_->widget();
     }
     gtk_box_pack_start(GTK_BOX(root_), mid, TRUE, TRUE, 0);
 
@@ -91,6 +95,7 @@ class RoomPage : public Page {
     GtkWidget* in = hbox(6);
     gtk_container_set_border_width(GTK_CONTAINER(in), 4);
     entry_ = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(entry_), 8);
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry_), dm_ ? "Write a C-Mail\u2026" : "Say something\u2026 (/ for commands)");
     gtk_box_pack_start(GTK_BOX(in), entry_, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(in), button("Send", [this] { send(); }), FALSE, FALSE, 0);
@@ -142,7 +147,7 @@ class RoomPage : public Page {
       setOpenRoom(slug_);
       chatSource().command(Command{CmdType::OpenRoom, slug_});
       if (!app().cfg.usersHidden) chatSource().command(Command{CmdType::OpenPresence});
-      gtk_widget_set_visible(side_, !app().cfg.usersHidden);
+      users_->setEnabled(!app().cfg.usersHidden);
     }
     retitle();
   }
@@ -271,6 +276,7 @@ class RoomPage : public Page {
       }
       people_.setRows(std::move(rows));
       gtk_label_set_text(GTK_LABEL(whoLbl_), (std::to_string(online) + " here").c_str());
+      users_->setHandleText("\u2039 " + std::to_string(online) + " here");
     }
     updateHint(typers);
   }
@@ -415,7 +421,7 @@ class RoomPage : public Page {
   void setUsersHidden(bool hide) {
     app().cfg.usersHidden = hide;
     settings::saveUiPrefs(app().cfg);
-    gtk_widget_set_visible(side_, !hide);
+    users_->setEnabled(!hide);
     chatSource().command(Command{hide ? CmdType::ClosePresence : CmdType::OpenPresence});
   }
 
@@ -503,13 +509,13 @@ class RoomPage : public Page {
   bool dm_;
   std::string slug_, partner_, self_, pending_, hint_text_ = "\x01";
   GtkWidget* root_;
-  GtkWidget* side_ = nullptr;
   GtkWidget* whoLbl_ = nullptr;
   GtkWidget* hint_;
   GtkWidget* entry_;
   GtkWidget* menuBtn_;
   LogView log_;
   RowList people_;
+  std::unique_ptr<SlidePanel> users_;
   std::set<std::string> muted_;
   uint32_t version_ = UINT32_MAX;
   int cols_ = 0;

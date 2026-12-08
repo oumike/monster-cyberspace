@@ -48,6 +48,7 @@ class GuildsPage : public Page {
     root_ = vbox(4);
     GtkWidget* top = hbox(6);
     filter_ = gtk_search_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(filter_), 8);
     gtk_entry_set_placeholder_text(GTK_ENTRY(filter_), "Filter guilds");
     gtk_box_pack_start(GTK_BOX(top), filter_, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(top), button("Refresh", [this] { open(); }), FALSE, FALSE, 0);
@@ -177,26 +178,28 @@ class GuildPage : public Page {
  public:
   GuildPage(const std::string& slug, const std::string&) : slug_(slug) {
     root_ = vbox(4);
-    GtkWidget* top = hbox(6);
+    GtkWidget* top = flowBar();
     newBtn_ = button("+ New thread", [this] { go(PageId::NewThread, slug_); });
-    gtk_box_pack_start(GTK_BOX(top), newBtn_, FALSE, FALSE, 0);
+    flowAdd(top, newBtn_);
     infoBtn_ = button("Info", [this] { showInfo(); });
-    gtk_box_pack_start(GTK_BOX(top), infoBtn_, FALSE, FALSE, 0);
+    flowAdd(top, infoBtn_);
     membersBtn_ = button("Members", [this] { go(PageId::Members, slug_); });
-    gtk_box_pack_start(GTK_BOX(top), membersBtn_, FALSE, FALSE, 0);
+    flowAdd(top, membersBtn_);
     joinBtn_ = button("Join", [this] { membership(CmdType::JoinGuild); });
-    gtk_box_pack_start(GTK_BOX(top), joinBtn_, FALSE, FALSE, 0);
+    flowAdd(top, joinBtn_);
     mineBtn_ = button("Make my guild", [this] { membership(CmdType::PromoteGuild); });
-    gtk_box_pack_start(GTK_BOX(top), mineBtn_, FALSE, FALSE, 0);
+    flowAdd(top, mineBtn_);
     leaveBtn_ = button("Leave", [this] { membership(CmdType::LeaveGuild); });
-    gtk_box_pack_start(GTK_BOX(top), leaveBtn_, FALSE, FALSE, 0);
-    for (GtkWidget* b : {joinBtn_, mineBtn_, leaveBtn_}) gtk_widget_set_no_show_all(b, TRUE);
-    gtk_box_pack_end(GTK_BOX(top), button("\u22ef", [this] { menu(nullptr); }), FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(top), button("Refresh", [this] {
-                       loaded_ = false;
-                       open();
-                     }),
-                     FALSE, FALSE, 0);
+    flowAdd(top, leaveBtn_);
+    for (GtkWidget* b : {joinBtn_, mineBtn_, leaveBtn_}) {
+      gtk_widget_set_no_show_all(b, TRUE);
+      gtk_widget_set_no_show_all(gtk_widget_get_parent(b), TRUE);
+    }
+    flowAdd(top, button("Refresh", [this] {
+              loaded_ = false;
+              open();
+            }));
+    flowAdd(top, button("\u22ef", [this] { menu(nullptr); }));
     packTop(root_, top);
     summary_ = label("", "dim", true);
     gtk_label_set_xalign(GTK_LABEL(summary_), 0);

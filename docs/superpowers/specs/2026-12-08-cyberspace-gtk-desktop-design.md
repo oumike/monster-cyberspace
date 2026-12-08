@@ -46,6 +46,14 @@ User decisions: GTK 3; every feature; a separate binary,
   Alt+1…9) and the last room.
 - Back: the header button, Escape or Alt+Left. F11: full screen. Right click
   (or the Menu key) opens a row's or message's menu; `⋯` opens the page's.
+- Narrow windows (added 2026-12-09): the window shrinks to about 320 px.
+  Side panels are `SlidePanel`s (`linux/gtk/views`): docked while their
+  container is at least a breakpoint wide (the sections 720 px, a room's
+  users 600 px), folded otherwise, sliding out over the page from **≡** in
+  the header or a tab at the panel's edge, closed by a pick, Escape or a
+  click on the dimmed page. Button rows are `flowBar`s that wrap; text views
+  scroll with `GTK_POLICY_EXTERNAL` so their content never holds the window
+  wide; the page stack is not homogeneous.
 - The keyboard is the desktop's: GTK reads the built-in keyboard and any USB
   or Bluetooth one through the desktop's keymap; no evdev grab.
 - One copy runs (the same lock as the LCD app). Web config, backups,

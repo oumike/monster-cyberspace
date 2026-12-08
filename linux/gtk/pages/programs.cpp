@@ -120,19 +120,19 @@ class ProgramPage : public Page {
         if (p.id == id_) latest_ = p.release;
     });
     root_ = vbox(4);
-    GtkWidget* top = hbox(6);
+    GtkWidget* top = flowBar();
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     releases_ = button("Releases\u2026", [this] { pickRelease(); });
     profile_ = button("Author's profile", [this] {
       if (!src_.info.owner.empty()) go(PageId::Profile, src_.info.owner);
     });
     wrap_ = gtk_check_button_new_with_label("Wrap long lines");
-    gtk_box_pack_start(GTK_BOX(top), releases_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), profile_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), wrap_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), button("Refresh", [this] { request(); }), FALSE, FALSE, 0);
+    flowAdd(top, releases_);
+    flowAdd(top, profile_);
+    flowAdd(top, wrap_);
+    flowAdd(top, button("Refresh", [this] { request(); }));
     status_ = label("", "dim", false);
-    gtk_box_pack_end(GTK_BOX(top), status_, FALSE, FALSE, 0);
+    flowAdd(top, status_);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
 
     head_ = vbox(2);

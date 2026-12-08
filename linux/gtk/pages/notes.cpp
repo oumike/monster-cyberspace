@@ -176,16 +176,16 @@ class NotePage : public Page {
   NotePage(const std::string& id, const std::string& rev)
       : id_(id), revision_(rev.empty() ? 0 : std::max(0, std::atoi(rev.c_str()))) {
     root_ = vbox(4);
-    GtkWidget* top = hbox(6);
+    GtkWidget* top = flowBar();
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     edit_ = button("Edit", [this] { go(PageId::NoteEdit, id_); });
     history_ = button("History", [this] { go(PageId::NoteHistory, id_); });
     delete_ = button("Delete\u2026", [this] { remove(); });
-    gtk_box_pack_start(GTK_BOX(top), edit_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), history_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), delete_, FALSE, FALSE, 0);
+    flowAdd(top, edit_);
+    flowAdd(top, history_);
+    flowAdd(top, delete_);
     status_ = label("", "dim", false);
-    gtk_box_pack_end(GTK_BOX(top), status_, FALSE, FALSE, 0);
+    flowAdd(top, status_);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     GtkWidget* sc;
     text_ = textView(&sc, false);
@@ -300,15 +300,15 @@ class NoteEditPage : public Page {
  public:
   NoteEditPage(const std::string& id, const std::string&) : id_(id) {
     root_ = vbox(4);
-    GtkWidget* top = hbox(6);
+    GtkWidget* top = flowBar();
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     save_ = button("Save", [this] { save(); });
     discard_ = button("Discard\u2026", [this] { askDiscard(); });
     gtk_widget_set_tooltip_text(save_, "Ctrl+S");
-    gtk_box_pack_start(GTK_BOX(top), save_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), discard_, FALSE, FALSE, 0);
+    flowAdd(top, save_);
+    flowAdd(top, discard_);
     count_ = label("", "dim", false);
-    gtk_box_pack_end(GTK_BOX(top), count_, FALSE, FALSE, 0);
+    flowAdd(top, count_);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     GtkWidget* sc;
     body_ = textView(&sc, true);

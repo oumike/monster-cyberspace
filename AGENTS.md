@@ -385,7 +385,10 @@ with Terminus). Pages in `linux/gtk/pages/` register with `GAPP_PAGE(id, Type)`
 and get `show`/`hide`/`onEvent`/`tick`/`restyle`/`canLeave` (unsent text asks
 before a user Back or section change, `userBack`/`userSection`); `GAPP_LISTENER`
 hooks see every event before the top page. `views` has `LogView` (a
-`GtkTextView` log, laid out by `lib/core` as rooms are) and `RowList`. The
+`GtkTextView` log, laid out by `lib/core` as rooms are), `RowList` and
+`SlidePanel` (the sections and a room's users dock while there's room and
+fold behind **≡** or a tab when the window is narrow; button rows are
+`flowBar`s that wrap, so the window shrinks to about 320 px). The
 simulator keeps the old LVGL desktop window (`src/hal/linux_sim/`: `sdl_window`,
 `sdl_keys`, `desktop_mode`; Zoom, `board::homeStatus`). Both binaries lock
 `~/.config/monster-cyberspace/.lock` so one copy runs.

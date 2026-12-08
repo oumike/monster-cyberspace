@@ -93,6 +93,7 @@ class EntryPage : public Page {
     reveal_ = button("Reveal", [this] { reveal(); });
     gtk_box_pack_start(GTK_BOX(in), reveal_, FALSE, FALSE, 0);
     entry_ = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(entry_), 8);
     gtk_box_pack_start(GTK_BOX(in), entry_, TRUE, TRUE, 0);
     send_ = button("Send", [this] { send(); });
     gtk_box_pack_start(GTK_BOX(in), send_, FALSE, FALSE, 0);

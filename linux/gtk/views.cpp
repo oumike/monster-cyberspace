@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "views.h"
 
+#include <algorithm>
 #include <map>
 
 #include "app/app_state.h"
@@ -17,7 +18,9 @@ namespace gapp {
 
 LogView::LogView() {
   scroll_ = gtk_scrolled_window_new(nullptr, nullptr);
-  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll_), GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
+  // External: the log lays itself out to the width it gets, so it never
+  // holds the window wide.
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll_), GTK_POLICY_EXTERNAL, GTK_POLICY_ALWAYS);
   gtk_widget_set_vexpand(scroll_, TRUE);
   gtk_widget_set_hexpand(scroll_, TRUE);
   view_ = gtk_text_view_new();
@@ -357,6 +360,176 @@ gboolean RowList::keyed(GtkWidget*, GdkEventKey* ev, gpointer p) {
 void RowList::edge(GtkScrolledWindow*, GtkPositionType pos, gpointer p) {
   auto* self = static_cast<RowList*>(p);
   if (pos == GTK_POS_BOTTOM && self->onEnd) self->onEnd();
+}
+
+// ---- SlidePanel -----------------------------------------------------------
+
+namespace {
+
+std::vector<SlidePanel*>& slidePanels() {
+  static std::vector<SlidePanel*> v;
+  return v;
+}
+
+void moveInto(GtkWidget* w, GtkWidget* parent) {
+  g_object_ref(w);
+  if (GtkWidget* old = gtk_widget_get_parent(w)) gtk_container_remove(GTK_CONTAINER(old), w);
+  gtk_container_add(GTK_CONTAINER(parent), w);
+  g_object_unref(w);
+}
+
+}  // namespace
+
+SlidePanel::SlidePanel(GtkWidget* main, GtkWidget* panel, Edge edge, int breakpoint,
+                       const char* handleText)
+    : panel_(panel), edge_(edge), breakpoint_(breakpoint) {
+  overlay_ = gtk_overlay_new();
+  gtk_widget_set_hexpand(overlay_, TRUE);
+  gtk_widget_set_vexpand(overlay_, TRUE);
+  box_ = hbox(0);
+  gtk_container_add(GTK_CONTAINER(overlay_), box_);
+  gtk_box_pack_start(GTK_BOX(box_), main, TRUE, TRUE, 0);
+  gtk_widget_set_hexpand(panel_, FALSE);
+  if (edge_ == Edge::Left) {
+    gtk_box_pack_start(GTK_BOX(box_), panel_, FALSE, FALSE, 0);
+    gtk_box_reorder_child(GTK_BOX(box_), panel_, 0);
+  } else {
+    gtk_box_pack_end(GTK_BOX(box_), panel_, FALSE, FALSE, 0);
+  }
+
+  // Over `main` while folded: a dimming scrim that closes the panel when
+  // clicked, the sliding panel, and the handle.
+  scrim_ = gtk_event_box_new();
+  addClass(scrim_, "mc-scrim");
+  gtk_widget_set_no_show_all(scrim_, TRUE);
+  gtk_overlay_add_overlay(GTK_OVERLAY(overlay_), scrim_);
+  g_signal_connect(scrim_, "button-press-event", G_CALLBACK(+[](GtkWidget*, GdkEventButton*, gpointer p) -> gboolean {
+                     static_cast<SlidePanel*>(p)->setOpen(false);
+                     return TRUE;
+                   }),
+                   this);
+
+  revealer_ = gtk_revealer_new();
+  gtk_revealer_set_transition_type(GTK_REVEALER(revealer_), edge_ == Edge::Left
+                                                                ? GTK_REVEALER_TRANSITION_TYPE_SLIDE_RIGHT
+                                                                : GTK_REVEALER_TRANSITION_TYPE_SLIDE_LEFT);
+  gtk_revealer_set_transition_duration(GTK_REVEALER(revealer_), 150);
+  gtk_widget_set_halign(revealer_, edge_ == Edge::Left ? GTK_ALIGN_START : GTK_ALIGN_END);
+  gtk_widget_set_valign(revealer_, GTK_ALIGN_FILL);
+  addClass(revealer_, edge_ == Edge::Left ? "mc-slide-left" : "mc-slide-right");
+  gtk_overlay_add_overlay(GTK_OVERLAY(overlay_), revealer_);
+  gtk_overlay_set_overlay_pass_through(GTK_OVERLAY(overlay_), revealer_, TRUE);
+
+  if (handleText) {
+    handle_ = gtk_button_new_with_label(handleText);
+    addClass(handle_, "mc-handle");
+    gtk_widget_set_can_focus(handle_, FALSE);
+    gtk_widget_set_halign(handle_, edge_ == Edge::Left ? GTK_ALIGN_START : GTK_ALIGN_END);
+    gtk_widget_set_valign(handle_, GTK_ALIGN_START);
+    gtk_widget_set_no_show_all(handle_, TRUE);
+    gtk_widget_show(gtk_bin_get_child(GTK_BIN(handle_)));
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay_), handle_);
+    g_signal_connect(handle_, "clicked", G_CALLBACK(+[](GtkButton*, gpointer p) {
+                       static_cast<SlidePanel*>(p)->toggle();
+                     }),
+                     this);
+  }
+
+  g_signal_connect(overlay_, "size-allocate", G_CALLBACK(allocated), this);
+  g_object_ref(overlay_);
+  g_object_ref(scrim_);
+  if (handle_) g_object_ref(handle_);
+  slidePanels().push_back(this);
+}
+
+SlidePanel::~SlidePanel() {
+  auto& v = slidePanels();
+  v.erase(std::remove(v.begin(), v.end(), this), v.end());
+  if (idle_) g_source_remove(idle_);
+  g_signal_handlers_disconnect_by_data(overlay_, this);
+  g_signal_handlers_disconnect_by_data(scrim_, this);
+  g_object_unref(scrim_);
+  if (handle_) {
+    g_signal_handlers_disconnect_by_data(handle_, this);
+    g_object_unref(handle_);
+  }
+  g_object_unref(overlay_);
+}
+
+void SlidePanel::allocated(GtkWidget*, GdkRectangle* a, gpointer p) {
+  auto* self = static_cast<SlidePanel*>(p);
+  self->wantFolded_ = a->width < self->breakpoint_;
+  // Moving the panel during allocation would reallocate under GTK: wait.
+  if (self->wantFolded_ != self->folded_ && !self->idle_) self->idle_ = g_idle_add(applyIdle, self);
+}
+
+gboolean SlidePanel::applyIdle(gpointer p) {
+  auto* self = static_cast<SlidePanel*>(p);
+  self->idle_ = 0;
+  self->apply();
+  return G_SOURCE_REMOVE;
+}
+
+void SlidePanel::apply() {
+  if (wantFolded_ == folded_) return;
+  folded_ = wantFolded_;
+  open_ = false;
+  if (folded_) {
+    gtk_revealer_set_transition_type(GTK_REVEALER(revealer_), GTK_REVEALER_TRANSITION_TYPE_NONE);
+    gtk_revealer_set_reveal_child(GTK_REVEALER(revealer_), FALSE);
+    moveInto(panel_, revealer_);
+    gtk_revealer_set_transition_type(GTK_REVEALER(revealer_), edge_ == Edge::Left
+                                                                  ? GTK_REVEALER_TRANSITION_TYPE_SLIDE_RIGHT
+                                                                  : GTK_REVEALER_TRANSITION_TYPE_SLIDE_LEFT);
+  } else {
+    g_object_ref(panel_);
+    gtk_container_remove(GTK_CONTAINER(revealer_), panel_);
+    if (edge_ == Edge::Left) {
+      gtk_box_pack_start(GTK_BOX(box_), panel_, FALSE, FALSE, 0);
+      gtk_box_reorder_child(GTK_BOX(box_), panel_, 0);
+    } else {
+      gtk_box_pack_end(GTK_BOX(box_), panel_, FALSE, FALSE, 0);
+    }
+    g_object_unref(panel_);
+  }
+  sync();
+  if (onFold) onFold(folded_);
+}
+
+void SlidePanel::sync() {
+  gtk_widget_set_visible(panel_, enabled_);
+  gtk_widget_set_visible(revealer_, folded_ && enabled_);
+  gtk_revealer_set_reveal_child(GTK_REVEALER(revealer_), folded_ && enabled_ && open_);
+  gtk_widget_set_visible(scrim_, folded_ && enabled_ && open_);
+  if (handle_) gtk_widget_set_visible(handle_, folded_ && enabled_ && !open_);
+}
+
+void SlidePanel::setOpen(bool open) {
+  open = open && folded_ && enabled_;
+  if (open == open_) return;
+  open_ = open;
+  sync();
+  if (open_) gtk_widget_child_focus(panel_, GTK_DIR_TAB_FORWARD);
+}
+
+void SlidePanel::setEnabled(bool on) {
+  enabled_ = on;
+  if (!on) open_ = false;
+  sync();
+}
+
+void SlidePanel::setHandleText(const std::string& text) {
+  if (handle_) gtk_button_set_label(GTK_BUTTON(handle_), text.c_str());
+}
+
+bool SlidePanel::closeAny() {
+  for (SlidePanel* p : slidePanels()) {
+    if (p->open_) {
+      p->setOpen(false);
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace gapp

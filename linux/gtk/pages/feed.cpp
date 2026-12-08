@@ -30,11 +30,11 @@ class FeedListPage : public Page {
   FeedListPage(Kind kind, const std::string& arg) : kind_(kind) {
     if (kind_ == Kind::User || kind_ == Kind::Topic) slug_ = arg;
     root_ = vbox(4);
-    GtkWidget* top = hbox(6);
+    GtkWidget* top = flowBar();
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     auto add = [&](const char* text, std::function<void()> f) {
       GtkWidget* b = button(text, std::move(f));
-      gtk_box_pack_start(GTK_BOX(top), b, FALSE, FALSE, 0);
+      flowAdd(top, b);
       return b;
     };
     if (kind_ == Kind::Feed) add("+ New entry", [] { go(PageId::Composer); });

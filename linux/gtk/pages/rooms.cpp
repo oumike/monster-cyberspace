@@ -23,13 +23,13 @@ class RoomsPage : public Page {
     GtkWidget* top = hbox(6);
     filter_ = gtk_search_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(filter_), "Filter rooms");
+    gtk_entry_set_width_chars(GTK_ENTRY(filter_), 8);
     gtk_box_pack_start(GTK_BOX(top), filter_, TRUE, TRUE, 0);
+    GtkWidget* buttons = flowBar();
     markAll_ = button("\u2713 Mark all read", [this] { markAll(); });
-    gtk_box_pack_start(GTK_BOX(top), markAll_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(top), button("Refresh", [] {
-                         chatSource().command(Command{CmdType::RefreshRooms});
-                       }),
-                       FALSE, FALSE, 0);
+    flowAdd(buttons, markAll_);
+    flowAdd(buttons, button("Refresh", [] { chatSource().command(Command{CmdType::RefreshRooms}); }));
+    gtk_box_pack_start(GTK_BOX(top), buttons, FALSE, FALSE, 0);
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     list_.setEmptyText("Loading rooms\u2026");

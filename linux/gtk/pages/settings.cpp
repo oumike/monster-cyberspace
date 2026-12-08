@@ -124,6 +124,11 @@ void onValue(GtkWidget* scale, std::function<void()> f) {
 GtkWidget* combo(const std::vector<std::string>& items) {
   GtkWidget* c = gtk_combo_box_text_new();
   for (const auto& s : items) gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(c), s.c_str());
+  // Long items (time zones) ellipsize, so a narrow window can hold the box.
+  GList* cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(c));
+  for (GList* l = cells; l; l = l->next)
+    if (GTK_IS_CELL_RENDERER_TEXT(l->data)) g_object_set(l->data, "ellipsize", PANGO_ELLIPSIZE_END, nullptr);
+  g_list_free(cells);
   gtk_widget_set_halign(c, GTK_ALIGN_START);
   return c;
 }
@@ -218,7 +223,7 @@ class SettingsPage : public Page {
         volume_ = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, kVolumeMax, kVolumeStep);
         gtk_scale_set_digits(GTK_SCALE(volume_), 0);
         gtk_scale_set_value_pos(GTK_SCALE(volume_), GTK_POS_RIGHT);
-        gtk_widget_set_size_request(volume_, 240, -1);
+        gtk_widget_set_size_request(volume_, 140, -1);
         gtk_widget_set_halign(volume_, GTK_ALIGN_START);
         g_signal_connect(volume_, "format-value", G_CALLBACK(+[](GtkScale*, gdouble v, gpointer) -> gchar* {
                            return v < 0.5 ? g_strdup("Off") : g_strdup_printf("%d%%", int(v + 0.5));
@@ -274,30 +279,23 @@ class SettingsPage : public Page {
 
     pack(label("Backups", "mc-heading", false));
     if (board::hasSdSlot()) {
-      GtkWidget* row = hbox(8);
-      gtk_box_pack_start(GTK_BOX(row), button(std::string("Back up to ") + board::backupPlaceName(), [] {
-                           const backupstore::Result r = backupstore::saveToSd();
-                           banner(r.message, !r.ok);
-                         }),
-                         FALSE, FALSE, 0);
-      gtk_box_pack_start(GTK_BOX(row),
-                         button(std::string("Restore from ") + board::backupPlaceName() + "\u2026",
-                                [] { restore(); }),
-                         FALSE, FALSE, 0);
-      gtk_box_pack_start(GTK_BOX(row), button("Delete a backup\u2026", [] { removeBackup(); }), FALSE, FALSE,
-                         0);
+      GtkWidget* row = flowBar();
+      flowAdd(row, button(std::string("Back up to ") + board::backupPlaceName(), [] {
+                const backupstore::Result r = backupstore::saveToSd();
+                banner(r.message, !r.ok);
+              }));
+      flowAdd(row, button(std::string("Restore from ") + board::backupPlaceName() + "\u2026", [] { restore(); }));
+      flowAdd(row, button("Delete a backup\u2026", [] { removeBackup(); }));
       pack(row);
       pack(label("Backups hold your passwords and sign-in: keep them private.", "dim"));
     }
 
     pack(label("Account", "mc-heading", false));
     {
-      GtkWidget* row = hbox(8);
-      gtk_box_pack_start(GTK_BOX(row), button("Log out", [] {
-                           if (confirm("Log out of Cyberspace?", "Log out"))
-                             chatSource().command(Command{CmdType::Logout});
-                         }),
-                         FALSE, FALSE, 0);
+      GtkWidget* row = flowBar();
+      flowAdd(row, button("Log out", [] {
+                if (confirm("Log out of Cyberspace?", "Log out")) chatSource().command(Command{CmdType::Logout});
+              }));
       GtkWidget* reset = button("Factory reset\u2026", [] {
         if (!confirm("Erase Wi-Fi, account and settings?", "Erase everything")) return;
         settings::factoryReset();
@@ -305,7 +303,7 @@ class SettingsPage : public Page {
         ESP.restart();
       });
       addClass(reset, "mc-error");
-      gtk_box_pack_start(GTK_BOX(row), reset, FALSE, FALSE, 0);
+      flowAdd(row, reset);
       pack(row);
     }
 
@@ -369,7 +367,7 @@ class SettingsPage : public Page {
   void addRow(const std::string& name, GtkWidget* w) {
     GtkWidget* l = label(name, nullptr, false);
     gtk_widget_set_halign(l, GTK_ALIGN_START);
-    gtk_widget_set_size_request(l, 160, -1);
+    gtk_widget_set_size_request(l, 120, -1);
     gtk_grid_attach(GTK_GRID(grid_), l, 0, rows_, 1, 1);
     gtk_grid_attach(GTK_GRID(grid_), w, 1, rows_, 1, 1);
     ++rows_;
@@ -473,18 +471,19 @@ class SettingsPage : public Page {
       note("", false);
       turn(on);
     });
-    url_ = label("", nullptr, false);
+    url_ = label("", nullptr, true);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(url_), PANGO_WRAP_CHAR);
     gtk_label_set_selectable(GTK_LABEL(url_), TRUE);
     gtk_widget_set_halign(url_, GTK_ALIGN_START);
     addRow("Address", url_);
-    GtkWidget* pw = hbox(6);
+    GtkWidget* pw = flowBar();
     password_ = gtk_entry_new();
     gtk_entry_set_visibility(GTK_ENTRY(password_), FALSE);
     gtk_entry_set_input_purpose(GTK_ENTRY(password_), GTK_INPUT_PURPOSE_PASSWORD);
     gtk_entry_set_max_length(GTK_ENTRY(password_), int(kMaxPassword));
-    gtk_entry_set_width_chars(GTK_ENTRY(password_), 24);
-    gtk_box_pack_start(GTK_BOX(pw), password_, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(pw), button("Save password", [this] { savePassword(); }), FALSE, FALSE, 0);
+    gtk_entry_set_width_chars(GTK_ENTRY(password_), 10);
+    flowAdd(pw, password_);
+    flowAdd(pw, button("Save password", [this] { savePassword(); }));
     onActivate(password_, [this] { savePassword(); });
     pwLabel_ = label("Page password", nullptr, false);
     gtk_widget_set_halign(pwLabel_, GTK_ALIGN_START);

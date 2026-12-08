@@ -103,4 +103,52 @@ class RowList {
   std::vector<Row> rows_;
 };
 
+// A side panel (the sections, a room's users) docked beside `main` while
+// the panel's container is at least `breakpoint` px wide. Narrower, it folds
+// away: a handle (or the caller's button, through toggle()) slides it out over
+// `main`; a click outside, Escape or onPicked() slides it back.
+class SlidePanel {
+ public:
+  enum class Edge { Left, Right };
+  // handleText: a tab drawn at the panel's edge while folded, or null for
+  // none (the caller shows its own button; see onFold).
+  SlidePanel(GtkWidget* main, GtkWidget* panel, Edge edge, int breakpoint, const char* handleText);
+  ~SlidePanel();
+  GtkWidget* widget() const { return overlay_; }
+  bool folded() const { return folded_; }
+  bool isOpen() const { return open_; }
+  void toggle() { setOpen(!open_); }
+  void setOpen(bool open);
+  // Something in the panel was picked: a folded panel slides back.
+  void onPicked() { setOpen(false); }
+  // Off: the panel is never shown, docked or folded (a room's Hide users).
+  void setEnabled(bool on);
+  // The handle's text ("users 12").
+  void setHandleText(const std::string& text);
+  // Called after folding or docking.
+  std::function<void(bool folded)> onFold;
+  // Closes whichever folded panel is open; false when none was.
+  static bool closeAny();
+
+ private:
+  static void allocated(GtkWidget*, GdkRectangle*, gpointer);
+  static gboolean applyIdle(gpointer);
+  void apply();
+  void sync();
+
+  GtkWidget* overlay_ = nullptr;
+  GtkWidget* box_ = nullptr;
+  GtkWidget* panel_ = nullptr;
+  GtkWidget* revealer_ = nullptr;
+  GtkWidget* scrim_ = nullptr;
+  GtkWidget* handle_ = nullptr;
+  Edge edge_;
+  int breakpoint_;
+  bool folded_ = false;
+  bool wantFolded_ = false;
+  bool open_ = false;
+  bool enabled_ = true;
+  guint idle_ = 0;
+};
+
 }  // namespace gapp

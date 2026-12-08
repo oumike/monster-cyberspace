@@ -80,6 +80,8 @@ compile, run it again.
 | `--tdisplay-p4`/`-4` | Board flag: LilyGO T-Display P4 (`tdisplay_p4`) |
 | `--tanmatsu`/`-T` | Board flag: Tanmatsu (`tanmatsu`) |
 | `--tab5`/`-b` | Board flag: M5Stack Tab5 (`tab5`) |
+| `--cardputer-zero`/`-Z` | M5Stack CardputerZero (Linux, not a PlatformIO env): runs `scripts/build-cardputer-zero.sh`. With `-B` it builds the `.deb` into `dist/`; otherwise it builds it and installs it on `--host` over SSH (`--install`). `-F` adds `--clean`; `-p` and `-E` don't apply. Not in the `-B` sweep of every env |
+| `--host`/`-H USER@HOST` | The CardputerZero `-Z` installs on (default: `$MC_CP0_HOST`) |
 | `ENV` | Or name any firmware env directly; with neither, a menu lists every firmware env |
 | `--port`/`-p PORT` | Serial port for upload and monitor (default: auto-detect) |
 | `--erase`/`-E` | Erase the whole flash in the same esptool session as the upload (`upload_erase` target); wipes saved settings |

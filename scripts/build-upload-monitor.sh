@@ -11,6 +11,7 @@ PORT=""
 ERASE_FIRST=false
 FULLCLEAN=false
 JUST_BUILD=false
+CP0_HOST="${MC_CP0_HOST:-}"
 
 # Every firmware [env:NAME] in platformio.ini, in file order. Read from the file
 # so a new board's environment shows up here the day it lands. `native` holds
@@ -86,7 +87,7 @@ prompt_for_device() {
 
 show_usage() {
 	cat <<USAGE
-Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowpanel50|-5] [--pager|-P] [--tdeck-pro|-D] [--mesh-deck|-M] [--cyber-deck-plus|-K] [--x4|-X] [--cardputer-adv|-C] [--tdisplay-p4|-4] [--tanmatsu|-T] [--tab5|-b] [--port|-p PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]
+Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowpanel50|-5] [--pager|-P] [--tdeck-pro|-D] [--mesh-deck|-M] [--cyber-deck-plus|-K] [--x4|-X] [--cardputer-adv|-C] [--tdisplay-p4|-4] [--tanmatsu|-T] [--tab5|-b] [--cardputer-zero|-Z] [--host|-H USER@HOST] [--port|-p PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]
   ENV               Any firmware environment in platformio.ini (e.g. m9, tdeck).
   Board flags (one per supported board):
   --m9, -9          Elecrow ThinkNode M9 (m9)
@@ -103,6 +104,11 @@ Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowp
   --tdisplay-p4, -4 LilyGO T-Display P4 (tdisplay_p4)
   --tanmatsu, -T    Nicolai Electronics Tanmatsu (tanmatsu)
   --tab5, -b        M5Stack Tab5 (tab5)
+  --cardputer-zero, -Z M5Stack CardputerZero (Linux, not PlatformIO): hands
+                    off to scripts/build-cardputer-zero.sh. With --just-build
+                    it builds the .deb into dist/; otherwise it builds it and
+                    installs it on --host over SSH (no serial monitor).
+  --host, -H USER@HOST  The CardputerZero to install on (default: \$MC_CP0_HOST)
                     With no board or environment given, you'll be prompted.
   --port, -p PORT   Serial port for upload and monitor (default: auto-detect)
   --erase, -E       Erase the whole flash while uploading (wipes saved settings)
@@ -118,11 +124,6 @@ format_duration() {
 	local total="$1"
 	printf "%dm %02ds" "$((total / 60))" "$((total % 60))"
 }
-
-if ! command -v pio >/dev/null 2>&1; then
-	echo "PlatformIO CLI not found: install it or run from an environment that provides 'pio'."
-	exit 1
-fi
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
@@ -140,6 +141,12 @@ while [ "$#" -gt 0 ]; do
 		--tdisplay-p4|-4) BOARD=tdisplay_p4 ;;
 		--tanmatsu|-T) BOARD=tanmatsu ;;
 		--tab5|-b)     BOARD=tab5 ;;
+		--cardputer-zero|-Z) BOARD=cardputer_zero ;;
+		--host|-H)
+			[ "$#" -ge 2 ] || { echo "--host needs USER@HOST"; exit 1; }
+			CP0_HOST="$2"
+			shift
+			;;
 		--port|-p)
 			[ "$#" -ge 2 ] || { echo "--port needs a value"; exit 1; }
 			PORT="$2"
@@ -158,6 +165,28 @@ while [ "$#" -gt 0 ]; do
 	esac
 	shift
 done
+
+# The CardputerZero is a Linux app built in a container, not a PlatformIO env.
+if [ "$BOARD" = cardputer_zero ]; then
+	[ -z "$ENV_NAME" ] || { echo "Give either a board flag or an environment name, not both."; exit 1; }
+	if [ "$ERASE_FIRST" = true ] || [ -n "$PORT" ]; then
+		echo "--erase and --port are for serial boards; the CardputerZero installs over SSH (--host)."
+		exit 1
+	fi
+	CP0_ARGS=(--deb)
+	[ "$FULLCLEAN" = true ] && CP0_ARGS+=(--clean)
+	if [ "$JUST_BUILD" != true ]; then
+		[ -n "$CP0_HOST" ] || { echo "Installing on a CardputerZero needs --host USER@HOST (or MC_CP0_HOST); --just-build only builds."; exit 1; }
+		CP0_ARGS=(--install "$CP0_HOST")
+		[ "$FULLCLEAN" = true ] && CP0_ARGS+=(--clean)
+	fi
+	exec "$SCRIPT_DIR/build-cardputer-zero.sh" "${CP0_ARGS[@]}"
+fi
+
+if ! command -v pio >/dev/null 2>&1; then
+	echo "PlatformIO CLI not found: install it or run from an environment that provides 'pio'."
+	exit 1
+fi
 
 if [ -n "$BOARD" ]; then
 	[ -z "$ENV_NAME" ] || { echo "Give either a board flag or an environment name, not both."; exit 1; }

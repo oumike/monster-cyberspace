@@ -193,6 +193,7 @@ runs it natively. The build tree stays in `linux/build/`, inside the project.
 ```sh
 scripts/build-cardputer-zero.sh           # the device binaries: linux/build/cp0/monster-cyberspace (LCD) and monster-cyberspace-gtk (desktop)
 scripts/build-cardputer-zero.sh --deb     # the same, packaged: dist/monster-cyberspace-cardputer-zero-vX.Y.Z_arm64.deb
+scripts/build-cardputer-zero.sh --install mike@device  # --deb, then installed on that CardputerZero over SSH (sudo apt-get)
 scripts/build-cardputer-zero.sh --sim     # the SDL2 simulator on this machine: linux/build/sim/monster-cyberspace
 scripts/build-cardputer-zero.sh --sim --fake  # the simulator's demo build (RC_FAKE_API; never release)
 cd linux && cmake --preset sim && cmake --build --preset sim && ctest --preset sim  # the simulator and the compat tests by hand

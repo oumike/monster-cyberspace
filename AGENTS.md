@@ -141,6 +141,7 @@ scripts/screenshot.py PORT [--watch]  # PNG screenshots over the serial console 
 PLATFORMIO_BUILD_DIR=.pio/demo PLATFORMIO_BUILD_FLAGS=-DRC_FAKE_API=1 pio run -e mesh_deck
 scripts/release.sh --dist-only       # release images into dist/; releasing itself is the user's call (docs/BUILD.md)
 scripts/build-cardputer-zero.sh [--deb]   # CardputerZero (aarch64, Docker container); --deb packages it into dist/
+scripts/build-cardputer-zero.sh --install USER@HOST  # --deb, then installs it on that CardputerZero over SSH (only when asked)
 scripts/build-cardputer-zero.sh --sim --fake  # its SDL2 simulator, demo build (the only way an agent runs it)
 cd linux && cmake --preset sim && cmake --build --preset sim && ctest --preset sim  # Linux compat tests
 # GTK desktop app demo (in the cp0 container; run it under Xvfb): cmake --preset cp0 -B build/cp0-gtkfake -DMC_FAKE_API=ON && cmake --build build/cp0-gtkfake --target monster-cyberspace-gtk

@@ -181,7 +181,8 @@ its launcher (APPLaunch). It is built with CMake from `linux/`, which compiles
 `lib/core`, `lib/lvui` and `src/` through small shims for the Arduino and
 ESP-IDF calls (`linux/compat/`), Linux versions of the ESP-only files
 (`linux/replace/`), and the device HAL `src/hal/cardputer_zero/` (or the SDL2
-simulator's, `src/hal/linux_sim/`). Spec:
+simulator's, `src/hal/linux_sim/`). On the Raspberry Pi desktop it runs a
+second program, the GTK 3 desktop app (`linux/gtk/`, below). Spec:
 `docs/superpowers/specs/2026-11-16-cyberspace-cardputer-zero-design.md`. It
 runs on hardware (checked 2026-11-17).
 
@@ -190,7 +191,7 @@ The device build runs in a Debian trixie arm64 container
 runs it natively. The build tree stays in `linux/build/`, inside the project.
 
 ```sh
-scripts/build-cardputer-zero.sh           # the device binary: linux/build/cp0/monster-cyberspace
+scripts/build-cardputer-zero.sh           # the device binaries: linux/build/cp0/monster-cyberspace (LCD) and monster-cyberspace-gtk (desktop)
 scripts/build-cardputer-zero.sh --deb     # the same, packaged: dist/monster-cyberspace-cardputer-zero-vX.Y.Z_arm64.deb
 scripts/build-cardputer-zero.sh --sim     # the SDL2 simulator on this machine: linux/build/sim/monster-cyberspace
 scripts/build-cardputer-zero.sh --sim --fake  # the simulator's demo build (RC_FAKE_API; never release)
@@ -200,35 +201,48 @@ cd linux && cmake --preset sim && cmake --build --preset sim && ctest --preset s
 `--clean` starts from an empty build directory. The simulator needs CMake
 3.25+, Ninja, pkg-config, SDL2, curl and Python 3 (MacPorts or Homebrew on
 macOS; `cmake ninja-build pkg-config libsdl2-dev libcurl4-openssl-dev` on
-Debian or Ubuntu). It shows the 320x170 screen at 3x (`MONSTER_SIM_SCALE`
+Debian or Ubuntu; add `libgtk-3-dev` for the GTK app, which the simulator
+build skips with a message when GTK 3 is missing). It shows the 320x170 screen at 3x (`MONSTER_SIM_SCALE`
 changes it); Left Alt is the CardputerZero's `fn`. `MONSTER_DISPLAY=window`
-opens it as the device's desktop window instead: resizable, mouse, Zoom and
-F11 (spec `docs/superpowers/specs/2026-11-18-cyberspace-cardputer-zero-desktop-design.md`). `MONSTER_SIM_SHOT=file.bmp`
+opens the simulator as a resizable LVGL window (the device's old desktop
+window, now only in the simulator). `MONSTER_SIM_SHOT=file.bmp`
 saves the last frame on exit and `MONSTER_SIM_BEEP=1` logs beeps.
 `MONSTER_CONFIG_DIR` and `MONSTER_DATA_DIR` move the settings
 (`~/.config/monster-cyberspace`) and the backups (`~/monster-cyberspace`).
 On the device, `LV_LINUX_FBDEV_DEVICE` and `MONSTER_KEYBOARD_DEVICE` override
-the framebuffer and the keyboard. The device binary picks its display at
-start: a window on the Raspberry Pi desktop when `WAYLAND_DISPLAY` or
-`DISPLAY` is set (the desktop menu), else the LCD (APPLaunch);
-`MONSTER_DISPLAY=lcd` or `=window` forces one. Both builds share the SDL2
-window code in `src/hal/linux_sim/` (`sdl_window`, `sdl_keys`,
-`desktop_mode`), and a lock on `~/.config/monster-cyberspace/.lock` keeps a
-second copy from starting. Agents run only the demo build, which never
-touches the network.
+the framebuffer and the keyboard. The LCD binary checks its display at
+start: on the Raspberry Pi desktop (`WAYLAND_DISPLAY` or `DISPLAY` set) it
+execs `monster-cyberspace-gtk` from its own directory, else it runs on the LCD
+(APPLaunch); `MONSTER_DISPLAY=lcd` or `=window` forces one. The LCD build no
+longer links SDL2. A lock on `~/.config/monster-cyberspace/.lock` keeps a
+second copy of either from starting. Agents run only the demo builds, which
+never touch the network.
 
-The package (`linux/CMakeLists.txt`, CPack) installs the binary in
+The GTK desktop app (`monster-cyberspace-gtk`, spec
+`docs/superpowers/specs/2026-12-08-cyberspace-gtk-desktop-design.md`) is a
+native GTK 3 window with every feature: a sidebar of sections, pages in
+`linux/gtk/pages/` that register themselves (`GAPP_PAGE`), and the same
+workers, stores, settings and web config as the LCD app underneath. The app's
+themes and the Terminus font are applied through CSS (`fonts-terminus-otb`,
+recommended by the package, else a monospace fallback). Build its demo
+(`-DMC_FAKE_API=ON`) with
+`cmake --preset cp0 -B build/cp0-gtkfake -DMC_FAKE_API=ON && cmake --build build/cp0-gtkfake --target monster-cyberspace-gtk`
+inside the container; MacPorts GTK is X11-only, so on a Mac run it under
+Xvfb in the container.
+
+The package (`linux/CMakeLists.txt`, CPack) installs both binaries in
 `/usr/share/APPLaunch/bin/`, `linux/packaging/monster-cyberspace.desktop` in
 `/usr/share/APPLaunch/applications/` and the icon (`linux/packaging/icon.png`,
 redrawn by `python3 linux/packaging/make_icon.py`) in
 `/usr/share/APPLaunch/share/images/`, plus the desktop's menu entry
-(`linux/packaging/monster-cyberspace-desktop.desktop`) and the icon in
+(`linux/packaging/monster-cyberspace-desktop.desktop`, which runs
+`monster-cyberspace-gtk`) and the icon in
 `/usr/share/monster-cyberspace/`. The store allows no files in
 `/usr/share/applications/` or `/usr/share/pixmaps/`, so each start copies the
 entry to `~/.local/share/applications/` (`installMenuEntryForUser` in
 `src/hal/linux_sim/desktop_mode`); its `TryExec` hides it once the package
 is removed. Its version is `VERSION`'s, and it depends on
-libcurl, ALSA and SDL2. It has no maintainer scripts: the launcher
+libcurl, ALSA and GTK 3, and recommends `fonts-terminus-otb`. It has no maintainer scripts: the launcher
 notices new apps on its own. Installing it is in `docs/USE.md`.
 
 `.github/workflows/linux.yml` builds and packages it on an arm64 runner, runs

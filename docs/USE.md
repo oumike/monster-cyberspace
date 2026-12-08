@@ -601,30 +601,30 @@ Settings as on the other boards.
 
 With a monitor on its HDMI port, the CardputerZero shows a Raspberry Pi
 desktop. Start Monster from that desktop's menu (**Internet** → **Monster for
-Cyberspace**) and it opens in a window instead of on the LCD; started from
-the launcher it stays on the LCD. The menu item appears once Monster has run
-(start it from the launcher once after installing). Only one copy runs at a
-time: starting a second does nothing.
+Cyberspace**) and it opens as a desktop app: a normal GTK window with the
+same account, settings and features as on the LCD, drawn in your theme and
+the Terminus font. Started from the launcher it stays on the LCD. The menu
+item appears once Monster has run (start it from the launcher once after
+installing). Only one copy runs at a time: starting a second does nothing.
 
-- **Window:** drag its edges to resize. Maximise it as any window, or press
-  **F11** for full screen (F11 again leaves it). Closing the window quits.
-  Home shows the status lines and your unread items between its buttons, as
-  on the Tab5.
-- **Zoom:** Settings → **Zoom** (Auto, 1x, 2x or 3x; Auto at first), also in
-  web config, sets how big everything is drawn. Auto draws bigger as the
-  window grows, keeping at least 1280x720 of the app's pixels (1x on a
-  full-screen 1080p monitor, 2x at 1440p, 3x at 4K); 1x to 3x keep the size fixed, so a bigger window
-  shows more text. It shows only in a window. Text size still applies on
-  top, and Large is offered.
-- **Mouse:** click to select or open, drag to scroll, the right button opens
-  the menu (as `⋯`), the wheel moves up and down. The pointer hides after a
-  few seconds still.
-- **Keyboard:** the CardputerZero's own keys work as in the table above while
-  the window is focused (and go back to the desktop when it isn't); a USB or
-  Bluetooth keyboard works too, with arrows, F1 to F10, Esc and Backspace as
-  the table's. `fn` + U/I do nothing (the monitor has its own brightness).
-- **Screen off:** the screen timeout and screensaver dim the window, not the
-  LCD.
+- **Layout:** a status bar on top (title, unread C-Mail, your name, the
+  connection and the time), the sections down the left (Rooms, C-Mail, Feed,
+  Following, Guilds, Unread, Notes, Programs, Search, Profile, Settings, with
+  unread counts) and the open page on the right. A room shows who is there
+  on its right.
+- **Window:** resize, maximise or close it as any window; closing quits.
+  **F11** goes full screen and back.
+- **Mouse:** click a section, a room, an entry or a person to open it;
+  right click a message, entry or row for its menu (as `⋯`); the wheel
+  scrolls.
+- **Keyboard:** **Alt+1** to **Alt+9** open the first nine sections;
+  **Esc**, **Alt+Left** or **‹ Back** go back; **Enter** sends; **Tab**
+  completes a slash command; **Page Up/Down** scroll a room or entry;
+  the **Menu** key or **Shift+F10** opens a row's menu. Leaving a page with
+  unsent text asks first.
+- **Settings:** the same as on the LCD, without the ones a desktop window
+  doesn't use (brightness, screen timeout, orientation, Zoom). The Mascot
+  and Phrases are set from web config.
 
 ## CrowPanel
 

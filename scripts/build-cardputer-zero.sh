@@ -56,7 +56,7 @@ else
 		"$IMAGE" sh -c "nice ${CONFIGURE[*]} && nice cmake --build $BUILD_DIR$($DEB && echo " && cd $BUILD_DIR && rm -f ./*.deb && cpack -G DEB")"
 fi
 
-echo "Built linux/$BUILD_DIR/monster-cyberspace"
+echo "Built linux/$BUILD_DIR/monster-cyberspace (and monster-cyberspace-gtk where GTK 3 is installed)"
 if $DEB; then
 	mkdir -p ../dist
 	for deb in "$BUILD_DIR"/monster-cyberspace-cardputer-zero-*_arm64.deb; do

@@ -14,7 +14,8 @@ development-only target, left out of releases, CI and the native tests. The M5St
 the LilyGO T-Display P4 (ESP32-P4, AMOLED). The Tanmatsu (ESP32-P4,
 keyboard) runs on hardware and is released and in the flasher. The M5Stack
 CardputerZero (Raspberry Pi CM0, Linux) is the first Linux port: an app for
-its launcher, packaged as a `.deb`, and runs on hardware. The M5Stack Tab5
+its launcher, packaged as a `.deb`, and runs on hardware; on a monitor its
+desktop menu opens a GTK 3 desktop app from the same `.deb`. The M5Stack Tab5
 (ESP32-P4, touch, optional Tab5 Keyboard) runs on hardware (ST7121
 panel; its hardware check passed). More
 boards and Cyberspace features come later.
@@ -65,7 +66,10 @@ boards and Cyberspace features come later.
   plan `docs/superpowers/plans/2026-11-17-cyberspace-tab5.md`.
 - **CardputerZero desktop window:** spec
   `docs/superpowers/specs/2026-11-18-cyberspace-cardputer-zero-desktop-design.md`,
-  plan `docs/superpowers/plans/2026-11-18-cyberspace-cardputer-zero-desktop.md`.
+  plan `docs/superpowers/plans/2026-11-18-cyberspace-cardputer-zero-desktop.md`
+  (superseded on the device by the GTK app; the simulator keeps it).
+- **CardputerZero GTK desktop app:** spec
+  `docs/superpowers/specs/2026-12-08-cyberspace-gtk-desktop-design.md`.
 - **Fluffy Generator (custom mascot):** spec
   `docs/superpowers/specs/2026-10-31-cyberspace-fluffy-generator-design.md`,
   plan `docs/superpowers/plans/2026-10-31-cyberspace-fluffy-generator.md`.
@@ -139,6 +143,7 @@ scripts/release.sh --dist-only       # release images into dist/; releasing itse
 scripts/build-cardputer-zero.sh [--deb]   # CardputerZero (aarch64, Docker container); --deb packages it into dist/
 scripts/build-cardputer-zero.sh --sim --fake  # its SDL2 simulator, demo build (the only way an agent runs it)
 cd linux && cmake --preset sim && cmake --build --preset sim && ctest --preset sim  # Linux compat tests
+# GTK desktop app demo (in the cp0 container; run it under Xvfb): cmake --preset cp0 -B build/cp0-gtkfake -DMC_FAKE_API=ON && cmake --build build/cp0-gtkfake --target monster-cyberspace-gtk
 ```
 
 ## Layout
@@ -365,19 +370,29 @@ container (`linux/docker/Dockerfile`; `--deb` packages it with CPack into
 `dist/`), or the simulator with `--sim`. Never copy the repo into a container
 (`.pio-core` alone fills the disk): bind-mount it.
 On the Raspberry Pi desktop (`WAYLAND_DISPLAY`/`DISPLAY` set, or
-`MONSTER_DISPLAY=window`) the `cp0` binary opens a resizable SDL2 window
-instead of the LCD (`src/hal/linux_sim/`: `sdl_window`, `sdl_keys`,
-`desktop_mode`, shared with the simulator): the mouse as touch
-(`board::pointerIsMouse` skips edge swipes; right click Options, wheel
-Up/Down), F11 full screen, the panel the window's size over the Zoom setting
-(`board::canZoom`/`setZoom`/`panelSizeChanged`, NVS and backup `zoom`; 0 is
-Auto, the default: `winfit::autoZoom` keeps at least 1280x720), Home's status
-lines and Unread rows as the Tab5's (`board::homeStatus`), the
-built-in keyboard grabbed (`EVIOCGRAB`) while focused and other keyboards
-through SDL, and a lock on `~/.config/monster-cyberspace/.lock` so one copy
-runs. The `.deb` ships a desktop menu entry in `/usr/share/monster-cyberspace/`
-(the store allows nothing in `usr/share/applications`), which each start
-copies to `~/.local/share/applications` (`installMenuEntryForUser`).
+`MONSTER_DISPLAY=window`) the `cp0` binary execs `monster-cyberspace-gtk`
+from its own directory (before taking the lock) instead of using the LCD;
+the LCD build links no SDL2. The GTK app (`linux/gtk/`, GTK 3, target
+`monster-cyberspace-gtk`, built with `MC_GTK`: required on `cp0`, skipped on
+`sim` without GTK) is a native window over the same workers, stores,
+settings and web config, with no LVGL or `src/screens/`: `main_gtk` runs the
+app's tasks, `src/hal/gtk/board_gtk` the board, `ui_shim` stands in for the router and
+`ui_task` calls the rest of `src/` makes (built with `RC_UI_GTK`), and
+`gapp` is the frame (status bar, banner, sidebar of sections with counts,
+a `GtkStack` page stack, dialogs, popup menus, theme CSS from `rc::Theme`
+with Terminus). Pages in `linux/gtk/pages/` register with `GAPP_PAGE(id, Type)`
+and get `show`/`hide`/`onEvent`/`tick`/`restyle`/`canLeave` (unsent text asks
+before a user Back or section change, `userBack`/`userSection`); `GAPP_LISTENER`
+hooks see every event before the top page. `views` has `LogView` (a
+`GtkTextView` log, laid out by `lib/core` as rooms are) and `RowList`. The
+simulator keeps the old LVGL desktop window (`src/hal/linux_sim/`: `sdl_window`,
+`sdl_keys`, `desktop_mode`; Zoom, `board::homeStatus`). Both binaries lock
+`~/.config/monster-cyberspace/.lock` so one copy runs.
+The `.deb` ships a desktop menu entry in `/usr/share/monster-cyberspace/`
+(the store allows nothing in `usr/share/applications`), which runs
+`monster-cyberspace-gtk`; each start of either binary copies it to
+`~/.local/share/applications` (`installMenuEntryForUser`). The deb depends on
+libcurl, ALSA and GTK 3 and recommends `fonts-terminus-otb`.
 Touch: `ui_task` reads one sample a frame for LVGL's pointer and for
 `lib/core`'s edge swipes (`input/gestures`: Back, Options). The views hit-test
 their own rows and buttons and queue the same `KeyEvent`s the grid's tap map
@@ -433,7 +448,7 @@ The Attaky Mesh Deck HAL (env `mesh_deck`) and the notification light were
 added on 2026-10-29 (flashed: it boots and finds touch, gauge and keyboard;
 the panel, touch mapping, keys and LEDs await the hardware check).
 **Still open:** the unticked items under "Open hardware checks" in
-`docs/TESTING.md` (themes, device Settings, touch UI, LVGL UI, Wio L2, T-Deck Plus, CrowPanels, Pager, T-Deck Pro, Mesh Deck, Cyber Deck Plus, Cardputer ADV, T-Display P4, Tanmatsu, CardputerZero desktop, GPS time, API
+`docs/TESTING.md` (themes, device Settings, touch UI, LVGL UI, Wio L2, T-Deck Plus, CrowPanels, Pager, T-Deck Pro, Mesh Deck, Cyber Deck Plus, Cardputer ADV, T-Display P4, Tanmatsu, CardputerZero GTK app, GPS time, API
 assumptions, settings backup, OTA, Fluffy Generator), then the human live checklist on the `m9` build.
 CI (`.github/workflows/build.yml`) runs on GitHub.
 OTA updates were added on 2026-10-28 (built without flashing): signed images
@@ -576,8 +591,12 @@ hardware check in docs/TESTING.md passed on 2026-11-18.
 The CardputerZero desktop window was added on 2026-11-18 (spec
 `docs/superpowers/specs/2026-11-18-cyberspace-cardputer-zero-desktop-design.md`,
 plan `docs/superpowers/plans/2026-11-18-cyberspace-cardputer-zero-desktop.md`,
-all 6 tasks; built, run in the simulator, not yet tried on a monitor): its
-hardware check in docs/TESTING.md is open.
+all 6 tasks; built, run in the simulator, not yet tried on a monitor).
+On the device it was replaced on 2026-12-08 by the GTK 3 desktop app
+(`monster-cyberspace-gtk`, `linux/gtk/`, every feature, in the same `.deb`;
+spec `docs/superpowers/specs/2026-12-08-cyberspace-gtk-desktop-design.md`):
+built in the container, its demo run under Xvfb; its hardware check in
+docs/TESTING.md is open.
 Home's touch layout changed on 2026-11-19 (issue #13; built for the Tab5):
 two columns of one-line buttons, one size (`rc::homeButtons`, in px), the
 left against the left edge with right-aligned text and the right mirrored,

@@ -7,12 +7,14 @@
 
 
 #include "hal/board.h"
-#if !RC_UI_GRID
+#if !RC_UI_GRID && !RC_UI_GTK
 #include "lvui/views/top_bar.h"
 #endif
 #include "net/wifi_mgr.h"
 #include "power/battery_meter.h"
+#if !RC_UI_GTK
 #include "screens/router.h"
+#endif
 #include "ui/timefmt.h"
 #include "ui/widgets/status_bar.h"
 
@@ -72,6 +74,7 @@ namespace {
 char32_t connMarker() { return app().conn == 2 ? U'\u25CF' : app().conn == 1 ? U'\u25CC' : U'\u2715'; }
 }  // namespace
 
+#if !RC_UI_GTK
 void drawStatus(Grid& g, const Theme& t, std::u32string_view title, int count, bool menu) {
   const char32_t marker = connMarker();
   StatusTouch touch{board::hasTouch(), router::current() != router::Id::Home, menu};
@@ -79,7 +82,9 @@ void drawStatus(Grid& g, const Theme& t, std::u32string_view title, int count, b
                   touch);
 }
 
-#if !RC_UI_GRID
+#endif
+
+#if !RC_UI_GRID && !RC_UI_GTK
 void syncStatus(lvui::TopBar& bar, std::u32string_view title, int count, bool menu) {
   lvui::TopBarData d;
   d.title = std::u32string(title);

@@ -95,16 +95,17 @@ target_compile_definitions(mc_compat PUBLIC ${MC_DEFS})
 find_package(Threads REQUIRED)
 target_link_libraries(mc_compat PUBLIC Threads::Threads)
 
-# Both builds draw into an SDL window: the simulator always, the device when
-# started from its desktop (spec 2026-11-18).
+# The simulator draws into an SDL window (spec 2026-11-18); the device draws
+# on its LCD, and on a desktop hands over to the GTK app (spec 2026-12-08).
 set(HAL_SOURCES
   "${REPO}/src/hal/board_defaults.cpp"
   "${REPO}/src/hal/cardputer_zero/flags_cardputer_zero.cpp"
-  "${REPO}/src/hal/linux_sim/desktop_mode.cpp"
-  "${REPO}/src/hal/linux_sim/sdl_keys.cpp"
-  "${REPO}/src/hal/linux_sim/sdl_window.cpp")
+  "${REPO}/src/hal/linux_sim/desktop_mode.cpp")
 if(MC_BOARD STREQUAL "sim")
-  list(APPEND HAL_SOURCES "${REPO}/src/hal/linux_sim/board_linux_sim.cpp")
+  list(APPEND HAL_SOURCES
+    "${REPO}/src/hal/linux_sim/sdl_keys.cpp"
+    "${REPO}/src/hal/linux_sim/sdl_window.cpp"
+    "${REPO}/src/hal/linux_sim/board_linux_sim.cpp")
 else()
   foreach(f board fb input power audio)
     list(APPEND HAL_SOURCES "${REPO}/src/hal/cardputer_zero/${f}_cardputer_zero.cpp")
@@ -187,12 +188,59 @@ target_include_directories(monster-cyberspace PRIVATE ${MC_INCLUDES})
 target_link_libraries(monster-cyberspace PRIVATE lvgl mc_compat CURL::libcurl)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
-target_link_libraries(monster-cyberspace PRIVATE PkgConfig::SDL2)
+if(MC_BOARD STREQUAL "sim")
+  pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+  target_link_libraries(monster-cyberspace PRIVATE PkgConfig::SDL2)
+endif()
 if(MC_BOARD STREQUAL "cp0")
   pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
   target_link_libraries(monster-cyberspace PRIVATE PkgConfig::ALSA ${CMAKE_DL_LIBS})
 endif()
+# The GTK 3 desktop app (spec 2026-12-08): the same network, workers, stores
+# and web config, with its own GTK pages in gtk/ instead of LVGL. The
+# CardputerZero's desktop menu entry starts it; the LCD binary hands over to
+# it when started with a display.
+option(MC_GTK "Build monster-cyberspace-gtk, the GTK 3 desktop app" ON)
+if(MC_GTK AND MC_BOARD STREQUAL "cp0")
+  pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+elseif(MC_GTK)
+  pkg_check_modules(GTK3 IMPORTED_TARGET gtk+-3.0)
+  if(NOT GTK3_FOUND)
+    message(STATUS "No GTK 3: monster-cyberspace-gtk is left out")
+    set(MC_GTK OFF)
+  endif()
+endif()
+if(MC_GTK)
+  set(GTK_APP_SOURCES ${APP_SOURCES})
+  list(FILTER GTK_APP_SOURCES EXCLUDE REGEX "/src/(screens|ui)/")
+  list(REMOVE_ITEM GTK_APP_SOURCES "${REPO}/src/app/ui_task.cpp")
+  file(GLOB_RECURSE GTK_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/gtk/*.cpp")
+  set(GTK_HAL_SOURCES
+    "${REPO}/src/hal/board_defaults.cpp"
+    "${REPO}/src/hal/gtk/board_gtk.cpp"
+    "${REPO}/src/hal/linux_sim/desktop_mode.cpp")
+  if(MC_BOARD STREQUAL "cp0")
+    list(APPEND GTK_HAL_SOURCES
+      "${REPO}/src/hal/cardputer_zero/audio_cardputer_zero.cpp"
+      "${REPO}/src/hal/cardputer_zero/power_cardputer_zero.cpp")
+  endif()
+  add_executable(monster-cyberspace-gtk
+    $<TARGET_OBJECTS:mc_core>
+    ${GTK_SOURCES}
+    ${GTK_HAL_SOURCES}
+    ${REPLACE_SOURCES}
+    ${GTK_APP_SOURCES})
+  add_dependencies(monster-cyberspace-gtk spell_dict mascot_presets)
+  target_include_directories(monster-cyberspace-gtk PRIVATE ${MC_INCLUDES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/gtk")
+  target_compile_definitions(monster-cyberspace-gtk PRIVATE RC_UI_GTK=1)
+  target_link_libraries(monster-cyberspace-gtk PRIVATE mc_compat CURL::libcurl PkgConfig::GTK3)
+  if(MC_BOARD STREQUAL "cp0")
+    target_link_libraries(monster-cyberspace-gtk PRIVATE PkgConfig::ALSA ${CMAKE_DL_LIBS})
+  endif()
+  set_source_files_properties(${GTK_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wno-missing-field-initializers")
+endif()
+
 # The HALs are ours: hold them to -Wall -Wextra.
 file(GLOB HAL_OWN "${REPO}/src/hal/cardputer_zero/*.cpp" "${REPO}/src/hal/linux_sim/*.cpp")
 set_source_files_properties(${HAL_OWN} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
@@ -222,6 +270,9 @@ endforeach()
 # scripts.
 if(MC_BOARD STREQUAL "cp0")
   install(TARGETS monster-cyberspace RUNTIME DESTINATION share/APPLaunch/bin)
+  if(MC_GTK)
+    install(TARGETS monster-cyberspace-gtk RUNTIME DESTINATION share/APPLaunch/bin)
+  endif()
   install(FILES packaging/monster-cyberspace.desktop DESTINATION share/APPLaunch/applications)
   install(FILES packaging/icon.png DESTINATION share/APPLaunch/share/images
     RENAME monster-cyberspace.png)
@@ -247,7 +298,9 @@ if(MC_BOARD STREQUAL "cp0")
   set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE arm64)
   set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/oumike/monster-cyberspace")
   # Trixie renamed both for the 64-bit time_t move; older names as fallbacks.
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libcurl4t64 | libcurl4, libasound2t64 | libasound2, libsdl2-2.0-0 (>= 2.26)")
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libcurl4t64 | libcurl4, libasound2t64 | libasound2, libgtk-3-0t64 | libgtk-3-0")
+  # The GTK app's Terminus; it falls back to the desktop's monospace.
+  set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "fonts-terminus-otb")
   set(CPACK_STRIP_FILES ON)
   include(CPack)
 endif()

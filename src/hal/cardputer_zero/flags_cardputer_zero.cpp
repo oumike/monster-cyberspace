@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the CardputerZero has and hasn't, on its LCD or in a desktop window
-// (spec 2026-11-18). The simulator (src/hal/linux_sim/) builds this file too,
-// so both show the same UI.
+// What the CardputerZero has and hasn't on its LCD. The simulator
+// (src/hal/linux_sim/) builds this file too, so both show the same UI, and
+// only it has the desktop window (spec 2026-11-18); on a desktop the device
+// runs the GTK app instead (spec 2026-12-08).
 #if defined(BOARD_CARDPUTER_ZERO) || defined(BOARD_LINUX_SIM)
 
 #include <FS.h>
@@ -11,7 +12,9 @@
 
 #include "hal/board.h"
 #include "hal/linux_sim/desktop_mode.h"
+#if defined(BOARD_LINUX_SIM)
 #include "hal/linux_sim/sdl_window.h"
+#endif
 #include "input/keymap_cardputer_zero.h"
 
 namespace board {
@@ -32,13 +35,19 @@ bool hasVolume() { return true; }
 // In a window the mouse is the pointer, and the panel is the window's size
 // over the zoom.
 bool hasTouch() { return linuxhal::windowed(); }
-bool readTouch(int16_t& x, int16_t& y) { return linuxhal::windowed() && sdlwin::readPointer(x, y); }
 bool pointerIsMouse() { return linuxhal::windowed(); }
 bool canZoom() { return linuxhal::windowed(); }
+#if defined(BOARD_LINUX_SIM)
+bool readTouch(int16_t& x, int16_t& y) { return linuxhal::windowed() && sdlwin::readPointer(x, y); }
 void setZoom(uint8_t zoom) {
   if (linuxhal::windowed()) sdlwin::setZoom(zoom);
 }
 bool panelSizeChanged() { return linuxhal::windowed() && sdlwin::takePanelSize(); }
+#else
+bool readTouch(int16_t&, int16_t&) { return false; }
+void setZoom(uint8_t) {}
+bool panelSizeChanged() { return false; }
+#endif
 // A window has room for Home's status lines, Fluffy and Unread rows, as the
 // Tab5; the LCD's 320x170 does not.
 bool homeStatus() { return linuxhal::windowed(); }

@@ -795,22 +795,21 @@ Then the app:
 - [x] Relaunch keeps the settings and the sign-in; Restart app in Settings comes back; factory reset clears the settings and keeps the backups
 - [x] Remove: `sudo apt remove monster-cyberspace` drops it from the launcher and leaves `~/.config/monster-cyberspace` and the backups
 
-**CardputerZero on a monitor (desktop window; spec 2026-11-18 §9):**
+**CardputerZero GTK desktop app (spec 2026-12-08):**
 
-- [ ] Install: the desktop menu shows **Monster for Cyberspace** under Internet, with its icon; APPLaunch still lists it
-- [ ] The desktop entry opens a window titled Monster for Cyberspace (`[boot] display: window`); APPLaunch's start still opens on the LCD (`[boot] display: LCD`)
+- [ ] Install: the desktop menu shows **Monster for Cyberspace** under Internet, with its icon; APPLaunch still lists it; `fonts-terminus-otb` comes in as a recommend
+- [ ] The desktop entry opens the GTK window (`[boot] Monster for Cyberspace … (GTK)`); APPLaunch's start still opens on the LCD (`[boot] display: LCD`); the LCD binary started from a desktop terminal hands over to the GTK app
 - [ ] A second start while one runs (from either) does nothing (`[boot] already running`)
-- [ ] Resizing fills the window with more text at the same size; it can't be made smaller than the LCD's screen at the current zoom
-- [ ] Settings → Zoom Auto / 1x / 2x / 3x redraws at once and is kept after a restart; web config shows Zoom; on the LCD Zoom shows in neither
-- [ ] Zoom Auto (the default): a bigger window draws everything bigger, keeping at least 1280x720 panel pixels (a 1920x1080 window is 1x, 2560x1440 2x); a small window drops to 1x
-- [ ] In a window Home shows the status lines and the Unread rows between its button columns (Messages across the top), and Settings no longer lists the status lines; on the LCD Home is unchanged
-- [ ] Maximise fills the screen; F11 goes full screen and back
-- [ ] Mouse: a click selects or opens; dragging scrolls lists and logs; right click opens the menu; the wheel moves up and down; a drag starting at the window's edge doesn't go Back; the pointer hides after 3 s still
-- [ ] Built-in keyboard: every character types, including the sym layer and shifted keys, with no double keys; with the window unfocused its keys reach the desktop and not Monster
-- [ ] USB keyboard and mouse: typing, arrows, Enter, Esc, Backspace and F1–F10 work
-- [ ] Screen timeout and screensaver dim the window; a key brings it back; the LCD's backlight is untouched
-- [ ] Closing the window and a long Esc both quit cleanly
-- [ ] Holding Esc: after a moment a "keep holding to quit" box shows a bar filling and the seconds left; letting go early closes it and goes back; a quick tap never shows it
+- [ ] Text is Terminus in the app's theme; changing Theme and Text size in Settings restyles the window at once
+- [ ] Sign in (fresh config), then Rooms, a room (log, user list, sending, a mention, slash commands with Tab), C-Mail and a conversation
+- [ ] Feed, an entry with replies, a reply, the Composer (new entry, edit within 5 min), Watched, Bookmarks, Topics and Following
+- [ ] Guilds (browse, a thread, info, members, join/leave, new thread), Unread (opening each kind marks it read), Notes (write, history, delete), Programs, Search (each group's More…)
+- [ ] Profile: your own, Edit profile, someone else's (follow, unfollow, poke), their Entries, Replies and Guilds
+- [ ] Settings: each item applies and is kept after a restart; web config switches on with a page password; backup, restore and delete; factory reset
+- [ ] Right click and the Menu key open the same menus as `⋯`; Esc and Alt+Left go back; leaving unsent text asks first; Alt+1–9 switch sections
+- [ ] F11 goes full screen and back; maximise and resize keep the layout; closing the window quits cleanly (`[boot] quit`)
+- [ ] The built-in keyboard and a USB keyboard both type every character (desktop keymap); a mention beeps
+- [ ] No GTK warnings on the console through all of the above
 
 **GPS time, RTC and time zone (`m9`):**
 

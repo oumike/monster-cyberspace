@@ -23,7 +23,7 @@ std::vector<StatusField> statusFields(const Theme& t, bool ap, const timesvc::Sn
                   : wifiUp()       ? "http://" + wifiIp() + ":" + std::to_string(web::kPort)
                                    : std::string("on, no network"),
         t.fg);
-#else
+#elif RC_FEAT_WEB_CONFIG
   field("config", "http://monster-cyberspace.local", t.fg);
 #endif
   int bat = batteryShown();

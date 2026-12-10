@@ -366,6 +366,9 @@ void beforeBuild() {
 
 // The on-screen keyboard docks below the screen while a text field has focus.
 void showOsk(bool on) {
+  // The system's keyboard instead: asked for each time, as the user can
+  // put it away without us knowing.
+  if (board::systemKeyboard()) return board::showSystemKeyboard(on);
   if (on == oskShown) return;
   oskShown = on;
   if (on) osk.reset();
@@ -1141,6 +1144,7 @@ void handleKey(const KeyEvent& key) {
     chatSource().command(Command{CmdType::Activity, "", "", nowEpochMs()});
   }
   if (k.action == Action::ScreenOff || k.action == Action::PowerTap) {
+    if (board::systemScreen()) return;
     chatSource().command(Command{CmdType::ScreenOff});
     goDark();
     return;
@@ -1423,6 +1427,8 @@ void taskMain(void*) {
       }
     }
     board::textEntry(power == Power::On && router::screen().acceptsText());
+    if (board::systemKeyboard())
+      board::textField(power == Power::On ? router::screen().textKind() : TextKind::None);
     KeyEvent key;
     while (board::pollKey(key)) handleKey(key);
     applyKbLight();
@@ -1457,7 +1463,7 @@ void taskMain(void*) {
     }
     // The screen timeout: dim for the last seconds, then lock. Incoming
     // messages neither wake the screen nor restart the timeout.
-    if (power == Power::On) {
+    if (power == Power::On && !board::systemScreen()) {
       switch (idlePhase(now - lastInputMs, app().cfg.screenOnSecs)) {
         case IdlePhase::Active: setLit(255); break;
         case IdlePhase::Dim: setLit(kDimLevel); break;

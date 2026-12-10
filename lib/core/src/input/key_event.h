@@ -35,6 +35,10 @@ struct KeyEvent {
                                 // ignored outside typing
 };
 
+// What the focused text field holds, for a board whose system keyboard and
+// password manager fill it (board::systemKeyboard).
+enum class TextKind : uint8_t { None, Text, Username, Password };
+
 // With anyInputWakes false, only a centre hold (ScreenOff) wakes a dark screen,
 // so a stray press or tap in a pocket can't light it or type into it. Boards
 // that set it (board::anyInputWakes) wake on any action except None.

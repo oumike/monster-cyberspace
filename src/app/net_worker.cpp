@@ -1167,7 +1167,9 @@ bool waitLogin(uint32_t ticket, int timeoutMs, LoginResult& out) {
 void start(const Settings& s) {
   tls::usePsram();
   wifimgr::begin(s);
+#if RC_FEAT_WEB_CONFIG
   web::begin();
+#endif
   static Worker* w = new Worker(s);
   // One core (the X4): below the UI (2), or TLS handshakes and parsing hold
   // off key presses.

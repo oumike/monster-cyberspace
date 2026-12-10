@@ -98,9 +98,10 @@ enum Item {
 
 // The visible menu, in order. Theme is hidden on e-paper (one theme there),
 // text size on a board with one size, orientation appears only on a board
-// that can rotate, zoom only in a desktop window, and the SD-card items
-// only on a board with a slot, so item indices and the menu height follow
-// from this. Spell check and Auto-update go when their features are compiled
+// that can rotate, zoom only in a desktop window, brightness and the screen
+// timeout only where the system doesn't own the screen, and the SD-card
+// items only on a board with a slot, so item indices and the menu height
+// follow from this. Spell check and Auto-update go when their features are compiled
 // out; Firmware then just shows the version.
 std::vector<Item> menuItems() {
   std::vector<Item> v;
@@ -111,9 +112,11 @@ std::vector<Item> menuItems() {
   v.push_back(kZone);
   if (board::canRotate()) v.push_back(kRotation);
   if (board::canZoom()) v.push_back(kZoom);
-  if (!board::eink()) v.push_back(kBrightness);
-  v.push_back(kScreenTimeout);
-  v.push_back(kAtTimeout);
+  if (!board::systemScreen()) {
+    if (!board::eink()) v.push_back(kBrightness);
+    v.push_back(kScreenTimeout);
+    v.push_back(kAtTimeout);
+  }
   if (board::hasKbLight()) v.push_back(kKbLight);
   if (board::hasLedLevel()) v.push_back(kLedLevel);
   if (board::hasPowerLight()) v.push_back(kPowerLight);
@@ -140,7 +143,7 @@ std::vector<Item> menuItems() {
     v.push_back(kWake);
   }
   v.push_back(kWifi);
-  v.push_back(kWebConfig);
+  if (RC_FEAT_WEB_CONFIG) v.push_back(kWebConfig);
   if (RC_FEAT_WIFI_MGMT) v.push_back(kSetupAp);
   v.push_back(kFirmware);
 #if RC_FEAT_OTA

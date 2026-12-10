@@ -1,5 +1,9 @@
 #include "web/web_server.h"
 
+#include "feature_flags.h"
+
+#if RC_FEAT_WEB_CONFIG
+
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <esp_http_server.h>
@@ -1268,3 +1272,5 @@ bool running() {
 #endif
 
 }  // namespace web
+
+#endif  // RC_FEAT_WEB_CONFIG

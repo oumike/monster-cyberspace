@@ -11,6 +11,10 @@ __attribute__((weak)) const char* backupPlaceName() { return "SD card"; }
 __attribute__((weak)) bool hasVolume() { return false; }
 __attribute__((weak)) void setVolume(uint8_t) {}
 __attribute__((weak)) bool canType() { return true; }
+__attribute__((weak)) bool systemKeyboard() { return false; }
+__attribute__((weak)) void showSystemKeyboard(bool) {}
+__attribute__((weak)) void textField(rc::TextKind) {}
+__attribute__((weak)) bool systemScreen() { return false; }
 __attribute__((weak)) bool webCompose() { return false; }
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }
 __attribute__((weak)) bool sleepsOnBattery() { return false; }

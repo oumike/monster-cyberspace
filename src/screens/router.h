@@ -29,6 +29,9 @@ class Screen {
   // True while a focused text field is taking typing, so a touch board can
   // dock its on-screen keyboard. False on keyed boards (nothing reads it).
   virtual bool acceptsText() const { return false; }
+  // What the focused field holds, for a system keyboard's password manager
+  // (board::textField): Text while acceptsText, unless the screen knows better.
+  virtual TextKind textKind() const { return acceptsText() ? TextKind::Text : TextKind::None; }
   // True while a focused text input has something to delete. Boards where
   // Backspace doubles as Back (board::backspaceIsBack) treat it as Back
   // otherwise. Only answers a question; onKey is unchanged.

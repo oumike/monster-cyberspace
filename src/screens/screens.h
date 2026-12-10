@@ -105,6 +105,9 @@ class LoginFormScreen : public Screen {
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
   bool acceptsText() const override { return !busy_; }
+  TextKind textKind() const override {
+    return busy_ ? TextKind::None : focus_ == 0 ? TextKind::Username : TextKind::Password;
+  }
   bool consumesBackspace() const override {
     return !busy_ && !(focus_ == 0 ? email_ : password_).text().empty();
   }

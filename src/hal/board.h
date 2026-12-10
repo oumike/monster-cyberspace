@@ -137,6 +137,18 @@ bool sideNav();
 // The UI says each frame whether a text field takes typing, for keys only
 // read then (the T-Deck Plus's mic key, polled from the raw key matrix).
 void textEntry(bool active);
+// The system's own keyboard types (iPhone, iPad, Mac): the UI docks no
+// on-screen keyboard. It asks for the system's with showSystemKeyboard
+// where it would have docked its own, and says each frame what the focused
+// field holds (textField), so a password manager can fill it. Default false.
+bool systemKeyboard();
+void showSystemKeyboard(bool on);
+void textField(rc::TextKind kind);
+// The system owns the screen (iPhone, iPad, Mac): its brightness, timeout
+// and lock. The UI never dims, locks or shows the screensaver, ignores
+// screen-off keys, and Settings leaves out Brightness, Screen timeout and
+// At timeout. Default false.
+bool systemScreen();
 // An e-paper panel: slow refreshes, and the image stays with the power off.
 // The UI then keeps still (no animation), uses rc::paperTheme only, and the
 // panel's pushRows only marks what changed; the board refreshes it from pollKey.

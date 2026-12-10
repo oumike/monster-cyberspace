@@ -175,7 +175,7 @@ void SetupScreen::sync() {
     line(1, "on the web config page to use", t.fg);
     line(1, "a browser.", t.fg);
   }
-#else
+#elif RC_FEAT_WEB_CONFIG
   if (wifiUp()) {
     line(1, "On " + wifiSsid() + ", browse to:", t.fg);
     line(3, "http://monster-cyberspace.local", t.selectBg);
@@ -187,6 +187,8 @@ void SetupScreen::sync() {
     line(1, "Sign in at monster-cyberspace.local", t.fg);
     line(1, "or on this device.", t.fg);
   }
+#else
+  if (wifiUp() && signingIn) line(1, "Sign in on this device.", t.fg);
 #endif
   v_->text_.end();
   if (buttons_) {

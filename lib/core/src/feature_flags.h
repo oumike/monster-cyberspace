@@ -62,6 +62,15 @@
 #ifndef RC_WEB_OPT_IN
 #define RC_WEB_OPT_IN 0
 #endif
+// Web config at all: the page, its server and every mention of it. 0 where
+// everything is set on the device (iPhone, iPad, Mac).
+#ifndef RC_FEAT_WEB_CONFIG
+#define RC_FEAT_WEB_CONFIG 1
+#endif
+#if !RC_FEAT_WEB_CONFIG
+#undef RC_WEB_OPT_IN
+#define RC_WEB_OPT_IN 0
+#endif
 // Shared by several features: the entry lists, the Entry screen and the
 // network side that loads them serve the Feed, guild threads and a user's
 // posts; the Composer writes Feed posts and guild threads.

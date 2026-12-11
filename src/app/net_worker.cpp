@@ -808,6 +808,7 @@ class Worker {
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenGuilds) post(EvtType::GuildsUpdated, 0, "", false);
     if (c.type == CmdType::OpenMembers) post(EvtType::MembersUpdated, 0, "", false);
+    if (c.type == CmdType::OpenAttendees) post(EvtType::AttendeesUpdated, 0, "", false);
     if (c.type == CmdType::MarkAllRead) post(EvtType::AllRead, 0, why, false);
     if (c.type == CmdType::MarkRoomsRead) post(EvtType::RoomsRead, 0, why, false);
     if (c.type == CmdType::PostGuildThread) post(EvtType::EntryPosted, 0, why, false);

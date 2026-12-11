@@ -6,6 +6,14 @@
 
 namespace rc {
 
+// An entry's event (API "Events"). Times are epoch ms; utcOffsetMin is the
+// author's fixed offset, east positive.
+struct EntryEvent {
+  std::string title, location, link;
+  int64_t startMs = -1, endMs = -1;  // endMs -1: no end
+  int utcOffsetMin = 0;
+};
+
 struct Entry {
   std::string id, author, authorId, title, slug, contentWarning, body, guildSlug;
   std::vector<std::string> topics, attachments;  // attachments as display text
@@ -13,6 +21,14 @@ struct Entry {
   int replies = 0;
   bool isPublic = false, nsfw = false, deleted = false, edited = false, truncated = false;
   bool repliesDisabled = false;  // nobody can reply, the author included
+  bool hasEvent = false;         // event holds a title and a start
+  EntryEvent event;
+};
+
+// GET /v1/posts/:id/attend. known is false until it has loaded.
+struct Attendance {
+  bool known = false, attending = false, open = false;
+  int count = 0;
 };
 
 struct Reply {

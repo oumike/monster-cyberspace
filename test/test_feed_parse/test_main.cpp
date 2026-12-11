@@ -149,6 +149,40 @@ void test_parse_topics() {
   TEST_ASSERT_FALSE(parseTopics("{\"data\":null}", t, 10));
 }
 
+void test_parse_event_and_attendance() {
+  Entry e;
+  TEST_ASSERT_TRUE(parseEntry(fx::kEventEntry, e));
+  TEST_ASSERT_TRUE(e.hasEvent);
+  TEST_ASSERT_EQUAL_STRING("Winter meetup", e.event.title.c_str());
+  TEST_ASSERT_EQUAL_STRING("The Basement", e.event.location.c_str());
+  TEST_ASSERT_EQUAL_STRING("https://example.org/meetup", e.event.link.c_str());
+  TEST_ASSERT_TRUE(e.event.startMs == 1798135200000LL);
+  TEST_ASSERT_TRUE(e.event.endMs == 1798146000000LL);
+  TEST_ASSERT_EQUAL(60, e.event.utcOffsetMin);
+
+  Entry plain;
+  TEST_ASSERT_TRUE(parseEntry(fx::kEntry, plain));
+  TEST_ASSERT_FALSE(plain.hasEvent);
+  Entry untitled;
+  TEST_ASSERT_TRUE(parseEntry(fx::kEventNoTitle, untitled));
+  TEST_ASSERT_FALSE(untitled.hasEvent);
+
+  Attendance a;
+  TEST_ASSERT_TRUE(parseAttendance(fx::kAttendance, a));
+  TEST_ASSERT_TRUE(a.known);
+  TEST_ASSERT_TRUE(a.attending);
+  TEST_ASSERT_TRUE(a.open);
+  TEST_ASSERT_EQUAL(12, a.count);
+
+  std::vector<std::string> names;
+  std::string cursor;
+  TEST_ASSERT_TRUE(parseAttendees(fx::kAttendees, names, cursor));
+  TEST_ASSERT_EQUAL(2, (int)names.size());
+  TEST_ASSERT_EQUAL_STRING("tardibyte", names[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("genghis_khan", names[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("a3", cursor.c_str());
+}
+
 void test_parse_rejects_garbage() {
   const char* bad[] = {"<html>", "{\"data\":null}"};
   for (const char* body : bad) {
@@ -168,6 +202,10 @@ void test_parse_rejects_garbage() {
     TEST_ASSERT_FALSE(parseBookmarks(body, bs, cursor));
     TEST_ASSERT_FALSE(parseWatches(body, ws, cursor));
     TEST_ASSERT_FALSE(parseWatching(body, watching));
+    Attendance a;
+    TEST_ASSERT_FALSE(parseAttendance(body, a));
+    TEST_ASSERT_FALSE(a.known);
+    TEST_ASSERT_FALSE(parseAttendees(body, ws, cursor));
   }
 }
 
@@ -181,6 +219,7 @@ int main(int, char**) {
   RUN_TEST(test_parse_created_ids);
   RUN_TEST(test_parse_bookmarks_watches);
   RUN_TEST(test_parse_topics);
+  RUN_TEST(test_parse_event_and_attendance);
   RUN_TEST(test_parse_rejects_garbage);
   return UNITY_END();
 }

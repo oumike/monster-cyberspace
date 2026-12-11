@@ -35,7 +35,7 @@ class FeedStore {
   int indexOf(const std::string& postId) const;  // -1 when absent
 
   // Open entry (body cut to kEntryBodyBytes) and its replies.
-  void openEntry(Entry e);  // clears replies, cursor and watching
+  void openEntry(Entry e);  // clears replies, cursor, watching, attendance and attendees
   void closeEntry();        // frees the entry and its replies
   const Entry* entry() const { return entry_.get(); }
   // Skips held ids and cuts bodies to kReplyBodyBytes. Over kMaxReplies,
@@ -53,6 +53,13 @@ class FeedStore {
   std::string repliesResumeCursor() const;
   void setWatching(bool w) { watching_ = w; }
   bool watching() const { return watching_; }
+  // The open entry's event: your attendance and who is going.
+  void setAttendance(const Attendance& a) { attendance_ = a; }
+  const Attendance& attendance() const { return attendance_; }
+  // A first page replaces the list; append skips held names.
+  void setAttendees(std::vector<std::string> names, const std::string& cursor, bool append);
+  const std::vector<std::string>& attendees() const { return attendees_; }
+  const std::string& attendeesCursor() const { return attendeesCursor_; }
   void markDeleted(const std::string& id);  // an entry (feed or open) or a reply
 
   // Bookmarks: post or reply id → bookmarkId.
@@ -78,6 +85,8 @@ class FeedStore {
   void clear();  // on sign-out: everything above, plus bookmarksLoaded=false
 
  private:
+  void clearAttendance();
+
   std::vector<Entry> feed_;
   std::string feedCursor_;
   bool feedLoaded_ = false;
@@ -87,6 +96,9 @@ class FeedStore {
   std::string repliesCursor_;
   bool repliesLoaded_ = false;
   bool watching_ = false;
+  Attendance attendance_;
+  std::vector<std::string> attendees_;
+  std::string attendeesCursor_;
 
   std::map<std::string, std::string> bookmarks_;  // target id → bookmarkId
   bool bookmarksLoaded_ = false;

@@ -87,6 +87,10 @@ void test_feed_limiters() {
   for (int i = 0; i < 100; ++i) TEST_ASSERT_TRUE(w.tryAcquire(int64_t(i) * 800000));
   TEST_ASSERT_FALSE(w.tryAcquire(80000000));
   TEST_ASSERT_TRUE(w.tryAcquire(86400000));
+  checkMinuteEdge(makeAttendLimiter(), 10);
+  RateLimiter a = makeAttendLimiter();
+  for (int i = 0; i < 100; ++i) TEST_ASSERT_TRUE(a.tryAcquire(int64_t(i) * 800000));
+  TEST_ASSERT_FALSE(a.tryAcquire(80000000));
   checkMinuteEdge(makeFollowLimiter(), 3);
   checkDayEdge(makeFollowLimiter(), 15);
   RateLimiter k = makePokeLimiter();

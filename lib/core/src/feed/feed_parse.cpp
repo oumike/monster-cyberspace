@@ -81,6 +81,16 @@ void fillEntry(JsonVariantConst d, Entry& e) {
   e.deleted = d["deleted"].as<bool>();
   e.edited = !d["editedAt"].isNull();
   e.repliesDisabled = d["repliesDisabled"].as<bool>();
+  JsonVariantConst ev = d["event"];
+  if (ev.is<JsonObjectConst>()) {
+    e.event.title = str(ev["title"]);
+    e.event.location = str(ev["location"]);
+    e.event.link = str(ev["link"]);
+    e.event.startMs = parseIsoMs(str(ev["startAt"]));
+    e.event.endMs = parseIsoMs(str(ev["endAt"]));
+    e.event.utcOffsetMin = ev["utcOffsetMinutes"] | 0;
+    e.hasEvent = !e.event.title.empty() && e.event.startMs >= 0;
+  }
 }
 
 void fillReply(JsonVariantConst d, Reply& r) {
@@ -213,6 +223,28 @@ bool parseWatching(std::string_view body, bool& watching) {
   JsonDocument doc;
   if (!loadObject(body, doc) || !doc["data"]["watching"].is<bool>()) return false;
   watching = doc["data"]["watching"].as<bool>();
+  return true;
+}
+
+bool parseAttendance(std::string_view body, Attendance& out) {
+  JsonDocument doc;
+  if (!loadObject(body, doc) || !doc["data"]["attending"].is<bool>()) return false;
+  JsonVariantConst d = doc["data"];
+  out.known = true;
+  out.attending = d["attending"].as<bool>();
+  out.open = d["open"].as<bool>();
+  out.count = d["attendeesCount"] | 0;
+  return true;
+}
+
+bool parseAttendees(std::string_view body, std::vector<std::string>& usernames, std::string& cursor) {
+  JsonDocument doc;
+  if (!loadList(body, doc, cursor)) return false;
+  usernames.clear();
+  for (JsonVariantConst v : doc["data"].as<JsonArrayConst>()) {
+    std::string name = str(v["username"]);
+    if (!name.empty()) usernames.push_back(std::move(name));
+  }
   return true;
 }
 

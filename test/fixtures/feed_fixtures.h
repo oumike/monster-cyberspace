@@ -49,6 +49,30 @@ static const char* kWatches = R"({"data":[
 ],"cursor":"w2"})";
 
 static const char* kWatching = R"({"data":{"watching":true}})";
+
+// An entry with an event (API 0.9.6): 19:00–22:00 at UTC+1 on Thu 24 Dec 2026.
+static const char* kEventEntry = R"({"data":{
+  "postId":"p20","authorId":"u2","authorUsername":"genghis_khan","content":"come along","topics":["events"],
+  "repliesCount":0,"bookmarksCount":0,"isPublic":true,"deleted":false,"createdAt":"2026-12-01T10:00:00.000Z",
+  "event":{"title":"Winter meetup","location":"The Basement","link":"https://example.org/meetup",
+           "startAt":"2026-12-24T18:00:00.000Z","endAt":"2026-12-24T21:00:00.000Z","utcOffsetMinutes":60}
+}})";
+
+// An event without a title is not an event.
+static const char* kEventNoTitle = R"({"data":{
+  "postId":"p21","authorId":"u2","authorUsername":"x","content":"c","repliesCount":0,"bookmarksCount":0,
+  "deleted":false,"createdAt":"2026-12-01T10:00:00.000Z",
+  "event":{"title":"","startAt":"2026-12-24T18:00:00.000Z","utcOffsetMinutes":0}
+}})";
+
+static const char* kAttendance = R"({"data":{"postId":"p20","attending":true,"attendeesCount":12,"open":true}})";
+
+// GET /v1/posts/:id/attendees: earliest first. One without a name is dropped.
+static const char* kAttendees = R"({"data":[
+  {"userId":"u1","username":"tardibyte","createdAt":"2026-12-02T10:00:00.000Z"},
+  {"userId":"u3","username":"","createdAt":"2026-12-02T10:01:00.000Z"},
+  {"userId":"u2","username":"genghis_khan","createdAt":"2026-12-02T10:02:00.000Z"}
+],"cursor":"a3"})";
 // GET /v1/topics: most entries first; the docs show no cursor. One without a
 // name is dropped.
 static const char* kTopics = R"({"data":[

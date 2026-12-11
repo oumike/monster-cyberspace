@@ -153,6 +153,8 @@ bool parseMentions(std::string_view body, std::vector<Mention>& out) {
     m.targetType = str(n["targetType"]);
     m.postTitle = str(md["postTitle"]);
     m.postSlug = str(md["postSlug"]);
+    m.eventTitle = str(md["eventTitle"]);
+    m.eventStartMs = std::max<int64_t>(0, md["eventStartAt"] | int64_t(0));
     m.preview = str(md["replyContent"]);
     if (m.preview.empty()) m.preview = str(md["postContent"]);
     if (m.preview.empty()) m.preview = str(n["reason"]);

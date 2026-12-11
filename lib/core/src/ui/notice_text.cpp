@@ -3,13 +3,15 @@
 
 #include "feed/markdown_text.h"
 #include "ui/guild_layout.h"
+#include "ui/timefmt.h"
 
 namespace rc {
 
 namespace {
 
-#define RC_MENTION_TYPES "chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread"
-#define RC_SOCIAL_TYPES "new_follower,poke,bookmark,new_post_following,new_post_friend"
+#define RC_MENTION_TYPES "chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread," \
+  "event_starting,event_rescheduled,event_cancelled"
+#define RC_SOCIAL_TYPES "new_follower,poke,bookmark,new_post_following,new_post_friend,event_attending"
 
 bool endsWith(std::string_view s, std::string_view tail) {
   return s.size() >= tail.size() && s.substr(s.size() - tail.size()) == tail;
@@ -24,7 +26,11 @@ std::string cut(std::string s, size_t n) {
 
 bool isSocialNotice(std::string_view t) {
   return t == "new_follower" || t == "poke" || t == "bookmark" || t == "new_post_following" ||
-         t == "new_post_friend";
+         t == "new_post_friend" || t == "event_attending";
+}
+
+bool isEventNotice(std::string_view t) {
+  return t == "event_attending" || t == "event_starting" || t == "event_rescheduled" || t == "event_cancelled";
 }
 
 NoticeView describeNotice(const Mention& m, size_t n) {
@@ -38,7 +44,16 @@ NoticeView describeNotice(const Mention& m, size_t n) {
     return v;
   }
   if (m.targetId.empty()) return v;
-  if (m.type == "bookmark") {
+  if (isEventNotice(m.type)) {
+    const std::string title = m.eventTitle.empty() ? std::string("an event") : cut(m.eventTitle, n);
+    if (m.type == "event_attending") v.text = at + " is going to " + title;
+    else if (m.type == "event_starting") v.text = "Starting now: " + title;
+    else if (m.type == "event_cancelled") v.text = "Cancelled: " + title;
+    else {
+      v.text = "Moved: " + title;
+      if (m.eventStartMs > 0) v.text += " to " + formatDay(m.eventStartMs) + " " + formatHHMM(m.eventStartMs);
+    }
+  } else if (m.type == "bookmark") {
     v.text = at + " bookmarked your " + (m.targetType == "reply" ? "reply" : "entry");
   } else if (m.type == "new_post_following" || m.type == "new_post_friend") {
     const std::string& what = m.postTitle.empty() ? m.preview : m.postTitle;

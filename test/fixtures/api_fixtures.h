@@ -74,6 +74,14 @@ static const char* kSocialNotices = R"({"data":[
    "read":false,"metadata":{"postTitle":"Moths at dusk","postContent":"they came back"}}
 ],"cursor":null})";
 
+// Event notifications (API 0.9.6): eventStartAt is epoch ms.
+static const char* kEventNotices = R"({"data":[
+  {"id":"v1","type":"event_attending","actorUsername":"moth","targetId":"p20","targetType":"post",
+   "read":false,"metadata":{"eventTitle":"Winter meetup","eventStartAt":1798135200000,"postSlug":"winter","authorUsername":"oumike"}},
+  {"id":"v2","type":"event_rescheduled","actorUsername":"rain","targetId":"p21","targetType":"post",
+   "read":false,"metadata":{"eventTitle":"Gig","eventStartAt":1798142400000}}
+],"cursor":null})";
+
 static const char* kMentionNoTime = R"({"data":[
   {"id":"n5","type":"chat_mention","actorUsername":"rain","metadata":{"roomSlug":"general"}},
   {"id":"n6","type":"chat_mention","actorUsername":"rain","createdAt":"yesterday",

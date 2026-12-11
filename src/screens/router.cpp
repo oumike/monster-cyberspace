@@ -44,6 +44,7 @@ EntryScreen entry;
 #endif
 #if RC_FEAT_COMPOSER
 ComposerScreen composer;
+EventEditScreen eventEdit;
 #endif
 #if RC_FEAT_GUILDS
 GuildListScreen guildList;
@@ -123,6 +124,7 @@ Screen* lookup(Id id) {
 #endif
 #if RC_FEAT_COMPOSER
     case Id::Composer: return &composer;
+    case Id::EventEdit: return &eventEdit;
 #endif
 #if RC_FEAT_GUILDS
     case Id::GuildList: return &guildList;
@@ -185,10 +187,11 @@ bool goTo(Id id, const std::string& arg) {
   Screen* const oldActive = active;
   const Place oldPlace = curPlace, oldBase = base;
   const Origin oldOrigin = origin;
-  if (id != origin.to && id != Id::Entry && id != Id::Composer) origin.set = false;
+  const bool draft = id == Id::Composer || id == Id::EventEdit;
+  if (id != origin.to && id != Id::Entry && !draft) origin.set = false;
   active->leave();
   curPlace = Place{id, arg};
-  if (id != Id::Entry && id != Id::Composer) base = curPlace;
+  if (id != Id::Entry && !draft) base = curPlace;
   cur = id;
   active = lookup(id);
   active->enter(arg);

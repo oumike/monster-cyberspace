@@ -25,14 +25,18 @@ struct NoticeView {
 // People notice without a sender (absent or "system").
 NoticeView describeNotice(const Mention& m, size_t previewCodePoints);
 
-// new_follower, poke, bookmark, new_post_following, new_post_friend: what
-// UnreadFilter::Mentions leaves out.
+// new_follower, poke, bookmark, new_post_following, new_post_friend,
+// event_attending: what UnreadFilter::Mentions leaves out.
 bool isSocialNotice(std::string_view type);
+
+// event_attending, event_starting, event_rescheduled, event_cancelled: about
+// an entry's event, not its replies.
+bool isEventNotice(std::string_view type);
 
 // Which notifications the Unread screen, Home count and light take.
 enum class UnreadFilter : uint8_t { All = 0, Mentions = 1 };
-// GET /v1/notifications?type=: replies, mentions and guild threads, plus the
-// social types for All.
+// GET /v1/notifications?type=: replies, mentions, guild threads and the
+// events you attend, plus the social types for All.
 const char* noticeTypes(UnreadFilter f);
 UnreadFilter nextUnreadFilter(UnreadFilter f);      // wraps round
 UnreadFilter unreadFilterFromIndex(int i);          // out of range is All

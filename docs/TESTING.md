@@ -32,6 +32,27 @@ These were built without flashing and still need a run on the device. The
 scripted fake-API builds (`m9_fake`, `wio_l2_fake`, `tdeck_fake`) were removed
 on 2026-10-27; the sections marked `m9_fake` passed on it before then.
 
+**Events (API 0.9.6; the m9 and Tab5 first):**
+
+- [ ] An entry with an event shows `◆ title`, its time and offset, `your time`
+  when the zones differ, the location, link and attendance above the body.
+- [ ] Entry menu → Attend, then Stop attending: the banner, and the count
+  changes; Attendees (N) lists names, Centre opens a profile, More… pages.
+- [ ] Unread: "@x is going to …", "Starting now", "Moved", "Cancelled" open
+  their entry.
+- [ ] New entry: a long press on the Body opens the menu with Add event…;
+  so do Sym/Ctrl and `⋯`.
+- [ ] The event form: Up/Down between text rows; on Starts and Length,
+  Left/Right pick the part, Up/Down step it (minutes by 5, length by 15,
+  0h 00m reads "no end"); by touch the `-`/`+` step each part.
+- [ ] Saving with no title, an `http://` link or a past start shows the error
+  and stays; Back with changes asks "Discard changes?".
+- [ ] The draft shows `◆ title`; Edit event… brings the values back; Remove
+  event clears it; posting opens the entry with its event.
+- [ ] Your own entry within 5 minutes: Add event… / Edit event… / Remove
+  event… open the Composer; Save… updates the entry.
+- [ ] A guild thread: Add event… and posting work there too.
+
 **Enter on the on-screen keyboard sends (issue #21; a touch board without a keyboard, the Tab5 first):**
 
 - [ ] In a room and in a C-Mail conversation, type with the on-screen keyboard

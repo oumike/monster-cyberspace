@@ -110,6 +110,21 @@ void test_reply_cap_drops_oldest() {
   TEST_ASSERT_EQUAL_STRING("r120", s.replies().back().id.c_str());
 }
 
+void test_attendees_pages() {
+  FeedStore s;
+  s.openEntry(E("p1"));
+  s.setAttendees({"a", "b"}, "c1", false);
+  s.setAttendees({"b", "c"}, "", true);
+  TEST_ASSERT_EQUAL(3, (int)s.attendees().size());
+  TEST_ASSERT_EQUAL_STRING("c", s.attendees().back().c_str());
+  TEST_ASSERT_EQUAL_STRING("", s.attendeesCursor().c_str());
+  s.setAttendees({"z"}, "c9", false);
+  TEST_ASSERT_EQUAL(1, (int)s.attendees().size());
+  TEST_ASSERT_EQUAL_STRING("c9", s.attendeesCursor().c_str());
+  s.closeEntry();
+  TEST_ASSERT_EQUAL(0, (int)s.attendees().size());
+}
+
 void test_resume_cursor() {
   FeedStore s;
   s.openEntry(E("p1"));
@@ -121,8 +136,13 @@ void test_resume_cursor() {
 
   s.setWatching(true);
   TEST_ASSERT_TRUE(s.watching());
+  s.setAttendance(Attendance{true, true, true, 3});
+  s.setAttendees({"a", "b"}, "c1", false);
   s.openEntry(E("p2"));
   TEST_ASSERT_FALSE(s.watching());
+  TEST_ASSERT_FALSE(s.attendance().known);
+  TEST_ASSERT_EQUAL(0, (int)s.attendees().size());
+  TEST_ASSERT_EQUAL_STRING("", s.attendeesCursor().c_str());
   TEST_ASSERT_EQUAL(0, (int)s.replies().size());
   TEST_ASSERT_FALSE(s.repliesEnd());
   TEST_ASSERT_EQUAL_STRING("", s.repliesResumeCursor().c_str());
@@ -273,6 +293,7 @@ int main(int, char**) {
   RUN_TEST(test_entry_and_reply_caps);
   RUN_TEST(test_reply_cap_drops_oldest);
   RUN_TEST(test_resume_cursor);
+  RUN_TEST(test_attendees_pages);
   RUN_TEST(test_bookmark_map);
   RUN_TEST(test_mark_deleted);
   RUN_TEST(test_index_of);

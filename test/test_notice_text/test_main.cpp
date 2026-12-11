@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <unity.h>
 
+#include <cstdlib>
 #include <string>
 
 #include "cs/api_parse.h"
@@ -8,7 +9,7 @@
 
 using namespace rc;
 
-void setUp() {}
+void setUp() { setenv("TZ", "UTC0", 1); }
 void tearDown() {}
 
 namespace {
@@ -85,6 +86,34 @@ void test_nothing_to_open_is_dropped() {
   TEST_ASSERT_TRUE(describeNotice(notice("system_ban", "", ""), 80).open == NoticeOpen::None);
 }
 
+void test_event_notices_open_the_entry() {
+  Mention m = notice("event_attending", "moth", "p20");
+  m.eventTitle = "Winter meetup";
+  m.eventStartMs = 1798135200000LL;  // Thu 24 Dec 2026 18:00 UTC
+  NoticeView v = describeNotice(m, 80);
+  TEST_ASSERT_TRUE(v.open == NoticeOpen::Entry);
+  TEST_ASSERT_EQUAL_STRING("@moth is going to Winter meetup", v.text.c_str());
+  m.type = "event_starting";
+  TEST_ASSERT_EQUAL_STRING("Starting now: Winter meetup", describeNotice(m, 80).text.c_str());
+  m.type = "event_rescheduled";
+  TEST_ASSERT_EQUAL_STRING("Moved: Winter meetup to Thu 24 Dec 18:00", describeNotice(m, 80).text.c_str());
+  m.eventStartMs = 0;
+  TEST_ASSERT_EQUAL_STRING("Moved: Winter meetup", describeNotice(m, 80).text.c_str());
+  m.type = "event_cancelled";
+  TEST_ASSERT_EQUAL_STRING("Cancelled: Winter meetup", describeNotice(m, 80).text.c_str());
+  m.eventTitle = "A very long event title";
+  TEST_ASSERT_EQUAL_STRING("Cancelled: A very", describeNotice(m, 6).text.c_str());
+  m.eventTitle.clear();
+  TEST_ASSERT_EQUAL_STRING("Cancelled: an event", describeNotice(m, 80).text.c_str());
+  TEST_ASSERT_TRUE(describeNotice(notice("event_starting", "x", ""), 80).open == NoticeOpen::None);
+
+  for (const char* t : {"event_attending", "event_starting", "event_rescheduled", "event_cancelled"})
+    TEST_ASSERT_TRUE_MESSAGE(isEventNotice(t), t);
+  TEST_ASSERT_FALSE(isEventNotice("reply"));
+  TEST_ASSERT_TRUE(isSocialNotice("event_attending"));
+  TEST_ASSERT_FALSE(isSocialNotice("event_starting"));
+}
+
 void test_social_types() {
   for (const char* t : {"new_follower", "poke", "bookmark", "new_post_following", "new_post_friend"})
     TEST_ASSERT_TRUE_MESSAGE(isSocialNotice(t), t);
@@ -96,9 +125,11 @@ void test_filter_picks_the_types_asked_for() {
   const std::string mentions = noticeTypes(UnreadFilter::Mentions);
   const std::string all = noticeTypes(UnreadFilter::All);
   TEST_ASSERT_EQUAL_STRING(
-      "chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread",
+      "chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread,"
+      "event_starting,event_rescheduled,event_cancelled",
       mentions.c_str());
-  TEST_ASSERT_EQUAL_STRING((mentions + ",new_follower,poke,bookmark,new_post_following,new_post_friend").c_str(),
+  TEST_ASSERT_EQUAL_STRING(
+      (mentions + ",new_follower,poke,bookmark,new_post_following,new_post_friend,event_attending").c_str(),
                            all.c_str());
 }
 
@@ -126,6 +157,7 @@ int main(int, char**) {
   RUN_TEST(test_preview_is_cut_to_the_limit);
   RUN_TEST(test_replies_mentions_and_guild_threads_keep_their_text);
   RUN_TEST(test_nothing_to_open_is_dropped);
+  RUN_TEST(test_event_notices_open_the_entry);
   RUN_TEST(test_social_types);
   RUN_TEST(test_filter_picks_the_types_asked_for);
   RUN_TEST(test_filter_names);

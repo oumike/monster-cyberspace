@@ -22,6 +22,11 @@ bool parseCreatedId(std::string_view body, std::string& id);
 bool parseBookmarks(std::string_view body, std::vector<Bookmark>& out, std::string& cursor);
 bool parseWatches(std::string_view body, std::vector<std::string>& postIds, std::string& cursor);
 bool parseWatching(std::string_view body, bool& watching);
+// GET/POST/DELETE /v1/posts/:id/attend → known=true and the rest.
+bool parseAttendance(std::string_view body, Attendance& out);
+// GET /v1/posts/:id/attendees: usernames, earliest first; one without a name
+// is dropped.
+bool parseAttendees(std::string_view body, std::vector<std::string>& usernames, std::string& cursor);
 // GET /v1/topics, in the order given, at most `cap`; a topic with no name is
 // dropped. Any cursor is ignored (the docs show none).
 bool parseTopics(std::string_view body, std::vector<Topic>& out, size_t cap);

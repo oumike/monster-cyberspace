@@ -151,7 +151,7 @@ int TextBox::itemAt(lv_point_t p) const {
   return r < rows() ? top_ + r : -1;
 }
 
-void TextBox::tapped(lv_obj_t*, bool) {
+void TextBox::tapped(lv_obj_t*, bool hold) {
   if (mode_ != Mode::Area || cell_.h <= 0 || cell_.w <= 0) return;
   lv_area_t a;
   lv_obj_get_content_coords(box_, &a);
@@ -164,6 +164,8 @@ void TextBox::tapped(lv_obj_t*, bool) {
   e.index = static_cast<int16_t>(segs_[li].start + std::min<size_t>(c, segs_[li].len));
   e.target = field_;
   emit(e);
+  // A long press puts the cursor there and opens the screen's menu.
+  if (hold) emit(rc::KeyEvent{rc::Action::Options});
 }
 
 }  // namespace lvui

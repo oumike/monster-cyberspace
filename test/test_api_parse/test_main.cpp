@@ -183,6 +183,19 @@ void test_social_notices() {
   TEST_ASSERT_EQUAL_STRING("they came back", m[2].preview.c_str());
 }
 
+void test_event_notices() {
+  std::vector<Mention> m;
+  TEST_ASSERT_TRUE(parseMentions(fx::kEventNotices, m));
+  TEST_ASSERT_EQUAL(2, m.size());
+  TEST_ASSERT_EQUAL_STRING("event_attending", m[0].type.c_str());
+  TEST_ASSERT_EQUAL_STRING("Winter meetup", m[0].eventTitle.c_str());
+  TEST_ASSERT_TRUE(m[0].eventStartMs == 1798135200000LL);
+  TEST_ASSERT_TRUE(m[1].eventStartMs == 1798142400000LL);
+  std::vector<Mention> none;
+  TEST_ASSERT_TRUE(parseMentions(fx::kSocialNotices, none));
+  TEST_ASSERT_TRUE(none[0].eventStartMs == 0);
+}
+
 void test_mention_without_created_at() {
   std::vector<Mention> m;
   TEST_ASSERT_TRUE(parseMentions(fx::kMentionNoTime, m));
@@ -290,6 +303,7 @@ int main() {
   RUN_TEST(test_presence_ack);
   RUN_TEST(test_send_result_and_reply);
   RUN_TEST(test_mentions);
+  RUN_TEST(test_event_notices);
   RUN_TEST(test_mention_without_created_at);
   RUN_TEST(test_unread_count);
   RUN_TEST(test_read_all);

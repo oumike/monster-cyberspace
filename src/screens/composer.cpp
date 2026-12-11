@@ -8,6 +8,8 @@
 #include "app/app_state.h"
 #include "app/ui_task.h"
 #include "feed/compose.h"
+#include "feed/event_form.h"
+#include "feed/event_text.h"
 #include "feed/feed_source.h"
 #include "hal/board.h"
 #include "lvui/input.h"
@@ -31,17 +33,30 @@ std::string gEditId, gEditGuild;
 EntryDraft gEditDraft, gEditOrig;
 bool gEditing = false;  // the screen shows gEditDraft
 
+std::string gComposerKey;  // the Composer's last key, for the event form's way back
+
 EntryDraft& D() { return gEditing ? gEditDraft : gDraft; }
+
+bool sameEvent(const EntryEvent& a, const EntryEvent& b) {
+  return a.title == b.title && a.location == b.location && a.link == b.link &&
+         a.startMs == b.startMs && a.endMs == b.endMs && a.utcOffsetMin == b.utcOffsetMin;
+}
 
 bool sameDraft(const EntryDraft& a, const EntryDraft& b) {
   return a.title == b.title && a.body == b.body && a.topics == b.topics && a.cw == b.cw &&
-         a.isPublic == b.isPublic && a.nsfw == b.nsfw;
+         a.isPublic == b.isPublic && a.nsfw == b.nsfw && a.hasEvent == b.hasEvent &&
+         (!a.hasEvent || sameEvent(a.event, b.event));
 }
 
 bool hasText() {
   if (gEditing) return !sameDraft(gEditDraft, gEditOrig);  // anything changed
   return !gDraft.title.empty() || !gDraft.body.empty() || !gDraft.topics.empty() ||
-         !gDraft.cw.empty();
+         !gDraft.cw.empty() || gDraft.hasEvent;
+}
+
+// An edited entry may keep its own start, even once it has passed.
+int64_t keptStart() {
+  return gEditing && gEditOrig.hadEvent ? gEditOrig.event.startMs : -1;
 }
 
 // True when the event settles the post (or edit) in flight.
@@ -82,9 +97,44 @@ void composerEditEntry(const std::string& postId, const std::string& guildSlug,
 
 void composerBackgroundEvent(const Event& e) { settle(e); }
 
+void composerEditEntryEvent(const std::string& postId, const std::string& guildSlug,
+                            const EntryDraft& draft, bool remove) {
+  if (gPosting) {
+    ui::banner("Still posting\u2026", true);
+    return;
+  }
+  gEditId = postId;
+  gEditGuild = guildSlug;
+  gEditDraft = gEditOrig = draft;
+  gEditing = true;
+  gComposerKey = "edit:" + postId;
+  if (remove) {
+    gEditDraft.hasEvent = false;
+    router::go(router::Id::Composer, gComposerKey);
+    ui::banner("Event removed: Save to keep it so", false);
+    return;
+  }
+  router::go(router::Id::EventEdit);
+}
+
+bool composerDraftEvent(EntryEvent& out, int64_t& keptStartMs) {
+  out = D().event;
+  keptStartMs = keptStart();
+  return D().hasEvent;
+}
+
+void composerSetEvent(const EntryEvent& e) {
+  D().event = e;
+  D().hasEvent = true;
+  router::go(router::Id::Composer, gComposerKey);
+}
+
+void composerReturn() { router::go(router::Id::Composer, gComposerKey); }
+
 void ComposerScreen::enter(const std::string& key) {
   menu_ = Menu::None;
   toMap_ = toFeed_ = false;
+  gComposerKey = key;
   gEditing = key.rfind("edit:", 0) == 0 && key.substr(5) == gEditId && !gEditId.empty();
   if (gEditing) gGuildSlug = gEditGuild;
   else gGuildSlug = key.rfind("guild:", 0) == 0 ? key.substr(6) : std::string();
@@ -209,12 +259,9 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
       }
       break;
     case Action::Palette:
-    case Action::Options: {
-      openMenu(Menu::Actions, gGuildSlug.empty() ? U"entry" : U"thread",
-               {ListItem{gEditing ? U"Save\u2026" : U"Post\u2026", U""},
-                ListItem{U"Discard\u2026", U"", ItemTone::Error}});
+    case Action::Options:
+      openActions();
       break;
-    }
     case Action::Focus:
       if (!gGuildSlug.empty() && k.target > kTopics) break;
       if (k.target == kPublic) {
@@ -269,6 +316,20 @@ void ComposerScreen::discard() {
 
 // ---- menus ----
 
+void ComposerScreen::openActions() {
+  std::vector<ListItem> items;
+  actionKeys_.clear();
+  auto add = [&](const char32_t* label, const char* key, ItemTone tone = ItemTone::Normal) {
+    items.push_back(ListItem{label, U"", tone});
+    actionKeys_.push_back(key);
+  };
+  add(gEditing ? U"Save\u2026" : U"Post\u2026", "post");
+  add(D().hasEvent ? U"Edit event\u2026" : U"Add event\u2026", "event");
+  if (D().hasEvent) add(U"Remove event", "unevent");
+  add(U"Discard\u2026", "discard", ItemTone::Error);
+  openMenu(Menu::Actions, gGuildSlug.empty() ? U"entry" : U"thread", std::move(items));
+}
+
 void ComposerScreen::openMenu(Menu m, std::u32string title, std::vector<ListItem> items) {
   menu_ = m;
   box_.open(std::move(title), std::move(items));  // Post in the actions menu; Cancel in a confirm
@@ -299,15 +360,21 @@ void ComposerScreen::pick() {
   const Menu m = menu_;
   menu_ = Menu::None;
   switch (m) {
-    case Menu::Actions:
-      if (i == 0) {
+    case Menu::Actions: {
+      const std::string key = i >= 0 && i < int(actionKeys_.size()) ? actionKeys_[i] : "";
+      if (key == "post") {
         post();
-      } else if (!hasText()) {
-        discard();
-      } else {
-        askLeave(false, false);
+      } else if (key == "event") {
+        if (gPosting) ui::banner("Still posting\u2026", true);
+        else router::go(router::Id::EventEdit);
+      } else if (key == "unevent") {
+        if (!gPosting) D().hasEvent = false;
+      } else if (key == "discard") {
+        if (!hasText()) discard();
+        else askLeave(false, false);
       }
       break;
+    }
     case Menu::ConfirmPost:
       if (i != 1) break;
       if (gPosting) break;
@@ -340,6 +407,7 @@ void ComposerScreen::post() {
     return;
   }
   std::string err = validateDraft(D());
+  if (err.empty() && D().hasEvent) err = validateEvent(D().event, nowEpochMs(), keptStart());
   if (!err.empty()) {
     ui::banner(err, true);
     return;
@@ -520,7 +588,11 @@ void ComposerScreen::sync() {
   v_->text_.begin();
   v_->text_.line(0, r.label, "Body", focus_ == kBody ? t.fg : t.dim);
   std::string count = std::to_string(body_.length()) + "/4096";
-  v_->text_.line(std::max(0, cols - int(count.size())), r.label, count, t.dim);
+  const int countCol = std::max(0, cols - int(count.size()));
+  v_->text_.line(countCol, r.label, count, t.dim);
+  // The draft's event beside the label; a long press on the body edits it.
+  if (D().hasEvent && countCol > 7)
+    v_->text_.line(5, r.label, "\u25C6 " + D().event.title, t.sys, countCol - 6);
   placeCells(v_->bodyView_.obj(), 0, r.bodyTop, cols, r.bodyBottom);
   v_->bodyView_.sync(body_, focus_ == kBody && !gPosting);
 

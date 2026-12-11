@@ -40,6 +40,8 @@ RateLimiter makeEntryLimiter();
 RateLimiter makeReplyLimiter();
 RateLimiter makeBookmarkLimiter();
 RateLimiter makeWatchLimiter();
+// Attend and stop attending share it.
+RateLimiter makeAttendLimiter();
 // Join, promote and leave share it.
 RateLimiter makeMembershipLimiter();
 // Follows and unfollows each have their own.

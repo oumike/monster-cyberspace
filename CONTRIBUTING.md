@@ -73,8 +73,6 @@ Match the code around you. In general:
   `src/hal/<board>/` header elsewhere, and never hard-code a panel size, pin or
   key code in shared code. Use the feature flags in
   `lib/core/src/feature_flags.h` (`RC_FEAT_*`) rather than board checks.
-- **`src/grid_ui/` is frozen.** It is the old grid UI that only the Xteink X4
-  builds. Don't modify it.
 - **Board code.** Put pins and bus addresses in the board's own `src/hal/<board>/`
   headers. Never guess a pin map: take it from a schematic, the vendor's
   examples or a working firmware, and say which in a comment.
@@ -163,7 +161,6 @@ on any of these:
 - a new source file without an SPDX header;
 - a dependency without an exact version;
 - a board header included outside `src/hal/`;
-- a change under `src/grid_ui/`;
 - an added private key or `.pem`/`.key` file;
 - a script, tool, workflow or site file that names the live API (linking its
   docs is fine).

@@ -9,7 +9,7 @@
 // index, and the hint line as the one Save bar at the bottom.
 namespace web {
 
-// Shared by the config page and the send page (/send, board::webCompose).
+// The page's look.
 // The defaults are the device's Default theme.
 #define RC_PAGE_CSS R"CSS(:root{--bg:#000;--fg:#b8c0cc;--dim:#555;--bar:#1b2a1b;--barfg:#7cfc7c;--hint:#141414;--hintfg:#666;--sel:#7cfc7c;--selfg:#000;--input:#0d0d0d;--err:#f55;
 --soft:color-mix(in srgb,var(--fg) 68%,var(--bg));--line:color-mix(in srgb,var(--fg) 22%,var(--bg));color-scheme:dark}
@@ -68,25 +68,6 @@ ul.list button{padding:.1em 1ch;font-size:.9em}
 a{color:var(--sel)}
 @media(prefers-reduced-motion:no-preference){html,body,.top,.save,nav a,input,select,textarea,button,.row{transition:background-color .3s,color .3s,border-color .3s}}
 )CSS"
-
-// The send targets each built feature adds (feature_flags.h).
-#if RC_FEAT_CMAIL
-#define RC_SEND_MAIL_OPT R"HTML(<option value="mail">A new C-Mail</option>)HTML"
-#else
-#define RC_SEND_MAIL_OPT ""
-#endif
-#if RC_FEAT_CIRC && !RC_FEAT_CMAIL && !RC_FEAT_FEED
-#define RC_SEND_NOTHING_OPEN "open a room"
-#elif RC_FEAT_CIRC
-#define RC_SEND_NOTHING_OPEN "open a room, a C-Mail or a post"
-#else
-#define RC_SEND_NOTHING_OPEN "open a C-Mail or a post"
-#endif
-#if RC_FEAT_GUILDS
-#define RC_SEND_THREAD_OPT R"HTML(<option value="thread">A new guild thread</option>)HTML"
-#else
-#define RC_SEND_THREAD_OPT ""
-#endif
 
 // The config page sections each built feature adds (feature_flags.h); the page
 // never asks for a missing one. The status bar still shows the version.
@@ -149,36 +130,7 @@ loaders.push(loadOtaAuto);
 #define RC_OTA_HTML ""
 #endif
 
-// Web compose (board::webCompose): hidden until /api/compose answers.
-#define RC_SEND_HTML R"HTML(<section id="sendblock" data-name="Send" hidden>
-<h2>Send</h2>
-<p>The device sends this as if typed on it.</p>
-<div class="row"><label for="skind">To</label><select id="skind"><option value="open">What the device has open</option>)HTML" RC_SEND_MAIL_OPT RC_SEND_THREAD_OPT R"HTML(</select>
-<span class="note" id="sopen"></span></div>
-<div class="row" id="storow" hidden><label for="sto">Recipient</label><input id="sto" autocomplete="off" placeholder="@name"></div>
-<div class="row" id="sguildrow" hidden><label for="sguild">Guild</label><input id="sguild" autocomplete="off" placeholder="its short name"></div>
-<div class="row" id="stitlerow" hidden><label for="stitle">Title</label><input id="stitle" autocomplete="off" placeholder="optional"></div>
-<div class="row"><label for="stext">Text</label><textarea id="stext" rows="4"></textarea></div>
-<div class="acts"><button type="button" class="go" id="sendnow">Send</button></div>
-<div id="sendmsg" class="msg"></div>
-</section>
-)HTML"
-
-// Uses $, call and show from the page's script.
-#define RC_SEND_JS R"JS(
-let sendTimer=0;
-async function loadSend(){const r=await call('GET','/api/compose');if(r.label===undefined)return;
-  if($('sendblock').hidden){$('sendblock').hidden=false;if(window.buildNav)buildNav();}
-  $('sopen').textContent=r.label?(r.takesText?'Open: '+r.label:r.label+' (busy)'):'Nothing open takes text: )JS" RC_SEND_NOTHING_OPEN R"JS( on the device.';
-  clearTimeout(sendTimer);sendTimer=setTimeout(loadSend,5000);}
-$('skind').onchange=()=>{const k=$('skind').value;$('sopen').hidden=k!=='open';$('storow').hidden=k!=='mail';
-  $('sguildrow').hidden=$('stitlerow').hidden=k!=='thread';};
-$('sendnow').onclick=async()=>{const k=$('skind').value,b={kind:k,text:$('stext').value};
-  if(k==='mail')b.to=$('sto').value;if(k==='thread'){b.guild=$('sguild').value;b.title=$('stitle').value;}
-  const r=await call('POST','/api/compose',b);show('sendmsg',r);if(r.ok){$('stext').value='';$('stitle').value='';}loadSend();};
-)JS"
-
-// $, show and call, shared by both pages.
+// $, show and call.
 #define RC_BASE_JS R"JS(
 const $=id=>document.getElementById(id);
 function show(id,r){const e=$(id);e.textContent=r.message||(r.ok?'Done':'Failed');e.className='msg '+(r.ok?'ok':'err');}
@@ -277,20 +229,6 @@ $('addwifi').onclick=async()=>{
 #define RC_WIFI_ACTIONS_JS ""
 #endif
 
-static const char kSendPage[] = R"HTML(<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monster for Cyberspace</title>
-<style>)HTML" RC_PAGE_CSS R"HTML(</style></head><body>
-<header class="top"><span><b>monster</b> send</span><span><a href="/config" style="color:inherit">settings</a></span></header>
-<div class="wrap single"><main>
-)HTML" RC_SEND_HTML R"HTML(
-<p>Settings ask for the page password.</p>
-</main></div>
-<script>)HTML" RC_BASE_JS RC_SEND_JS R"HTML(
-loadSend();
-</script></body></html>)HTML";
-
 static const char kPage[] = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -300,7 +238,7 @@ static const char kPage[] = R"HTML(<!doctype html>
 <div class="wrap">
 <nav id="nav" aria-label="Sections"></nav>
 <main>
-)HTML" RC_SEND_HTML R"HTML(
+
 <section id="status" data-name="Status">
 <h2>Status</h2>
 <dl id="statuslist"><dt>device</dt><dd>loading&hellip;</dd></dl>
@@ -400,7 +338,7 @@ static const char kPage[] = R"HTML(<!doctype html>
 <button type="button" class="go" id="savebtn" disabled>Save changes</button>
 </div>
 
-<script>)HTML" RC_BASE_JS RC_SEND_JS R"JS(
+<script>)HTML" RC_BASE_JS R"JS(
 const conn=['offline','reconnecting','live'];
 const COLOURS=['red','green','blue','yellow','cyan','magenta','white','off'];
 const TSIZES=['compact','comfortable','large'],TSIZE_LABELS=['Compact, 6×12','Comfortable, 8×16','Large, 10×18'];
@@ -593,7 +531,7 @@ async function loadBackup(){
     ul.appendChild(li);}
 }
 )JS" RC_MASCOT_JS RC_OTA_JS R"JS(
-load();loadBackup();loadSend();
+load();loadBackup();
 reloadAll().then(buildNav);
 setInterval(load,10000);
 </script></body></html>)JS";

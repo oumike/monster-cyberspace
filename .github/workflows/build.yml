@@ -37,9 +37,9 @@ concurrency:
 jobs:
   # The CONTRIBUTING.md rules a machine can check: sign-off on every commit,
   # an SPDX header on every new source file, exact versions for every
-  # dependency, no board header outside src/hal/, src/grid_ui/ untouched, no
-  # private keys, and no script naming the live Cyberspace API. Pull requests
-  # only: pushes to main come from the maintainer and release automation.
+  # dependency, no board header outside src/hal/, no private keys, and no
+  # script naming the live Cyberspace API. Pull requests only: pushes to main
+  # come from the maintainer and release automation.
   guidelines:
     name: Contribution guidelines
     if: github.event_name == 'pull_request'

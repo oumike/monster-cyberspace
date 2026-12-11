@@ -8,9 +8,8 @@
 - A USB data cable. The ThinkNode M9's console runs through its USB-to-UART
   bridge at 115200 baud, and so do the CrowPanels', the Mesh Deck's and the Cyber Deck Plus's (a CH340); the Wio Tracker
   L2's, the T-Deck Plus's, the Pager's, the T-Deck Pro's and the Cardputer
-  ADV's run through the ESP32-S3's own USB, the Xteink X4's through the
-  ESP32-C3's, and the T-Display P4's, the Tanmatsu's and the Tab5's through
-  the ESP32-P4's.
+  ADV's run through the ESP32-S3's own USB, and the T-Display P4's, the
+  Tanmatsu's and the Tab5's through the ESP32-P4's.
 
 ## Environments
 
@@ -25,7 +24,6 @@
 | `tdeck_pro` | The firmware for the LilyGO T-Deck Pro (e-paper, keyboard, touch; not yet tried on hardware) |
 | `mesh_deck` | The firmware for the Attaky Mesh Deck (d-pad, touch, keyboard module, notification light; boots on hardware, the rest not yet checked) |
 | `cyber_deck_plus` | The firmware for the Attaky Cyber Deck Plus (the Mesh Deck's Core plus a gamepad, Media I/O speaker and microSD; no GPS or LoRa; an early version was used on hardware by its contributor) |
-| `x4` | The firmware for the Xteink X4 (ESP32-C3, no PSRAM, e-paper, buttons only; cIRC rooms only, text sent with phrases or from web config; no OTA; boots on hardware. Rebuilds ESP-IDF for smaller TLS buffers, so build it from a path without spaces) |
 | `cardputer_adv` | The firmware for the M5Stack Cardputer ADV (ESP32-S3FN8: 8 MB flash, no PSRAM; keyboard, 240x135 panel; no Guilds, no OTA; not yet tried on hardware) |
 | `tdisplay_p4` | The firmware for the LilyGO T-Display P4 (ESP32-P4, 4.1" AMOLED drawn at 2x, touch, optional keyboard expansion, haptics; Wi-Fi through its ESP32-C6; not yet tried on hardware) |
 | `tanmatsu` | The firmware for the Tanmatsu (ESP32-P4, 480x800 panel drawn at 2x in landscape, keyboard; Wi-Fi through its ESP32-C6). Replaces the Tanmatsu launcher |
@@ -46,7 +44,6 @@ pio run -e pager                      # build for the T-LoRa Pager
 pio run -e tdeck_pro                  # build for the T-Deck Pro
 pio run -e mesh_deck                  # build for the Mesh Deck
 pio run -e cyber_deck_plus            # build for the Cyber Deck Plus
-pio run -e x4                         # build for the Xteink X4
 pio run -e cardputer_adv              # build for the Cardputer ADV
 pio run -e tdisplay_p4                # build for the T-Display P4
 pio run -e tanmatsu                   # build for the Tanmatsu
@@ -75,7 +72,6 @@ compile, run it again.
 | `--tdeck-pro`/`-D` | Board flag: LilyGO T-Deck Pro (`tdeck_pro`) |
 | `--mesh-deck`/`-M` | Board flag: Attaky Mesh Deck (`mesh_deck`) |
 | `--cyber-deck-plus`/`-K` | Board flag: Attaky Cyber Deck Plus (`cyber_deck_plus`) |
-| `--x4`/`-X` | Board flag: Xteink X4 (`x4`) |
 | `--cardputer-adv`/`-C` | Board flag: M5Stack Cardputer ADV (`cardputer_adv`) |
 | `--tdisplay-p4`/`-4` | Board flag: LilyGO T-Display P4 (`tdisplay_p4`) |
 | `--tanmatsu`/`-T` | Board flag: Tanmatsu (`tanmatsu`) |
@@ -103,30 +99,20 @@ wide emoji draws `?` in its two cells), `RC_FEAT_OTA`, `RC_FEAT_MASCOT` and
 and `RC_FEAT_ENTRIES` and `RC_FEAT_COMPOSER` follow from them. A feature's own
 `.cpp` files wrap their body in `#if RC_FEAT_X`; Home, Settings, web config
 and backup restore leave out what is off. `cardputer_adv` turns off Guilds,
-spell, emoji, OTA, mascot and Notes; `x4` leaves only cIRC rooms. `RC_LOW_MEM` shrinks caches for boards without
-PSRAM (the X4, the Cardputer); `RC_MONO_CELLS` (defaults to `RC_LOW_MEM`)
-stores 1-bit cells in `lib/core`'s grid, which only the X4 draws with now; the
-Cardputer sets it to 0.
+spell, emoji, OTA, mascot and Notes. `RC_LOW_MEM` shrinks caches for boards
+without PSRAM (the Cardputer); `RC_MONO_CELLS` (defaults to `RC_LOW_MEM`)
+stores 1-bit cells in `lib/core`'s grid; the Cardputer sets it to 0.
 `src/sys/string_instances.cpp` keeps Matter and BLE out of the link.
 
 ### The LVGL UI
 
-Every firmware env but `x4` draws its UI with LVGL 9.5 (`lvgl/lvgl@9.5.0`).
+Every firmware env draws its UI with LVGL 9.5 (`lvgl/lvgl@9.5.0`).
 The `[lvgl]` section of `platformio.ini` adds LVGL and `lib/lvui` to an env's
 `lib_deps`, and `-DLV_CONF_INCLUDE_SIMPLE -Ilib/lvui/conf -Isrc/ui/fonts` to
 its flags, so LVGL finds `lib/lvui/conf/lv_conf.h` (RGB565, no OS, only the
 Terminus cell fonts) and lvui finds the cell fonts. `lib/lvui` holds the
 fonts, styles, display, input, screen host and views; `src/ui/lv/board_glue`
-connects it to `board.h`. Those envs leave out `src/grid_ui/` (`-<grid_ui/>`
-in `build_src_filter`).
-
-The `x4` env still builds the grid UI: `src/grid_ui/` is a frozen copy of the
-grid screens, `ui_task` and renderer, found first through
-`-iquote src/grid_ui`, with `-DRC_UI_GRID=1`, `lvui` and `lvgl` in
-`lib_ignore` (one per line: the hybrid compile misreads them on one line),
-and `src/screens/`, `src/app/ui_task.cpp` and `src/ui/lv/` filtered out.
-Don't modify `src/grid_ui/`; after editing a header in it, clean-build the
-`x4`.
+connects it to `board.h`.
 
 On boards with PSRAM, LVGL's heap and a whole frame live in PSRAM, LVGL draws
 dirty areas straight into the frame, and the rows they span go to
@@ -360,7 +346,7 @@ The Cardputer ADV (8 MB) uses `partitions_8mb.csv`: one `factory` app at
 `0x7F0000`. No `otadata`, second slot or `mascot`; settings sit past the app,
 so a factory image at `0x0` keeps them, and `nvs_migrate` finds no `nvs_old`.
 
-Every board is an ESP32-S3 but the X4 (ESP32-C3) and the T-Display P4,
+Every board is an ESP32-S3 but the T-Display P4,
 Tanmatsu and Tab5 (ESP32-P4s), whose ROM loads the bootloader from `0x2000` instead of `0x0`
 (`env_chip` and `env_boot_offset` in `scripts/release.sh`). Their factory images
 are still flashed at `0x0` (the merge pads the gap), `scripts/pages-site.sh`
@@ -492,8 +478,8 @@ and installs it beside itself. The boards it has a build for are
 | `tab5` | `m5stack-tab5` | `tab5` | `-ota.bin` |
 
 Launcher has no build for the CrowPanel Advance 3.5" (its `elecrow` env is
-the older ESP32 panel), the Mesh Deck, the Cyber Deck Plus or the Tanmatsu;
-the X4 (`xteink-x4`) waits until it is released. Submit the app-only image
+the older ESP32 panel), the Mesh Deck, the Cyber Deck Plus or the Tanmatsu.
+Submit the app-only image
 from the table: Launcher sizes the app slot to it. A factory image would make
 Launcher reserve our whole first app partition (6.25 MB; the Cardputer ADV's
 7.75 MB does not fit beside Launcher at all). Listing a release is a

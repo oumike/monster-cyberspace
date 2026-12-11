@@ -7,7 +7,7 @@
 
 
 #include "hal/board.h"
-#if !RC_UI_GRID && !RC_UI_GTK
+#if !RC_UI_GTK
 #include "lvui/views/top_bar.h"
 #endif
 #include "net/wifi_mgr.h"
@@ -84,7 +84,7 @@ void drawStatus(Grid& g, const Theme& t, std::u32string_view title, int count, b
 
 #endif
 
-#if !RC_UI_GRID && !RC_UI_GTK
+#if !RC_UI_GTK
 void syncStatus(lvui::TopBar& bar, std::u32string_view title, int count, bool menu) {
   lvui::TopBarData d;
   d.title = std::u32string(title);

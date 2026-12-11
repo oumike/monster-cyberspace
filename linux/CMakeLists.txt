@@ -127,11 +127,11 @@ set(REPLACE_SOURCES
 find_package(CURL REQUIRED)
 
 # The rest of src/: everything but the files replaced above, main.cpp (the
-# replacement has main()), the X4's grid UI, other boards' HALs, OTA and the
-# Launcher check (ESP partition tables). The power service is built but idle:
+# replacement has main()), other boards' HALs, OTA and the Launcher check
+# (ESP partition tables). The power service is built but idle:
 # sleepsOnBattery() is false.
 file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS "${REPO}/src/*.cpp")
-list(FILTER APP_SOURCES EXCLUDE REGEX "/src/(grid_ui|hal)/")
+list(FILTER APP_SOURCES EXCLUDE REGEX "/src/hal/")
 foreach(r ${REPLACE_SOURCES})
   string(REGEX REPLACE "^replace/" "${REPO}/src/" orig "${r}")
   list(REMOVE_ITEM APP_SOURCES "${orig}")

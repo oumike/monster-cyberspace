@@ -100,11 +100,10 @@ class EndToEndTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / "tools").mkdir()
         shutil.copyfile(TOOLS / "pr_guidelines.py", self.root / "tools" / "pr_guidelines.py")
-        for d in ("src/hal/m9", "src/screens", "src/grid_ui", "scripts"):
+        for d in ("src/hal/m9", "src/screens", "scripts"):
             (self.root / d).mkdir(parents=True)
         (self.root / "platformio.ini").write_text("[env:a]\nplatform = native@1.2.1\n")
         (self.root / "src/screens/home.cpp").write_text(SPDX + '#include "hal/board.h"\n')
-        (self.root / "src/grid_ui/old.cpp").write_text("int old;\n")
         self.git("init", "-q", "-b", "main")
         self.commit("base", signoff=True)
         self.base = self.git("rev-parse", "HEAD").strip()
@@ -162,11 +161,6 @@ class EndToEndTests(unittest.TestCase):
         (self.root / "src/screens/home.cpp").write_text(SPDX + '#include "hal/m9/pins_m9.h"\n')
         self.commit("reach into the m9", signoff=True)
         self.assertFails("src/screens/home.cpp:2")
-
-    def test_grid_ui_change_fails(self):
-        (self.root / "src/grid_ui/old.cpp").write_text("int changed;\n")
-        self.commit("touch frozen ui", signoff=True)
-        self.assertFails("src/grid_ui/old.cpp")
 
     def test_private_key_fails(self):
         (self.root / "signing.pem").write_text("x\n")

@@ -7,9 +7,7 @@ the LilyGO T-Deck Plus followed, then the Elecrow CrowPanel Advance 3.5" and
 5.0", the LilyGO T-LoRa Pager, the LilyGO T-Deck Pro and the Attaky Mesh Deck
 (all built, not yet tried on hardware; the Mesh Deck boots), and the Attaky
 Cyber Deck Plus (contributed in PR #6; an early version was used on hardware by
-its contributor). The Xteink X4
-(cIRC rooms only) is built and has booted on hardware; for now it is a
-development-only target, left out of releases, CI and the native tests. The M5Stack Cardputer ADV
+its contributor). The M5Stack Cardputer ADV
 (8 MB, no PSRAM, no Guilds) is built, not yet tried on hardware, and so is
 the LilyGO T-Display P4 (ESP32-P4, AMOLED). The Tanmatsu (ESP32-P4,
 keyboard) runs on hardware and is released and in the flasher. The M5Stack
@@ -39,8 +37,6 @@ boards and Cyberspace features come later.
   plan `docs/superpowers/plans/2026-10-26-cyberspace-tdeck-plus.md`.
 - **Mesh Deck:** survey `docs/superpowers/specs/2026-10-29-cyberspace-mesh-deck-design.md`,
   plan `docs/superpowers/plans/2026-10-29-cyberspace-mesh-deck.md`.
-- **Xteink X4:** spec `docs/superpowers/specs/2026-10-30-cyberspace-x4-design.md`,
-  plan `docs/superpowers/plans/2026-10-30-cyberspace-x4.md`.
 - **Attaky Cyber Deck Plus:** spec `docs/superpowers/specs/2026-11-01-cyberspace-cyber-deck-plus-design.md`,
   plan `docs/superpowers/plans/2026-11-01-cyberspace-cyber-deck-plus.md`.
 - **M5Stack Cardputer ADV:** spec `docs/superpowers/specs/2026-11-01-cyberspace-cardputer-adv-design.md`,
@@ -89,9 +85,6 @@ boards and Cyberspace features come later.
   behaviour matters, without asking.
 - Every write the firmware makes must come from a user's key press. No
   automation, and no automatic retries of sends.
-  One exception, on the Xteink X4 only (`board::webCompose()`): text sent
-  from the web config page's Send box, one request per send, still no
-  retries (`/api/compose`, `ui::webCompose`).
 - **No captive portal.** The setup AP (`Monster-Cyberspace-<BOARD>-Setup`,
   without `-Setup` when that passes 32 characters) is open unless a password
   is configured in web config. The page is served at
@@ -129,12 +122,11 @@ pio run -e pager            # LilyGO T-LoRa Pager
 pio run -e tdeck_pro        # LilyGO T-Deck Pro (e-paper)
 pio run -e mesh_deck        # Attaky Mesh Deck
 pio run -e cyber_deck_plus  # Attaky Cyber Deck Plus
-pio run -e x4               # Xteink X4 (ESP32-C3, no PSRAM)
 pio run -e cardputer_adv    # M5Stack Cardputer ADV (8 MB, no PSRAM, no Guilds)
 pio run -e tdisplay_p4      # LilyGO T-Display P4 (ESP32-P4, AMOLED)
 pio run -e tanmatsu         # Tanmatsu (ESP32-P4, keyboard)
 pio run -e tab5             # M5Stack Tab5 (ESP32-P4, touch, optional keyboard)
-scripts/build-upload-monitor.sh m9   # flash + serial monitor (115200); -w for the Wio L2, -t for the T-Deck Plus, -3/-5 for the CrowPanels, -P for the Pager, -D for the T-Deck Pro, -M for the Mesh Deck, -K for the Cyber Deck Plus, -X for the X4, -C for the Cardputer ADV, -4 for the T-Display P4, -T for the Tanmatsu, -b for the Tab5, -Z -H USER@HOST to build and install the CardputerZero .deb (-Z -B builds it only); --help for options
+scripts/build-upload-monitor.sh m9   # flash + serial monitor (115200); -w for the Wio L2, -t for the T-Deck Plus, -3/-5 for the CrowPanels, -P for the Pager, -D for the T-Deck Pro, -M for the Mesh Deck, -K for the Cyber Deck Plus, -C for the Cardputer ADV, -4 for the T-Display P4, -T for the Tanmatsu, -b for the Tab5, -Z -H USER@HOST to build and install the CardputerZero .deb (-Z -B builds it only); --help for options
 scripts/build-upload-monitor.sh -B   # build every firmware env, no device needed
 scripts/screenshot.py PORT [--watch]  # PNG screenshots over the serial console (no device writes)
 # demo build for screenshots, no network (never release): docs/BUILD.md "Screenshots"
@@ -150,7 +142,7 @@ cd linux && cmake --preset sim && cmake --build --preset sim && ctest --preset s
 ## Layout
 
 `lib/core/` holds portable, Arduino-free logic with native tests in `test/`.
-`lib/lvui/` is the LVGL 9.5 UI every board but the X4 draws with (config
+`lib/lvui/` is the LVGL 9.5 UI every board draws with (config
 `lib/lvui/conf/lv_conf.h`; host tests `test/test_lv_*`, env `native_lv`). It
 never includes `board.h` or Arduino. It holds the Terminus cell fonts and Noto
 Emoji halves as `lv_font_t`s (`cell_font`, bold a 1 px smear), one style per
@@ -170,8 +162,7 @@ it shows "Out of memory" and retries once a second), the views (`views/`:
 `RC_LV_LEAN` (on without PSRAM) leaves spans, label selection and the default
 theme out of LVGL, and paints `LogBox` and `ListBox`: one object draws every
 row, with the same pixels and taps. The views mirror the models in
-`lib/core`'s `ui/widgets` (list, log, overlay, drawer, OSK …); those widgets'
-own grid drawing now serves only `src/grid_ui/`.
+`lib/core`'s `ui/widgets` (list, log, overlay, drawer, OSK …).
 `src/ui/lv/` is the board glue (`board_glue`: `lvglBegin` hands lvui
 `board::panelWidth`/`panelHeight`/`pushRows` and touch, a strip of
 `RC_LV_STRIP_ROWS` rows and one tree at a time on boards without PSRAM, and an
@@ -182,10 +173,6 @@ runs the frame: events, touch, keys, `update`, `lv_timer_handler`, then the
 taps the views queued, through `handleKey`. Its global layers (banner, symbol
 tray, canned picker, docked keyboard, F10 help, screensaver) sit on
 `lv_layer_top()`, most made on first use.
-`src/grid_ui/` is a frozen copy of the old grid UI (screens with `draw.h` and
-their router, `app/ui_task.cpp`, `ui/renderer`) that only the X4 builds
-(`-iquote src/grid_ui`, `RC_UI_GRID`, `lib_ignore` lvui and lvgl). Never
-modify it.
 `src/` holds networking, tasks, screens, and the web server; each board's HAL
 sits behind `src/hal/board.h` in `src/hal/<board>/` (boards return portable
 keys from `board::pollKey`). M9 hardware references live in the sibling
@@ -240,32 +227,11 @@ Attaky "cyberdeck plus 1.0" datasheet): the Mesh Deck's Core through
 L1 Back, holds as the Core's), Media I/O's NS4168 amplifier on I2S
 (IO17/18/21; the channel idles after 1 s of silence) and microSD over 1-bit
 SDMMC. No GPS, LoRa or RTC; `wakeHint()` is R2.
-`src/hal/x4/` is the Xteink X4 (from rhino-moshi's `include/boards/x4.h`,
-`panel_x4.cpp`, `buttons.cpp`, `power.cpp`): an ESP32-C3 with no PSRAM, so
-it has no LVGL: it keeps the grid UI in `src/grid_ui/`, whose renderer draws
-in strips (`ui/renderer`, `sys/mem`), and `RC_CHAT_CAP` /
-`RC_MAX_REPLIES` shrink the caches (20 messages: a TLS handshake can take
-~55 KB). With `RC_LOW_MEM` the room log keeps no laid-out lines: it indexes
+With `RC_LOW_MEM` the room log keeps no laid-out lines: it indexes
 which message each line belongs to and lays out only what is on screen,
 drawing each line as it comes (`LogView::beginLines`, `layoutRoomEach`), and
-`loadOlder` stops below 68 KB free. A GDEQ0426T82 e-paper driven through the
-bare GxEPD2 driver from a 48 KB 1-bit frame (portrait, packed turned to the
-native landscape), refreshed by `ui/eink`; buttons on two ADC ladders
-(`input/keymap_x4`) sampled by a 5 ms task; battery on GPIO0, latch GPIO13,
-SD. `board::canType()` is false (text fields open the canned picker,
-`ui/widgets/canned_picker`, with phrases from web config), `webCompose()` is
-true (web config's Send box, `/api/compose`, `web/compose_req`), and
-`sleepsOnBattery()` drives `app/power_service` (`power/power_policy`).
-For TLS heap it is barebones: cIRC rooms only (`CMAIL`, `FEED`, `GUILDS`,
-`PEOPLE`, `UNREAD`, `SPELL`, `EMOJI`, `OTA` and `MASCOT` are 0; it is in
-`UNRELEASED_ENVS` in `scripts/release.sh`, so releases and the flasher leave it
-out until it is ready; CI's build skips it and the native env's `test_ignore`
-skips `test_x4_input`), the open room
-polled on the one TLS connection (`kPollRoom`), and a `custom_sdkconfig`
-(16 KB in / 4 KB out mbedTLS records, dynamic buffers) that rebuilds ESP-IDF,
-so a local build needs a project and `core_dir` path without spaces
-(docs/BUILD.md). `RC_FEAT_CIRC=0` (no rooms) still exists for a board that
-wants the rest without them.
+`loadOlder` stops below 68 KB free. `RC_FEAT_CIRC=0` (no rooms) still exists
+for a board that wants the rest without them.
 `src/hal/cardputer_adv/` is the M5Stack Cardputer ADV (ESP32-S3FN8, 8 MB, no
 PSRAM; `partitions_8mb.csv`: one factory app, `nvs` at 0x7D0000): an ST7789
 240x135 through the shared `st7789` driver (MADCTL 0x60, offsets col 40 /
@@ -407,7 +373,7 @@ bar is 1.5 rows tall in the big font (`lvui::touchHeader`); where
 `board::tallTouchBar()` (the Tab5) it is 2 rows tall and stays with a
 keyboard fitted (`lvui::touchHeader(ts, tall)`). On every touch board `‹`
 covers the title up to the status icons and `⋯` covers the icons. `ui/tap_map` and
-`input/touch_resolve` stay in `lib/core` for `src/grid_ui/`. Boards without
+`input/touch_resolve` stay in `lib/core`. Boards without
 touch make no pointer.
 
 ## Progress (hand-off from Claude Code, 2026-10-25)
@@ -513,10 +479,11 @@ flashing): landscape at 2x with its keyboard. It runs on hardware; brightness,
 LED and status-light settings followed, and it joined releases and the
 flasher the same day. The rest of its hardware check is open (docs/TESTING.md).
 The LVGL UI was done on 2026-11-08 on branch `lvgl-ui` (built without
-flashing; all 16 plan tasks): every board but the X4 draws with LVGL 9.5
+flashing; all 16 plan tasks): every board draws with LVGL 9.5
 through `lib/lvui` and `src/ui/lv`, with the same screens, keys, touch, themes
 and Terminus fonts; the grid renderer, `draw.h` and every screen's `render`
-are gone, and the X4 builds the frozen copy in `src/grid_ui/`. Static RAM
+are gone (the Xteink X4, which kept a frozen copy, was dropped on
+2026-12-11). Static RAM
 grew by about 1.4 KB on the M9 (68,916 B) and the T-Deck Plus (69,868 B); the
 Cardputer ADV is at 68,904 B (main 67,760 B), and a device model of its
 static RAM plus UI heap with Home or a room open puts it 3–5 KB under main's.
@@ -532,7 +499,7 @@ Fuller profiles and Notes (issue #9, items 5 and 2) were added on 2026-11-10
 (built without flashing): a profile's Replies and Guilds lists and your own
 Edit profile (`src/screens/user_lists.cpp`, `profile_edit.cpp`,
 `lib/core/src/people/profile_edit`), and Notes from Home (`RC_FEAT_NOTES`,
-default `RC_FEAT_FEED`, 0 on the Cardputer ADV and X4): list, read, write,
+default `RC_FEAT_FEED`, 0 on the Cardputer ADV): list, read, write,
 history and delete (`src/screens/notes.cpp`, `lib/core/src/notes/`,
 `src/store/locked_notes`, commands on `FeedWorker`). Their hardware check in
 docs/TESTING.md is open.
@@ -607,7 +574,7 @@ left against the left edge with right-aligned text and the right mirrored,
 6 px apart, with double the padding above and below the label where
 that still fits (`padY`, tried first by `lvui::homeFit`); no count lines, and a button with something unread is filled in
 `selectBg` (a 2 px outline on outlined themes). Unread no longer spans a row
-there (`homeSpanFirst` and `homeLayout` stay for `src/grid_ui/`); the
+there (`homeSpanFirst` and `homeLayout` remain in `lib/core`); the
 scrolling column (`homeColumn`) is still the fallback.
 Settings' status lines (`src/screens/status_lines.{h,cpp}`: `statusFields`,
 `layoutStatus`) move to Home where `board::homeStatus()` (default false; the
@@ -637,7 +604,7 @@ check passed on 2026-11-20 except the flasher (factory image) item.
 The native suite is green: 891/891
 (`pio test -e native`), and so is the LVGL one: 89/89 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
-fourteen firmware envs (the X4 only from a path without spaces).
+thirteen firmware envs.
 
 Notes for whoever continues:
 - Each task follows test-driven development: write the plan's tests first, run

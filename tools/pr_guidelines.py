@@ -16,7 +16,6 @@ BASE..HEAD adds or changes. Any finding fails the run (exit 1).
              libraries need no pin
   hal        no file outside src/hal/ that the PR touches includes a board's
              own header (src/hal/<board>/...); go through src/hal/board.h
-  grid-ui    the PR leaves the frozen src/grid_ui/ alone
   secrets    the PR adds no .pem/.key file and no private key block
   live-api   scripts, tools, the site and workflows the PR touches never name
              the Cyberspace API or its database hosts (the API docs page is
@@ -34,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SOURCE_EXTS = (".c", ".cpp", ".h", ".hpp", ".py", ".sh", ".js", ".mjs")
 # Generated or third-party trees whose files carry their own terms.
-SPDX_EXEMPT_DIRS = ("src/ui/fonts/", "managed_components/", "boards/", "dict/")
+SPDX_EXEMPT_DIRS = ("src/ui/fonts/", "boards/", "dict/")
 SPDX_RE = re.compile(r"SPDX-License-Identifier:\s*\S")
 SPDX_LINES = 5
 
@@ -184,11 +183,6 @@ def hal_boundary_breaks(base, head):
     return out
 
 
-def grid_ui_changes(base, head):
-    return [p for p in changed_files(base, head, "ACDMR")
-            if p.startswith("src/grid_ui/")]
-
-
 def secret_additions(base, head):
     out = []
     for path in changed_files(base, head, "A"):
@@ -288,14 +282,6 @@ def main(argv):
               lambda b: (f"{b[0]}:{b[1]}", f"`{b[0]}` line {b[1]}",
                          "Board header included outside src/hal/. Use "
                          "src/hal/board.h (AGENTS.md).", b[0], b[1]))
-
-    r.section("Grid UI", grid_ui_changes(base, head),
-              "`src/grid_ui/` is untouched.",
-              "`src/grid_ui/` is a frozen copy for the X4; these files "
-              "changed:",
-              lambda p: (p, f"`{p}`",
-                         "src/grid_ui/ is frozen; never modify it (AGENTS.md).",
-                         p, None))
 
     r.section("Secrets", secret_additions(base, head),
               "no keys added.",

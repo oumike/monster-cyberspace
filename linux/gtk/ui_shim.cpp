@@ -57,10 +57,6 @@ std::string monsterWord() { return ""; }
 void showKeyboard() {}
 bool typingElsewhere(const char*) { return false; }
 
-// Web config's Send box is for boards that can't type (the X4); a desktop types.
-ComposeView composeView() { return ComposeView{}; }
-std::string webCompose(ComposeReq) { return "Type it in the app"; }
-
 void previewBrightness(int) {}
 void previewLedLevel(int) {}
 void redrawAll() { gapp::restyleAll(); }

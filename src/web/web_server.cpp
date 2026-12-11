@@ -54,7 +54,6 @@
 #endif
 #include "web/page.h"
 #include "web/web_access.h"
-#include "web/compose_req.h"
 #include "web/web_util.h"
 
 namespace web {
@@ -240,68 +239,10 @@ esp_err_t sendHtml(httpd_req_t* req, const char* html) {
   return httpd_resp_send(req, html, HTTPD_RESP_USE_STRLEN);
 }
 
-// "/": the config page. With web compose (the X4) and a page password the
-// page asks for, the send page instead: sending needs no password, and
-// /config asks for it.
+// "/": the config page.
 esp_err_t getPage(httpd_req_t* req) {
-  if (board::webCompose()) {
-    Settings s = current();
-    const bool serve = served(req, s), ok = serve && passwordOk(req, s);
-    wipe(s.pagePassword);
-    wipe(s.apPassword);
-    if (!serve) return ESP_OK;
-    return sendHtml(req, ok ? kPage : kSendPage);
-  }
   if (!authorized(req)) return ESP_OK;
   return sendHtml(req, kPage);
-}
-
-esp_err_t getConfig(httpd_req_t* req) {
-  if (!authorized(req)) return ESP_OK;
-  return sendHtml(req, kPage);
-}
-
-// Web compose: the web config switch applies, the page password doesn't.
-bool composeServed(httpd_req_t* req) {
-  if (!board::webCompose()) {
-    httpd_resp_send_404(req);
-    return false;
-  }
-  Settings s = current();
-  const bool ok = served(req, s);
-  wipe(s.pagePassword);
-  wipe(s.apPassword);
-  return ok;
-}
-
-esp_err_t getSend(httpd_req_t* req) {
-  if (!composeServed(req)) return ESP_OK;
-  return sendHtml(req, kSendPage);
-}
-
-esp_err_t getCompose(httpd_req_t* req) {
-  if (!composeServed(req)) return ESP_OK;
-  const rc::ui::ComposeView v = rc::ui::composeView();
-  JsonDocument d;
-  d["label"] = v.label;
-  d["takesText"] = v.takesText;
-  return sendJson(req, d);
-}
-
-// One request, one send: the page never retries.
-esp_err_t postCompose(httpd_req_t* req) {
-  if (!composeServed(req)) return ESP_OK;
-  if (req->content_len > 6144) return fail(req, "413 Payload Too Large", "Text over 4096 characters");
-  std::string body;
-  if (!readBody(req, body, 6144)) return fail(req, "400 Bad Request", "Bad request");
-  rc::ComposeReq r;
-  std::string err = rc::parseCompose(body, r);
-  if (!err.empty()) return fail(req, "400 Bad Request", err);
-  if (rc::networker::authState() != 1) return fail(req, "409 Conflict", "The device isn't signed in");
-  if (rc::app().conn == 0) return fail(req, "409 Conflict", "The device is offline");
-  err = rc::ui::webCompose(std::move(r));
-  if (!err.empty()) return fail(req, "409 Conflict", err);
-  return okReply(req, "Handed to the device");
 }
 
 esp_err_t getStatus(httpd_req_t* req) {
@@ -1189,10 +1130,6 @@ void begin() {
   };
   static const Route routes[] = {
       {"/", HTTP_GET, getPage},
-      {"/config", HTTP_GET, getConfig},
-      {"/send", HTTP_GET, getSend},
-      {"/api/compose", HTTP_GET, getCompose},
-      {"/api/compose", HTTP_POST, postCompose},
       {"/api/status", HTTP_GET, getStatus},
 #if RC_FEAT_WIFI_MGMT
       {"/api/wifi/scan", HTTP_GET, getScan},

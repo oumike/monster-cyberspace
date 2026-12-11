@@ -1063,7 +1063,7 @@ class Worker {
     // the account is usable: the status marker would otherwise sit on
     // "reconnecting" for as long as the user stays out of a chat room.
     // bootstrap() has already fetched the rooms and conversations by now, so
-    // the X4's timed wake (app/power_service.cpp), which waits for 2 to hold
+    // a timed wake (app/power_service.cpp), which waits for 2 to hold
     // kSettleMs, still sees the counts in before it sleeps.
     if (screenOn_ && room_.empty() && conn_ != 2) setConn(2);
 

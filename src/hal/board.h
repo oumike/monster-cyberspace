@@ -156,11 +156,8 @@ bool eink();
 void setRotation(uint8_t r);
 // Text can be typed on the device (a keyboard or a touch keyboard). False:
 // text fields open the canned replies instead (ui/widgets/canned_picker.h).
-// Defaults to true (board_defaults.cpp); the X4 says false.
+// Defaults to true (board_defaults.cpp).
 bool canType();
-// Web config may send text for the device (the X4 only; spec
-// 2026-10-30-cyberspace-x4-design.md §4.4). Defaults to false.
-bool webCompose();
 // The emoji key (Ctrl) while typing opens the screen's actions first; the
 // same key again while they're open swaps them for the emoji tray (the M9).
 // Default false: it opens the tray straight away.

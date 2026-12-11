@@ -20,3 +20,6 @@ __pycache__/
 
 # Linux builds (CardputerZero and the simulator): scripts/build-cardputer-zero.sh
 linux/build/
+
+# Left by the ESP-IDF component manager during firmware builds
+managed_components/

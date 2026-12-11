@@ -10,7 +10,6 @@
 #include <cstdio>
 #include <iterator>
 #include <memory>
-#include <mutex>
 
 #include "app/app_state.h"
 #include "app/power_service.h"
@@ -804,13 +803,6 @@ void lockScreen(int64_t now) {
   setLit(kSaverLevel);
 }
 
-// Web compose waiting on the network (runWebCompose below).
-#if RC_FEAT_CMAIL
-std::string mailText;  // a new C-Mail's text, sent once its conversation opens
-#endif
-bool threadPosting = false;
-void sendCanned(const std::u32string& text);
-
 void handleEvent(const Event& e) {
   ++inputCount;
   using router::Id;
@@ -922,37 +914,6 @@ void handleEvent(const Event& e) {
       banner(e.text, false);
       break;
 #endif
-#if RC_FEAT_CMAIL
-    case EvtType::ConversationStarted:
-      // A web-composed C-Mail: open the conversation and send the text there.
-      if (!mailText.empty()) {
-        std::string text = std::move(mailText);
-        mailText.clear();
-        if (!e.ok) {
-          banner(e.text.empty() ? std::string("Couldn't start a C-Mail") : e.text, true);
-        } else {
-          router::go(Id::Conversation, e.text);
-          // Out of memory, go stays where it was (and says so): the text
-          // goes nowhere else.
-          if (router::current() == Id::Conversation && router::hasTree() &&
-              router::screen().acceptsText())
-            sendCanned(utf8ToU32(text));
-        }
-        return;  // not the C-Mail list's, which didn't ask
-      }
-      break;
-#endif
-#if RC_FEAT_GUILDS
-    case EvtType::EntryPosted:
-      if (threadPosting) {
-        threadPosting = false;
-        banner(e.ok ? std::string("Thread posted")
-                    : e.text.empty() ? std::string("Thread not posted") : e.text,
-               !e.ok);
-        return;
-      }
-      break;
-#endif
     default:
       break;
   }
@@ -1012,92 +973,6 @@ void hideFinal() {
 
 // A canned reply goes in as typing, then Select sends it through the
 // screen's own send path.
-// Web compose: one request waits in the slot until the UI task takes it.
-std::mutex composeMu;
-ComposeReq composeSlot;
-bool composeWaiting = false;
-ComposeView composeShown;
-bool composeBusy = false;  // a C-Mail or thread from the page still settling
-
-ComposeView currentComposeView() {
-  ComposeView v;
-  const router::Id id = router::current();
-  v.takesText = router::screen().acceptsText();
-  if (id == router::Id::Room || id == router::Id::Conversation) {
-    lockedChat().with([&](ChatState& s) {
-      if (!s.dm) {
-        v.label = "#" + s.roomSlug;
-        return;
-      }
-      for (const auto& c : s.conversations)
-        if (c.id == s.roomSlug) v.label = "C-Mail with @" + c.partner;
-      if (v.label.empty()) v.label = "a C-Mail conversation";
-    });
-  }
-#if RC_FEAT_ENTRIES
-  else if (id == router::Id::Entry) {
-    v.label = "replies to the open post";
-  }
-#endif
-  if (v.label.empty()) v.takesText = false;
-  return v;
-}
-
-void sendCanned(const std::u32string& text);
-
-void runWebCompose() {
-  ComposeReq r;
-  {
-    std::lock_guard<std::mutex> l(composeMu);
-    composeShown = currentComposeView();
-#if RC_FEAT_CMAIL
-    composeBusy = !mailText.empty() || threadPosting;
-#else
-    composeBusy = threadPosting;
-#endif
-    if (!composeWaiting) return;
-    composeWaiting = false;
-    ++inputCount;
-    r = std::move(composeSlot);
-    composeBusy = r.kind != ComposeKind::Open;
-  }
-  switch (r.kind) {
-    case ComposeKind::Open:
-      if (!router::hasTree()) {
-        banner("Web compose: out of memory", true);
-        break;
-      }
-      if (!router::screen().acceptsText()) {
-        banner("Web compose: nothing open takes text", true);
-        break;
-      }
-      canned.close();
-      router::screen().onKey(KeyEvent{Action::ClearLine});
-      sendCanned(utf8ToU32(r.text));
-      break;
-#if RC_FEAT_CMAIL
-    case ComposeKind::Mail:
-      mailText = std::move(r.text);
-      chatSource().command(Command{CmdType::StartConversation, r.to});
-      banner("Starting a C-Mail to @" + r.to + "\u2026", false);
-      break;
-#endif
-#if RC_FEAT_GUILDS
-    case ComposeKind::Thread: {
-      EntryDraft d;
-      d.title = r.title;
-      d.body = r.text;
-      threadPosting = true;
-      feedSource().command(Command{CmdType::PostGuildThread, r.guild, guildThreadJson(d)});
-      banner("Posting a thread in " + r.guild + "\u2026", false);
-      break;
-    }
-#endif
-    default:
-      break;  // webCompose turned away a target not built
-  }
-}
-
 void sendCanned(const std::u32string& text) {
   for (char32_t c : text) {
     KeyEvent k;
@@ -1434,7 +1309,6 @@ void taskMain(void*) {
     applyKbLight();
     applyBacklight();
     applyStatusLights();
-    if (board::webCompose()) runWebCompose();
     applyNotifyLight();
     switch (power_service::step()) {
       case PowerStep::Stay: break;
@@ -1638,23 +1512,6 @@ uint32_t inputSeq() { return inputCount; }
 std::string monsterWord() { return words.next(esp_random(), app().mascot.phrases); }
 
 void showKeyboard() { oskWanted = true; }
-
-ComposeView composeView() {
-  std::lock_guard<std::mutex> l(composeMu);
-  return composeShown;
-}
-
-std::string webCompose(ComposeReq r) {
-  std::lock_guard<std::mutex> l(composeMu);
-  if (composeWaiting || composeBusy) return "Still sending the last one";
-  if (r.kind == ComposeKind::Mail && !RC_FEAT_CMAIL) return "C-Mail is not on this device";
-  if (r.kind == ComposeKind::Thread && !RC_FEAT_GUILDS) return "Guilds are not on this device";
-  std::string err = checkCompose(r, composeShown.takesText);
-  if (!err.empty()) return err;
-  composeSlot = std::move(r);
-  composeWaiting = true;
-  return "";
-}
 
 bool typingElsewhere(const char* what) {
   if (board::canType()) return false;

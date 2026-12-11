@@ -6,8 +6,7 @@ trackball and touch; see T-Deck Plus below), and the Elecrow CrowPanel
 Advance 3.5" and 5.0" (touch only; see CrowPanel below), and the Attaky Mesh
 Deck (d-pad, touch and keyboard; see Mesh Deck below), and the Attaky Cyber
 Deck Plus (the Mesh Deck's d-pad, touch and keyboard plus a gamepad, speaker
-and microSD; see Cyber Deck Plus below), and the Xteink X4
-(e-paper and six buttons, cIRC rooms only; see Xteink X4 below), and
+and microSD; see Cyber Deck Plus below), and
 the M5Stack Cardputer ADV (keyboard; no Guilds; see Cardputer ADV
 below), and the LilyGO T-Display P4 (touch, in portrait or landscape, or
 landscape with its keyboard expansion; see T-Display P4 below), and the
@@ -466,55 +465,6 @@ Settings shows the battery (with the battery pack fitted), and backups go to
 the microSD slot. There is no GPS. The setup AP is
 **`Monster-Cyberspace-Tab5`**. The serial console is the USB-C port.
 
-## Xteink X4
-
-The Xteink X4 is an e-paper reader with no keyboard or touch. To leave memory
-for HTTPS it is barebones: cIRC rooms only (Home has Messages, Rooms and
-Settings), replying with canned phrases. Longer text is written in web config
-and sent to it. It has no C-Mail, Feed, Following, profiles, Unread, Guilds,
-emoji (a wide emoji shows `?`), online updates or custom Fluffy. The open room
-is checked for new messages once a minute rather than live.
-
-**Experimental.** The X4 has no PSRAM, and one HTTPS connection takes most of
-its RAM. A room keeps its newest 20 messages, so scrolling up loads one older
-page of 10 at most before the start-of-history mark shows. Once memory
-fragments, a send or a mark-read can still fail with a network error; try
-again, or restart it.
-
-| Button | Action |
-|---|---|
-| Up, Down (right edge) | Move the selection or scroll (hold to repeat) |
-| Left, Right (below the screen) | Previous or next tab or page |
-| Confirm | Open, select or send; hold it for the item's menu |
-| Back | Back; hold it for Home |
-| Power | Tap: screen off, and any button turns it on again. Hold 2 s: power off |
-
-**Canned replies:** where another board would type, the X4 opens a list of
-your phrases (with none saved, it says to add them). Confirm sends the one picked; Back
-cancels. Up to 10 phrases of up to 80 characters each are edited in web
-config (Canned replies) and kept in backups. Adding a Wi-Fi network says to
-use web config instead.
-
-**Sending from web config:** the page's Send box (at `http://<device IP>/`,
-no password needed) shows what is open on the X4. Text sent there goes to the
-open room as if typed. Each Send is one message; nothing is retried. With a page
-password set, `/` shows only the Send box, and Settings (`/config`) asks for
-the password. The Web config item in Settings, or the box in web config's
-Security section, turns the page off altogether (the setup AP still serves it).
-
-**Power:** on USB it stays awake. On battery it sleeps after the idle time
-(Settings → **Sleep after**, 5 min by default), with "Sleeping — updated
-hh:mm" at the bottom of the screen, and wakes every **Wake every** minutes
-(15 by default; Never: only Power wakes it) to rejoin Wi-Fi and redraw, then
-sleeps again. Any button press during that makes it a full wake. Under 3.40 V
-it shows "Battery empty" and powers off. Both settings are in web config too
-(Power).
-
-The panel refreshes at most every 2 s for new content, with a full refresh
-from time to time to clear ghosting. Screenshots aren't available (there is
-no full frame in memory). Backups go to the microSD slot. The setup AP is
-**`Monster-Cyberspace-X4-Setup`**. The serial console is the USB-C port.
-
 ## Cardputer ADV
 
 The M5Stack Cardputer ADV has a small keyboard, a 240×135 screen and no
@@ -763,8 +713,7 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
 **The list:**
 
 - The first row is **+ New entry**: Centre (or a tap) on it opens New
-  entry, below. It is selected when the Feed opens. Boards that can't type
-  (the X4) send you to web config instead.
+  entry, below. It is selected when the Feed opens.
 - Each entry takes two lines: `nick · 3h · ↩5` (replies), plus `★` if you
   bookmarked it, one font size larger, then the title or the first line of
   the body, dimmed. While the command palette is open both lines are the
@@ -858,7 +807,7 @@ reply selected. Left or Back returns to the Feed list.
 
 **Topics** (palette → Topics) lists every topic, busiest first: `#music`
 one font size larger, then `42 entries`, dimmed. The list holds the first
-200 (60 on low-memory boards such as the Cardputer ADV and X4). It is fetched
+200 (60 on low-memory boards such as the Cardputer ADV). It is fetched
 once per sign-in; the palette's **Refresh** fetches it again. Centre or Right
 opens a topic's entries, newest first, in the same style as the Feed (Down on
 the last loads more). Back goes from an entry to its topic, then to Topics,
@@ -1084,7 +1033,7 @@ A follow or unfollow makes the next visit read it afresh.
 ## Notes
 
 Your private notes from cyberspace.online, from Home → **Notes** (a tile on
-touch boards). Not on the Cardputer ADV or the X4. You must be signed in.
+touch boards). Not on the Cardputer ADV. You must be signed in.
 
 - **The list:** **+ New note** first, then your notes, newest first, each
   with its first line (or "(empty)") and when it was last changed. The end of
@@ -1112,7 +1061,7 @@ revisions can't be restored from the device.
 
 Programs published on cyberspace.online, from Home → **Programs** (a tile on
 touch boards), read only: nothing runs, installs or is published from the
-device. Not on the Cardputer ADV or the X4. You must be signed in.
+device. Not on the Cardputer ADV. You must be signed in.
 
 - **The list:** newest first, each row the program's name and `@owner`, with
   its runtime (`term` or `web`) on the right. **Older…** last loads the next
@@ -1172,7 +1121,7 @@ item, as on the website's C-Mail badge.
 
 Search cyberspace.online for people, entries and replies, from Home →
 **Search** (a tile on touch boards), just above Settings. Not on the Cardputer
-ADV or the X4. You must be signed in and online.
+ADV. You must be signed in and online.
 
 - **The query line** (`search>`) is open for typing when you arrive, with your
   last search still there. Centre/Enter searches; nothing is sent until you
@@ -1385,7 +1334,7 @@ shown without moving or opening anything.
   with its keyboard) Open a box with
   the colours (or Off) and the timeouts; see Mesh Deck.
 - **Alert sound: on / off** (boards with a buzzer or speaker: not the Mesh
-  Deck, T-Deck Pro, CrowPanels or X4) Centre switches the beep for mentions,
+  Deck, T-Deck Pro or CrowPanels) Centre switches the beep for mentions,
   C-Mail and Feed alerts and saves it, with one beep when it goes on. Also
   **Alert sound** under Lights and sound in web config. On by default. On boards
   with a speaker (Wio L2, T-Deck Plus, Pager, Cyber Deck Plus, Cardputer ADV,

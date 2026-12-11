@@ -15,7 +15,6 @@ __attribute__((weak)) bool systemKeyboard() { return false; }
 __attribute__((weak)) void showSystemKeyboard(bool) {}
 __attribute__((weak)) void textField(rc::TextKind) {}
 __attribute__((weak)) bool systemScreen() { return false; }
-__attribute__((weak)) bool webCompose() { return false; }
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }
 __attribute__((weak)) bool sleepsOnBattery() { return false; }
 __attribute__((weak)) bool fixedTextSize(rc::TextSize&) { return false; }

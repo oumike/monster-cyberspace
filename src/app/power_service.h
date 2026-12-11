@@ -4,8 +4,8 @@
 
 #include "power/power_policy.h"
 
-// Sleep and power off for boards that sleep on battery (the X4; spec
-// 2026-10-30-cyberspace-x4-design.md §4.7), carrying out rc::PowerPolicy.
+// Sleep and power off for boards that sleep on battery
+// (board::sleepsOnBattery), carrying out rc::PowerPolicy.
 // The UI task owns the screen, so it asks step() each frame and draws the
 // last screen before calling sleep() or powerOff(). A no-op elsewhere.
 namespace rc::power_service {

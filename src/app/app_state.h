@@ -43,7 +43,7 @@ const Theme& currentTheme();
 // Row 0 with the connection marker, Wi-Fi bars, battery and clock. `menu` means
 // the screen has a Ctrl menu, so a touch board draws a `⋯` at the right.
 void drawStatus(Grid& g, const Theme& t, std::u32string_view title, int count, bool menu = false);
-#if !RC_UI_GRID && !RC_UI_GTK
+#if !RC_UI_GTK
 // drawStatus for an LVGL status bar.
 void syncStatus(lvui::TopBar& bar, std::u32string_view title, int count, bool menu = false);
 // What syncStatus shows besides the title, as scalars an update() compares

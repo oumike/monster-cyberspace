@@ -163,7 +163,7 @@ other Launcher boards), except the flasher check below.
   (Settings and web config). Yours on the right, others on the left, the meta
   line above each; the selection outline hugs the bubble; IRC looks as before.
 
-**LVGL UI (branch `lvgl-ui`; every board but the X4, the M9 first):**
+**LVGL UI (branch `lvgl-ui`; every board, the M9 first):**
 
 The UI was redrawn with LVGL (built without flashing). Compare each board
 with `main` on the same board: the flow, the look and the keys should match.
@@ -332,7 +332,7 @@ soon, wherever the board has them.
       them; All brings new ones back. Web config's Unread shows follows it
       both ways, and it survives a reboot and a backup restore
       (`unreadFilter: all | mentions`).
-- [ ] Settings → Alert sound (boards with a speaker or buzzer): switching it on beeps once and mentions beep; off, they don't; web config's Sound on alerts follows it both ways; the item and the checkbox are absent on the Mesh Deck, T-Deck Pro, CrowPanels and X4
+- [ ] Settings → Alert sound (boards with a speaker or buzzer): switching it on beeps once and mentions beep; off, they don't; web config's Sound on alerts follows it both ways; the item and the checkbox are absent on the Mesh Deck, T-Deck Pro and CrowPanels
 - [ ] Brightness (every board but the e-paper ones): Settings → Brightness opens a slider from 10% to 100%; each step changes the backlight at once, Set keeps it, Cancel and Back restore it; dimming and the screensaver stay at or below it; waking from screen off comes back at it, not full; it survives a reboot and a backup restore; web config's slider applies it within a second
 - [ ] Alert sound volume (Wio L2, T-Deck Plus, Pager, Cyber Deck Plus, Cardputer ADV, T-Display P4, Tanmatsu, Tab5): Settings → Alert sound opens a slider; Left/Right and taps on the bar, "-" and "+" move it in 10% steps, each beeping at that loudness, 100% without clipping, 10% still audible; Set keeps it, Cancel and Back restore the old level; the level survives a reboot and a backup restore; web config shows a slider instead of the checkbox (far left Off), saving a new level beeps once; the M9 keeps the on/off toggle
 - [ ] Touch boards (the T-Display P4 too): every Settings picker and confirm,
@@ -654,7 +654,6 @@ is open.
 **Feed New entry row, connection state and Following (any board, PR #6):**
 
 - [ ] The Feed opens with **+ New entry** selected; Centre (or a tap) opens New entry; Down moves to the newest entry; the empty, loading and offline lines show under the row, not over it, in every text size
-- [ ] On the X4 the row says to write from web config instead of opening the composer
 - [ ] Returning from an entry to the Feed keeps that entry selected, not the New entry row
 - [ ] With Wi-Fi up, signed in and no room open (after boot, and after the screen goes off and on), the status marker is ● and the Feed, Entry, Composer and C-Mail don't say "offline"
 - [ ] Signed out (Log out, Wi-Fi up), the marker is ✕, not ◌
@@ -671,28 +670,8 @@ is open.
 - [ ] Centre, Right or a tap opens a topic: the title is `#name`, its entries newest first; Down on the last loads the next page; an empty topic says "no entries"
 - [ ] Back: entry → the topic → Topics (same topic selected) → the Feed
 - [ ] Palette in a topic's list has only Refresh and Text size; in Topics, Refresh and Text size
-- [ ] Every text size, and the T-Deck Pro's side strip, Cardputer ADV and X4: rows fit and nothing overlaps
+- [ ] Every text size, and the T-Deck Pro's side strip and Cardputer ADV: rows fit and nothing overlaps
 - [ ] Live (human only): Topics matches the website's topics and counts; is `GET /v1/topics` paged (does the device list stop short of the website's)? A topic's entries match the website
-
-**Xteink X4 (`x4`):**
-
-- [x] `pio run -e x4` builds (rooms only, `custom_sdkconfig`: RAM 47,856 B, flash 1,971,823 B)
-- [ ] Boots: the USB-CDC log shows the banner and no `[x4] no RAM for the e-paper frame`
-- [ ] Rooms only: Home shows Messages, Rooms and Settings; no C-Mail, Feed, Following, Profile, Unread or Guilds; web config has no OTA or Mascot section and its Send box only offers what the device has open
-- [ ] TLS heap headroom: after signing in, note the log's `[mem] signed in: heap free … largest …` line; then open the room list and a room, send a phrase, and wait through a few once-a-minute polls, watching for `[tls] alloc … failed`, `PK verify failed` or other out-of-memory errors
-- [ ] Scrollback: Up from the top of a room loads one older page (20 messages), then the start-of-history mark; no `[tls]` failures or reboot while scrolling (passed 2026-11-04 with a cap of 25; the lowest free heap during a request was 9.9 KB, hence 20)
-- [ ] Room read and send: the room list loads; a room shows its last 10 messages; a message posted on the website shows within a minute; a phrase sends once; a mention elsewhere shows as a banner
-- [ ] Panel: portrait, upright, not mirrored; Up/Down on the right edge and Back, Confirm, Left, Right below the screen match the screen's hints; partial refreshes look clean and a full refresh clears ghosting
-- [ ] Selection outline: the box around the selected row lines up with itself on every side (it drew misaligned on hardware before; the renderer draws in strips)
-- [ ] Buttons: Up/Down move and repeat when held; Left/Right switch; Confirm opens, held opens the menu; Back goes back, held goes Home; if one never registers, log the raw ADC values and re-centre the ladder in `keymap_x4.cpp`
-- [ ] Power: a tap turns the screen off and any button back on; a 2 s hold shows "Powered off" and cuts the battery (on USB it sleeps until Power)
-- [ ] Canned picker: Select on an empty room line opens the phrases with no Emoji row; Confirm sends, Back cancels; with no phrases saved it says to add them in web config
-- [ ] Web compose: `/` shows the Send box without a password; it names the open room; text goes to it; with nothing open it says to open a room; a second Send while one is going says so; with the page password, `/config` asks for it
-- [ ] Web config off (Settings → Web config): the page and `/api/compose` answer 403 on the network but still load on the setup AP
-- [ ] Sleep on battery: after Sleep after with no button, "Sleeping — updated hh:mm" shows and the board sleeps; it wakes after Wake every, rejoins and redraws, then sleeps again; a button during that keeps it awake; on USB it never sleeps
-- [ ] Battery %: Settings shows a sensible value; the charging state follows the USB cable
-- [ ] SD (FAT32 card): Back up to SD card, then Restore from SD card…, both work
-- [ ] Wi-Fi setup (nothing saved): the AP is named `Monster-Cyberspace-X4-Setup` and `http://192.168.4.1` loads
 
 **Cardputer ADV (`cardputer_adv`):**
 

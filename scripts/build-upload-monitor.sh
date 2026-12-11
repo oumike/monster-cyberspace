@@ -35,7 +35,6 @@ env_label() {
 		tdeck_pro) echo "LilyGO T-Deck Pro" ;;
 		mesh_deck) echo "Attaky Mesh Deck" ;;
 		cyber_deck_plus) echo "Attaky Cyber Deck Plus" ;;
-		x4) echo "Xteink X4" ;;
 		cardputer_adv) echo "M5Stack Cardputer ADV" ;;
 		tdisplay_p4) echo "LilyGO T-Display P4" ;;
 		tanmatsu) echo "Tanmatsu" ;;
@@ -87,7 +86,7 @@ prompt_for_device() {
 
 show_usage() {
 	cat <<USAGE
-Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowpanel50|-5] [--pager|-P] [--tdeck-pro|-D] [--mesh-deck|-M] [--cyber-deck-plus|-K] [--x4|-X] [--cardputer-adv|-C] [--tdisplay-p4|-4] [--tanmatsu|-T] [--tab5|-b] [--cardputer-zero|-Z] [--host|-H USER@HOST] [--port|-p PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]
+Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowpanel50|-5] [--pager|-P] [--tdeck-pro|-D] [--mesh-deck|-M] [--cyber-deck-plus|-K] [--cardputer-adv|-C] [--tdisplay-p4|-4] [--tanmatsu|-T] [--tab5|-b] [--cardputer-zero|-Z] [--host|-H USER@HOST] [--port|-p PORT] [--erase|-E] [--fullclean|-F] [--just-build|-B]
   ENV               Any firmware environment in platformio.ini (e.g. m9, tdeck).
   Board flags (one per supported board):
   --m9, -9          Elecrow ThinkNode M9 (m9)
@@ -99,7 +98,6 @@ Usage: $0 [ENV] [--m9|-9] [--wio-l2|-w] [--tdeck|-t] [--crowpanel35|-3] [--crowp
   --tdeck-pro, -D   LilyGO T-Deck Pro (tdeck_pro)
   --mesh-deck, -M   Attaky Mesh Deck (mesh_deck)
   --cyber-deck-plus, -K Attaky Cyber Deck Plus (cyber_deck_plus)
-  --x4, -X          Xteink X4 (x4)
   --cardputer-adv, -C M5Stack Cardputer ADV (cardputer_adv)
   --tdisplay-p4, -4 LilyGO T-Display P4 (tdisplay_p4)
   --tanmatsu, -T    Nicolai Electronics Tanmatsu (tanmatsu)
@@ -136,7 +134,6 @@ while [ "$#" -gt 0 ]; do
 		--tdeck-pro|-D)  BOARD=tdeck_pro ;;
 		--mesh-deck|-M)  BOARD=mesh_deck ;;
 		--cyber-deck-plus|-K) BOARD=cyber_deck_plus ;;
-		--x4|-X)         BOARD=x4 ;;
 		--cardputer-adv|-C) BOARD=cardputer_adv ;;
 		--tdisplay-p4|-4) BOARD=tdisplay_p4 ;;
 		--tanmatsu|-T) BOARD=tanmatsu ;;

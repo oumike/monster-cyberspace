@@ -94,6 +94,12 @@ class CsApi {
   ApiError flagReply(const std::string& id, const std::string& reason);
   ApiError watchStatus(const std::string& postId, bool& watching);
   ApiError setWatch(const std::string& postId, bool on);  // POST or DELETE
+  // An entry's event: your attendance, attend (POST) or stop (DELETE), and
+  // who is going (earliest first).
+  ApiError attendStatus(const std::string& postId, Attendance& out);
+  ApiError setAttend(const std::string& postId, bool on, Attendance& out);
+  ApiError attendees(const std::string& postId, const std::string& cursor, int limit,
+                     std::vector<std::string>& usernames, std::string& next);
   ApiError watches(const std::string& cursor, std::vector<std::string>& postIds, std::string& next,
                    int limit = 10);
   ApiError bookmarks(const std::string& cursor, std::vector<Bookmark>&, std::string& next,
@@ -189,7 +195,7 @@ class CsApi {
   ApiError refreshErr_{200, "", ""};
   RateLimiter sendL_, presenceL_, deleteL_, flagL_, readL_, resendL_;
   RateLimiter cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
-  RateLimiter entryL_, replyL_, bookmarkL_, watchL_, membershipL_;
+  RateLimiter entryL_, replyL_, bookmarkL_, watchL_, attendL_, membershipL_;
   RateLimiter followL_, unfollowL_, pokeL_, profileL_, editL_;
 #if RC_FEAT_NOTES
   RateLimiter noteL_;

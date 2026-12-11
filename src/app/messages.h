@@ -52,6 +52,9 @@ enum class CmdType {
   Watch,                 // a = postId
   Unwatch,               // a = postId
   OpenWatched,           // n = 1 to append the next page
+  Attend,                // a = postId (its event)
+  Unattend,              // a = postId
+  OpenAttendees,         // a = postId; n = 1 to append the next page
   OpenBookmarks,         // n = 1 to append the next page
   OpenTopics,            // every topic, most entries first
   OpenTopic,             // a = topic name; n = 1 to append the next page
@@ -134,6 +137,7 @@ enum class EvtType {
   EntryEdited,          // text = postId; !ok: text = error (nothing changed)
   FeedAlert,            // text = banner; code = 1 to beep
   TopicsUpdated,        // ok=false on a failed load
+  AttendeesUpdated,     // the open entry's attendees; ok=false on a failed load
   // Guilds.
   GuildsUpdated,        // ok=false on a failed load
   GuildUpdated,         // ok=false; code = 404 when the guild is gone

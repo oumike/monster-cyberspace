@@ -18,6 +18,8 @@
 #include "app/queues.h"
 #include "cs/rate_limiter.h"
 #include "feed/compose.h"
+#include "feed/event_form.h"
+#include "feed/feed_parse.h"
 #include "feed/feed_source.h"
 #include "feed/markdown_text.h"
 #include "store/locked_feed.h"
@@ -39,6 +41,7 @@
 //   5 NSFW only
 //   6 watched
 //   7 about 6 KB of Markdown: headings, a list, a link, an image, a code fence
+//   8 an event a day out (UTC+1), five going; Attend and Attendees work
 //   8–15 everyday entries with 0–12 replies; oumike has replies on a few
 // One reply on entry 2 is bookmarked too. The 90 s notice timer starts with
 // the fake chat source at boot. Posts, replies, bookmarks, watches,
@@ -55,6 +58,38 @@ namespace rc {
 namespace {
 
 constexpr const char* kSelf = "oumike";
+
+bool hasKey(const JsonDocument& doc, const char* key) {
+  for (JsonPairConst kv : doc.as<JsonObjectConst>())
+    if (kv.key() == key) return true;
+  return false;
+}
+
+// A post's or patch's event as the API keeps it: null removes it; the
+// server's "events" topic follows it. "" or the API's 400 message.
+std::string applyEvent(JsonVariantConst v, Entry& e, int64_t nowMs) {
+  auto& t = e.topics;
+  if (v.isNull()) {
+    e.hasEvent = false;
+    e.event = EntryEvent{};
+    t.erase(std::remove(t.begin(), t.end(), std::string("events")), t.end());
+    return "";
+  }
+  EntryEvent ev;
+  ev.title = v["title"] | "";
+  ev.location = v["location"] | "";
+  ev.link = v["link"] | "";
+  ev.startMs = parseIsoMs(v["startAt"] | "");
+  ev.endMs = v["endAt"].is<const char*>() ? parseIsoMs(v["endAt"].as<const char*>()) : -1;
+  ev.utcOffsetMin = v["utcOffsetMinutes"] | 0;
+  if (ev.startMs < 0) return "Invalid event";
+  std::string why = validateEvent(ev, nowMs, e.hasEvent ? e.event.startMs : -1);
+  if (!why.empty()) return why;
+  e.hasEvent = true;
+  e.event = ev;
+  if (std::find(t.begin(), t.end(), "events") == t.end()) t.push_back("events");
+  return "";
+}
 constexpr int64_t kMin = 60000;
 constexpr int kFeedPage = 10, kReplyPage = 20, kSidePage = 10;
 constexpr size_t kPreviewCodePoints = 80, kMaxNotices = 50;
@@ -183,6 +218,9 @@ class FakeFeedSource : public FeedSource {
   void bookmark(const Command& c);
   void unbookmark(const Command& c);
   void watch(const Command& c, bool on);
+  void attend(const Command& c, bool on);
+  void openAttendees(const std::string& postId);
+  Attendance attendanceOf(const std::string& postId);  // caller holds mu_
   void openSide(bool bookmarks, bool append);
 
   FakeGuild* findGuild(const std::string& slug);
@@ -218,6 +256,7 @@ class FakeFeedSource : public FeedSource {
   std::map<std::string, std::vector<Reply>> replies_;  // postId → oldest first
   std::vector<Bookmark> bookmarks_;               // newest first
   std::vector<std::string> watched_;              // postIds, newest first
+  std::map<std::string, std::vector<std::string>> attendees_;  // postId → usernames, earliest first
   std::vector<FakeGuild> guilds_;
   std::vector<MyGuild> mine_;                     // the user's guilds
   RateLimiter entryL_ = makeEntryLimiter();
@@ -227,6 +266,7 @@ class FakeFeedSource : public FeedSource {
   RateLimiter flagL_ = makeFlagLimiter();
   RateLimiter bookmarkL_ = makeBookmarkLimiter();
   RateLimiter watchL_ = makeWatchLimiter();
+  RateLimiter attendL_ = makeAttendLimiter();
   RateLimiter membershipL_ = makeMembershipLimiter();
   RateLimiter followL_ = makeFollowLimiter();
   RateLimiter unfollowL_ = makeFollowLimiter();
@@ -300,6 +340,19 @@ void FakeFeedSource::seed() {
       e.topics = {"hardware", "longread"};
     }
     if (n == 2) e.topics = {"books"};
+    if (n == 8) {
+      e.topics = {"events"};
+      e.hasEvent = true;
+      e.event.title = "Night market meetup";
+      e.event.location = "The old tram depot";
+      e.event.link = "https://cyberspace.online";
+      e.event.utcOffsetMin = 60;
+      // Tomorrow 19:00 at UTC+1, for three hours.
+      const int64_t day = 24 * 60 * kMin, off = 60 * kMin;
+      e.event.startMs = ((now + off) / day + 1) * day + 19 * 60 * kMin - off;
+      e.event.endMs = e.event.startMs + 3 * 60 * kMin;
+      attendees_[e.id] = {"rain", "moth", "kiwi", "genghis", "zed"};
+    }
     std::vector<Reply>& rs = replies_[e.id];
     for (int i = 0; i < s.replies; ++i) {
       Reply r;
@@ -463,6 +516,9 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::Watch: watch(c, true); break;
     case CmdType::Unwatch: watch(c, false); break;
     case CmdType::OpenWatched: openSide(false, c.n == 1); break;
+    case CmdType::Attend: attend(c, true); break;
+    case CmdType::Unattend: attend(c, false); break;
+    case CmdType::OpenAttendees: openAttendees(c.a); break;
     case CmdType::OpenBookmarks: openSide(true, c.n == 1); break;
     case CmdType::OpenGuilds: openGuilds(); break;
     case CmdType::OpenGuild: openGuild(c.a); break;
@@ -578,8 +634,14 @@ void FakeFeedSource::openEntry(const Command& c) {
     std::lock_guard<std::mutex> g(mu_);
     watching = std::find(watched_.begin(), watched_.end(), c.a) != watched_.end();
   }
+  Attendance attendance;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    if (const Entry* e = findEntry(c.a); e && e->hasEvent) attendance = attendanceOf(c.a);
+  }
   lockedFeed().with([&](FeedState& s) {
     s.store.setWatching(watching);
+    s.store.setAttendance(attendance);
     s.loading = false;
   });
   post(EvtType::EntryUpdated);
@@ -638,6 +700,13 @@ void FakeFeedSource::postEntry(const Command& c) {
     e.isPublic = d.isPublic;
     e.nsfw = d.nsfw;
     e.createdMs = epochMs();
+    if (doc["event"].is<JsonObjectConst>()) {
+      why = applyEvent(doc["event"], e, e.createdMs);
+      if (!why.empty()) {
+        post(EvtType::EntryPosted, why, 400, false);
+        return;
+      }
+    }
     replies_[e.id];
     id = e.id;
     entries_.insert(entries_.begin(), std::move(e));
@@ -750,7 +819,12 @@ void FakeFeedSource::editEntry(const Command& c) {
         e->contentWarning = doc["contentWarning"].as<const char*>();
       if (doc["isPublic"].is<bool>()) e->isPublic = doc["isPublic"];
       if (doc["isNSFW"].is<bool>()) e->nsfw = doc["isNSFW"];
-      e->edited = true;
+      if (hasKey(doc, "event")) {
+        Entry next = *e;
+        why = applyEvent(doc["event"], next, epochMs());
+        if (why.empty()) *e = std::move(next);
+      }
+      if (why.empty()) e->edited = true;
     }
   }
   if (!why.empty()) {
@@ -862,6 +936,70 @@ void FakeFeedSource::watch(const Command& c, bool on) {
     if (open && open->id == c.a) s.store.setWatching(on);
   });
   post(EvtType::EntryUpdated);
+}
+
+// ---- Events ----
+
+Attendance FakeFeedSource::attendanceOf(const std::string& postId) {
+  Attendance a;
+  const Entry* e = findEntry(postId);
+  if (!e) return a;
+  const auto& v = attendees_[postId];
+  a.known = true;
+  a.attending = std::find(v.begin(), v.end(), kSelf) != v.end();
+  a.count = int(v.size());
+  const int64_t closes = e->event.endMs >= 0 ? e->event.endMs : e->event.startMs;
+  a.open = e->hasEvent && epochMs() < closes;
+  return a;
+}
+
+void FakeFeedSource::attend(const Command& c, bool on) {
+  Attendance a;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    const Entry* e = findEntry(c.a);
+    if (!e) {
+      banner("Entry gone");
+      return;
+    }
+    if (!e->hasEvent) {
+      banner("No event on this entry");
+      return;
+    }
+    std::string why;
+    if (limited(attendL_, why)) {
+      banner(why);
+      return;
+    }
+    if (on && !attendanceOf(c.a).open) {
+      banner("Attendance has closed");
+      return;
+    }
+    auto& v = attendees_[c.a];
+    v.erase(std::remove(v.begin(), v.end(), std::string(kSelf)), v.end());
+    if (on) v.push_back(kSelf);
+    a = attendanceOf(c.a);
+  }
+  lockedFeed().with([&](FeedState& s) {
+    const Entry* open = s.store.entry();
+    if (open && open->id == c.a) s.store.setAttendance(a);
+  });
+  banner(on ? "You're going" : "Not going", true);
+  post(EvtType::EntryUpdated);
+}
+
+void FakeFeedSource::openAttendees(const std::string& postId) {
+  std::vector<std::string> names;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    auto it = attendees_.find(postId);
+    if (it != attendees_.end()) names = it->second;
+  }
+  lockedFeed().with([&](FeedState& s) {
+    const Entry* open = s.store.entry();
+    if (open && open->id == postId) s.store.setAttendees(std::move(names), "", false);
+  });
+  post(EvtType::AttendeesUpdated);
 }
 
 // ---- Watched and Bookmarks lists ----
@@ -1044,6 +1182,13 @@ void FakeFeedSource::postGuildThread(const Command& c) {
     e.topics = splitTopics(d.topics);
     e.isPublic = true;
     e.createdMs = epochMs();
+    if (doc["event"].is<JsonObjectConst>()) {
+      why = applyEvent(doc["event"], e, e.createdMs);
+      if (!why.empty()) {
+        post(EvtType::EntryPosted, why, 400, false);
+        return;
+      }
+    }
     replies_[e.id];
     id = e.id;
     fg->threads.insert(fg->threads.begin(), std::move(e));

@@ -823,6 +823,35 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
 - Back (or Fn under Back) with any text asks "Discard draft?". The draft
   stays in memory until you post or discard it.
 
+**Events** (cyberspace.online API 0.9.6): an entry or guild thread can carry
+an event.
+
+- An entry with an event shows it above the body: `◆ title`, the time with
+  the author's offset (`Thu 24 Dec 19:00–22:00 UTC+1`), `your time: …` when
+  your time zone differs, `at <location>`, the link, and who's going
+  (`12 going · you're going`, or `· closed` once attendance has closed).
+- The entry menu then has **Attend** (or **Stop attending**) and
+  **Attendees (N)**, a list of names; Centre opens a profile, **More…**
+  loads the next page. Attending is limited to 10 a minute, 100 a day.
+- Unread shows event notices: someone going to your event, an event
+  starting, moved or cancelled. Each opens its entry.
+- **Add one** in New entry: open its menu (Sym, Ctrl or `⋯`, or a long press
+  on the Body) and pick **Add event…**. The event form has Title (required),
+  Location, Link (`https://` only), **Starts** and **Length**. Starts and
+  Length are steppers, not typed: Left/Right pick the day, hour or minute
+  (hours or minutes for Length), Up/Down change it, and on touch boards the
+  `-` and `+` beside each part step it. Minutes go by 5 (Length by 15);
+  Length 0 means no end. A new event starts tomorrow at 19:00 your time,
+  2 hours long, and keeps your time zone. Centre moves on and saves on the
+  last row; Sym or Ctrl saves; Back returns to the draft (asking first when
+  something changed). The start must be in the future.
+- The draft's menu then has **Edit event…** and **Remove event**, and
+  `◆ title` shows beside the Body label. Post sends the event with the entry.
+- On your own entry, while it can still be edited (see Edit above), the entry
+  menu has **Add event…** or **Edit event…** and **Remove event…**: each
+  opens the entry in the Composer, and **Save…** sends the change. An
+  edited event may keep its start even once it has passed.
+
 **Watched threads and Bookmarks** are lists in the same style, from the
 palette. Centre opens the entry; a bookmarked reply opens its entry with that
 reply selected. Left or Back returns to the Feed list.

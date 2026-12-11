@@ -64,6 +64,7 @@ enum class Id {
   FeedList,
   Entry,
   Composer,
+  EventEdit,      // the Composer draft's event
   Watched,
   Bookmarks,
   Settings,

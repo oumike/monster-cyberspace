@@ -6,6 +6,8 @@
 
 #include "feed/compose.h"
 #include "feed/entry.h"
+#include "feed/event_form.h"
+#include "feed/feed_parse.h"
 
 using namespace rc;
 
@@ -242,6 +244,138 @@ void test_draft_from_entry() {
   TEST_ASSERT_TRUE(d.nsfw);
 }
 
+static EntryEvent meetup() {
+  EntryEvent e;
+  e.title = " Winter meetup ";
+  e.location = "The Basement";
+  e.link = "";
+  e.startMs = 1798135200000LL;  // 2026-12-24T18:00Z
+  e.endMs = e.startMs + 3 * 3600000LL;
+  e.utcOffsetMin = 60;
+  return e;
+}
+
+void test_entry_json_event() {
+  EntryDraft d;
+  d.body = "b";
+  JsonDocument doc;
+  deserializeJson(doc, entryJson(d));
+  TEST_ASSERT_FALSE(doc["event"].is<JsonObject>());
+  d.hasEvent = true;
+  d.event = meetup();
+  deserializeJson(doc, entryJson(d));
+  TEST_ASSERT_EQUAL_STRING("Winter meetup", doc["event"]["title"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("The Basement", doc["event"]["location"].as<const char*>());
+  TEST_ASSERT_FALSE(doc["event"]["link"].is<const char*>());
+  TEST_ASSERT_EQUAL_STRING("2026-12-24T18:00:00.000Z", doc["event"]["startAt"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("2026-12-24T21:00:00.000Z", doc["event"]["endAt"].as<const char*>());
+  TEST_ASSERT_EQUAL(60, doc["event"]["utcOffsetMinutes"].as<int>());
+  d.event.endMs = -1;
+  deserializeJson(doc, guildThreadJson(d));
+  TEST_ASSERT_EQUAL_STRING("Winter meetup", doc["event"]["title"].as<const char*>());
+  TEST_ASSERT_FALSE(doc["event"]["endAt"].is<const char*>());
+}
+
+static bool hasKey(const JsonDocument& doc, const char* key) {
+  for (JsonPairConst kv : doc.as<JsonObjectConst>())
+    if (kv.key() == key) return true;
+  return false;
+}
+
+void test_entry_patch_json_event() {
+  EntryDraft d;
+  d.body = "b";
+  JsonDocument doc;
+  deserializeJson(doc, entryPatchJson(d, false));
+  TEST_ASSERT_FALSE(hasKey(doc, "event"));
+  d.hadEvent = true;  // removed
+  deserializeJson(doc, entryPatchJson(d, false));
+  TEST_ASSERT_TRUE(hasKey(doc, "event"));
+  TEST_ASSERT_TRUE(doc["event"].isNull());
+  d.hasEvent = true;
+  d.event = meetup();
+  deserializeJson(doc, entryPatchJson(d, true));
+  TEST_ASSERT_EQUAL_STRING("Winter meetup", doc["event"]["title"].as<const char*>());
+}
+
+void test_draft_from_entry_event() {
+  Entry e;
+  e.body = "b";
+  e.topics = {"events", "music"};
+  e.hasEvent = true;
+  e.event = meetup();
+  EntryDraft d = draftFromEntry(e);
+  TEST_ASSERT_EQUAL_STRING("music", d.topics.c_str());
+  TEST_ASSERT_TRUE(d.hasEvent);
+  TEST_ASSERT_TRUE(d.hadEvent);
+  TEST_ASSERT_TRUE(d.event.startMs == e.event.startMs);
+}
+
+void test_validate_event() {
+  const int64_t now = 1798000000000LL;  // before the start
+  EntryEvent e = meetup();
+  TEST_ASSERT_EQUAL_STRING("", validateEvent(e, now).c_str());
+  e.title = "  ";
+  TEST_ASSERT_EQUAL_STRING("Event needs a title", validateEvent(e, now).c_str());
+  e.title = std::string(101, 'x');
+  TEST_ASSERT_EQUAL_STRING("Event title over 100 characters", validateEvent(e, now).c_str());
+  e = meetup();
+  e.location = std::string(101, 'x');
+  TEST_ASSERT_EQUAL_STRING("Location over 100 characters", validateEvent(e, now).c_str());
+  e = meetup();
+  e.link = "http://x";
+  TEST_ASSERT_EQUAL_STRING("Event link must start https://", validateEvent(e, now).c_str());
+  e.link = "https://" + std::string(493, 'x');
+  TEST_ASSERT_EQUAL_STRING("Event link over 500 characters", validateEvent(e, now).c_str());
+  e = meetup();
+  e.endMs = e.startMs;
+  TEST_ASSERT_EQUAL_STRING("Event ends before it starts", validateEvent(e, now).c_str());
+  e = meetup();
+  e.utcOffsetMin = 900;
+  TEST_ASSERT_EQUAL_STRING("Bad time zone", validateEvent(e, now).c_str());
+  e = meetup();
+  TEST_ASSERT_EQUAL_STRING("Event start is in the past", validateEvent(e, e.startMs).c_str());
+  // An edit may keep its own start, and an unset clock can't tell.
+  TEST_ASSERT_EQUAL_STRING("", validateEvent(e, e.startMs + 1, e.startMs).c_str());
+  TEST_ASSERT_EQUAL_STRING("", validateEvent(e, 5000).c_str());
+}
+
+void test_event_steppers() {
+  const int64_t kMin = 60000, kHour = 60 * kMin, kDay = 24 * kHour;
+  const int64_t now = 1798135200000LL - 30 * kMin;  // 2026-12-24 17:30Z = 18:30 at UTC+1
+  const int64_t start = defaultEventStart(now, 60);
+  TEST_ASSERT_EQUAL_STRING("2026-12-25T18:00:00.000Z", isoFromMs(start).c_str());  // 19:00 UTC+1
+  // 23:30Z is already the 25th at UTC+1: tomorrow is the 26th.
+  TEST_ASSERT_EQUAL_STRING("2026-12-26T18:00:00.000Z",
+                           isoFromMs(defaultEventStart(now + 6 * kHour, 60)).c_str());
+
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::Day, 1, 60) == start + kDay);
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::Day, -2, 60) == start - 2 * kDay);
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::Hour, 1, 60) == start + kHour);
+  // 19:00 + 5h wraps to 00:00 on the same day.
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::Hour, 5, 60) == start - 19 * kHour);
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::Minute, -1, 60) == start + 55 * kMin);
+  TEST_ASSERT_TRUE(stepEventStart(start + 7 * kMin, EventPart::Minute, 1, 60) == start + 10 * kMin);
+  TEST_ASSERT_TRUE(stepEventStart(start, EventPart::LenHours, 1, 60) == start);
+  // A half-hour offset keeps its own minutes.
+  const int64_t india = defaultEventStart(now, 330);
+  TEST_ASSERT_EQUAL_STRING("2026-12-25T13:30:00.000Z", isoFromMs(india).c_str());
+
+  TEST_ASSERT_EQUAL(60, stepEventLength(0, EventPart::LenHours, 1));
+  TEST_ASSERT_EQUAL(0, stepEventLength(30, EventPart::LenHours, -1));
+  TEST_ASSERT_EQUAL(45, stepEventLength(30, EventPart::LenMinutes, 1));
+  TEST_ASSERT_EQUAL(30, stepEventLength(40, EventPart::LenMinutes, -1));
+  TEST_ASSERT_EQUAL(0, stepEventLength(10, EventPart::LenMinutes, -1));
+  TEST_ASSERT_EQUAL(kEventMaxLenMin, stepEventLength(kEventMaxLenMin, EventPart::LenHours, 1));
+
+  TEST_ASSERT_EQUAL_STRING("no end", eventLengthText(0).c_str());
+  TEST_ASSERT_EQUAL_STRING("45m", eventLengthText(45).c_str());
+  TEST_ASSERT_EQUAL_STRING("3h", eventLengthText(180).c_str());
+  TEST_ASSERT_EQUAL_STRING("1h 30m", eventLengthText(90).c_str());
+  TEST_ASSERT_EQUAL_STRING("1969-12-31T23:59:59.999Z", isoFromMs(-1).c_str());
+  TEST_ASSERT_TRUE(parseIsoMs(isoFromMs(start + 123)) == start + 123);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_split_topics);
@@ -262,5 +396,10 @@ int main() {
   RUN_TEST(test_reply_patch_json);
   RUN_TEST(test_edit_window);
   RUN_TEST(test_draft_from_entry);
+  RUN_TEST(test_entry_json_event);
+  RUN_TEST(test_entry_patch_json_event);
+  RUN_TEST(test_draft_from_entry_event);
+  RUN_TEST(test_validate_event);
+  RUN_TEST(test_event_steppers);
   return UNITY_END();
 }

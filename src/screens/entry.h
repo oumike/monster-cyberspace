@@ -50,7 +50,7 @@ class EntryScreen : public Screen {
  private:
   void open();  // asks for the entry, from scratch
   enum class View { None, Menu, Link };
-  enum class Menu { Entry, Reply, ConfirmDelete, ConfirmReport };
+  enum class Menu { Entry, Reply, ConfirmDelete, ConfirmReport, Attendees };
 
   void typingKey(const KeyEvent&);
   void menuKey(const KeyEvent&);
@@ -62,11 +62,13 @@ class EntryScreen : public Screen {
   // Replies are off and the input line holds no reply edit or report reason.
   bool repliesOff() const { return closed_ && editReplyId_.empty() && !reasonMode_; }
   void stopEditing();  // restores the input from before Edit
-  void editTarget();   // Edit picked in a menu
+  void editTarget(bool event = false, bool removeEvent = false);  // Edit (or an event item) picked in a menu
   void openMenu(Menu m, std::u32string title, std::vector<ListItem> items);
   void openEntryMenu();
   void openReplyMenu(const std::string& replyId);
   void pickMenu();
+  // The attendees list from the store, keeping the row at `selected`.
+  void openAttendees(int selected);
   void rebuild(int cols, int logRows, const Theme& t);
   // rebuild when sync needs it: on a store event (dirty_), a new
   // size or theme (sameTheme false), or for the ages.
@@ -97,6 +99,8 @@ class EntryScreen : public Screen {
   bool targetReply_ = false;  // target_ is a reply
   std::string url_;           // the target's link, for Show link
   std::string author_;        // the target's author, for Author's profile
+  bool attendeesAsked_ = false;  // Attendees picked: open the list when it arrives
+  int attendeesRow_ = 0;         // the row to select then (More… keeps its place)
 
   // Report reason entry, which borrows the input line.
   bool reasonMode_ = false;

@@ -6,13 +6,17 @@
 #include <string_view>
 #include <vector>
 
-namespace rc {
+#include "feed/entry.h"
 
-struct Entry;
+namespace rc {
 
 struct EntryDraft {
   std::string title, body, topics, cw;  // topics: comma-separated as typed
   bool isPublic = false, nsfw = false;
+  // The entry's event (API 0.9.6). hadEvent: the edited entry had one, so
+  // its removal is sent.
+  bool hasEvent = false, hadEvent = false;
+  EntryEvent event;
 };
 
 constexpr size_t kBodyMaxChars = 4096;
@@ -24,11 +28,11 @@ std::vector<std::string> splitTopics(std::string_view s);
 std::string validateDraft(const EntryDraft& d);
 // Trims the title and cw. Leaves out an empty (or whitespace-only) title,
 // empty topics and an empty cw; leaves out
-// isPublic and isNSFW when false.
+// isPublic and isNSFW when false. The event when the draft has one.
 std::string entryJson(const EntryDraft& d);
 // For guild threads; the caller validates with validateDraft (cw/isPublic/nsfw
 // ignored). Leaves out an empty title and empty topics; never writes isPublic,
-// isNSFW or contentWarning.
+// isNSFW or contentWarning. The event when the draft has one.
 std::string guildThreadJson(const EntryDraft& d);
 // "" when the reply can be sent, else the message to show (whitespace-only is empty).
 std::string validateReply(std::string_view body);
@@ -46,11 +50,13 @@ constexpr int64_t kEditWindowMs = 5 * 60 * 1000;
 // True within the window, and whenever it can't be told: no publish time,
 // a clock not yet set, or a clock behind the server's.
 bool editWindowOpen(int64_t createdMs, int64_t nowMs);
-// An entry's fields as the composer edits them (topics joined with ", ").
+// An entry's fields as the composer edits them (topics joined with ", ";
+// the server's "events" topic left out) and its event.
 EntryDraft draftFromEntry(const Entry& e);
 // Every field explicitly, so a cleared one is removed: title "" and
 // contentWarning "", topics [] and both flags. A guild thread (guild=true)
-// sends only content, title and topics.
+// sends only content, title and topics. The event when the draft has one,
+// null when it had one (removed), else nothing.
 std::string entryPatchJson(const EntryDraft& d, bool guild);
 std::string replyPatchJson(const std::string& body);  // {"content":…}
 

@@ -338,7 +338,8 @@ void EntryScreen::openMenu(Menu m, std::u32string title, std::vector<ListItem> i
 
 void EntryScreen::openEntryMenu() {
   Entry e;
-  bool found = false, marked = false, watching = false, editable = false;
+  bool found = false, marked = false, watching = false, editable = false, hasEvent = false;
+  Attendance attendance;
   lockedFeed().with([&](FeedState& s) {
     const Entry* p = s.store.entry();
     if (!p || p->id != postId_) return;
@@ -348,8 +349,10 @@ void EntryScreen::openEntryMenu() {
     e.deleted = p->deleted;
     e.repliesDisabled = p->repliesDisabled;
     editable = entryEditable(*p);
+    hasEvent = p->hasEvent;
     marked = !s.store.bookmarkIdFor(postId_).empty();
     watching = s.store.watching();
+    if (p->hasEvent) attendance = s.store.attendance();
   });
   if (!found) return;
   target_ = postId_;
@@ -364,8 +367,18 @@ void EntryScreen::openEntryMenu() {
   };
   if (!e.deleted && !e.repliesDisabled) add(U"Reply", "reply");
   if (editable) add(U"Edit", "edit");
+#if RC_FEAT_COMPOSER
+  if (editable) add(hasEvent ? U"Edit event\u2026" : U"Add event\u2026", "event");
+  if (editable && hasEvent) add(U"Remove event\u2026", "unevent");
+#endif
   add(marked ? U"Unbookmark" : U"Bookmark", marked ? "unbookmark" : "bookmark");
   add(watching ? U"Unwatch" : U"Watch", watching ? "unwatch" : "watch");
+  if (attendance.known) {
+    if (attendance.attending) add(U"Stop attending", "unattend");
+    else if (attendance.open && !e.deleted) add(U"Attend", "attend");
+    items.push_back(ListItem{U"Attendees (" + utf8ToU32(std::to_string(attendance.count)) + U")", U""});
+    menuKeys_.push_back("attendees");
+  }
   add(U"Show link", "link");
   if (RC_FEAT_PEOPLE && !e.author.empty()) add(U"Author's profile", "author");
   if (!e.deleted) {
@@ -419,7 +432,9 @@ void EntryScreen::openReplyMenu(const std::string& replyId) {
 }
 
 // Edit from a menu: the entry in the Composer, a reply in the input line.
-void EntryScreen::editTarget() {
+// event: straight to the entry's event form; removeEvent: the Composer with
+// the event taken off.
+void EntryScreen::editTarget(bool event, bool removeEvent) {
   if (!targetReply_) {
 #if RC_FEAT_COMPOSER
     EntryDraft d;
@@ -431,7 +446,9 @@ void EntryScreen::editTarget() {
       guild = p->guildSlug;
       return true;
     });
-    if (ok) composerEditEntry(postId_, guild, d);
+    if (!ok) return;
+    if (event || removeEvent) composerEditEntryEvent(postId_, guild, d, removeEvent);
+    else composerEditEntry(postId_, guild, d);
 #endif
     return;
   }
@@ -478,8 +495,8 @@ void EntryScreen::pickMenu() {
         // The selection stays, so the next send answers this reply (or the entry).
         if (menu_ == Menu::Entry) log_.follow();
         ui::showKeyboard();
-      } else if (key == "edit") {
-        editTarget();
+      } else if (key == "edit" || key == "event" || key == "unevent") {
+        editTarget(key == "event", key == "unevent");
         return;
       } else if (key == "bookmark") {
         feedSource().command(
@@ -488,6 +505,12 @@ void EntryScreen::pickMenu() {
         feedSource().command(Command{CmdType::Unbookmark, target_});
       } else if (key == "watch" || key == "unwatch") {
         feedSource().command(Command{key == "watch" ? CmdType::Watch : CmdType::Unwatch, postId_});
+      } else if (key == "attend" || key == "unattend") {
+        feedSource().command(Command{key == "attend" ? CmdType::Attend : CmdType::Unattend, postId_});
+      } else if (key == "attendees") {
+        attendeesAsked_ = true;
+        attendeesRow_ = 0;
+        feedSource().command(Command{CmdType::OpenAttendees, postId_});
 #if RC_FEAT_PEOPLE
       } else if (key == "author") {
         people::openProfile(author_);
@@ -508,6 +531,20 @@ void EntryScreen::pickMenu() {
         ui::cycleTextSize();
       }
       break;
+    case Menu::Attendees:
+      if (key == "more") {
+        attendeesAsked_ = true;
+        attendeesRow_ = i;
+        Command c{CmdType::OpenAttendees, postId_};
+        c.n = 1;
+        feedSource().command(c);
+#if RC_FEAT_PEOPLE
+      } else if (!key.empty()) {
+        people::openProfile(key);
+        return;
+#endif
+      }
+      break;
     case Menu::ConfirmDelete:
       if (key == "delete")
         feedSource().command(
@@ -523,6 +560,32 @@ void EntryScreen::pickMenu() {
   }
 }
 
+void EntryScreen::openAttendees(int selected) {
+  std::vector<ListItem> items;
+  int count = 0;
+  menuKeys_.clear();
+  lockedFeed().with([&](FeedState& s) {
+    count = s.store.attendance().count;
+    for (const auto& name : s.store.attendees()) {
+      items.push_back(ListItem{U"@" + utf8ToU32(name), U""});
+      menuKeys_.push_back(name);
+    }
+    if (!s.store.attendeesCursor().empty()) {
+      items.push_back(ListItem{U"More\u2026", U""});
+      menuKeys_.push_back("more");
+    }
+  });
+  if (items.empty()) {
+    ui::banner("Nobody going yet", false);
+    return;
+  }
+  count = std::max(count, int(menuKeys_.size()) - (menuKeys_.back() == "more" ? 1 : 0));
+  menu_ = Menu::Attendees;
+  box_.open(utf8ToU32(std::to_string(count) + " going"), std::move(items),
+            std::min(selected, int(menuKeys_.size()) - 1));
+  view_ = View::Menu;
+}
+
 // ---- events ----
 
 void EntryScreen::onEvent(const Event& e) {
@@ -531,6 +594,12 @@ void EntryScreen::onEvent(const Event& e) {
       // Gone or failed to load: back to the list (leave() closes the entry).
       if (!e.ok) leaveToList();
       else dirty_ = true;
+      break;
+    case EvtType::AttendeesUpdated:
+      if (!attendeesAsked_) break;
+      attendeesAsked_ = false;
+      // Still on the entry with nothing else open.
+      if (e.ok && view_ == View::None && !reasonMode_) openAttendees(attendeesRow_);
       break;
     case EvtType::RepliesLoaded:
       moreAsked_ = false;
@@ -590,6 +659,7 @@ void EntryScreen::rebuild(int cols, int logRows, const Theme& t) {
     o.revealed = revealed_;
     o.theme = &t;
     o.style = app().cfg.chatStyle;
+    o.attendance = &s.store.attendance();
     lines = layoutEntry(*e, s.store.replies(), o);
     for (const auto& r : s.store.replies()) authors[r.id] = r.author;
   });

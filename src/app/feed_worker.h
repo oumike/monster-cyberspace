@@ -47,6 +47,8 @@ class FeedWorker {
   void unbookmark(const Command& c);
   void watch(const Command& c, bool on);
   void openWatched(bool append);
+  void attend(const Command& c, bool on);
+  void openAttendees(const std::string& postId, bool append);
   void openBookmarks(bool append);
   void openTopics();
   void openTopic(const std::string& name, bool append);

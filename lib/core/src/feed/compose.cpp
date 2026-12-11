@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "feed/entry.h"
+#include "feed/event_form.h"
 
 namespace rc {
 
@@ -34,6 +35,17 @@ std::string serialize(const JsonDocument& doc) {
   std::string out;
   serializeJson(doc, out);
   return out;
+}
+
+void addEvent(JsonDocument& doc, const EntryEvent& e) {
+  JsonObject o = doc["event"].to<JsonObject>();
+  o["title"] = std::string(trim(e.title));
+  std::string_view where = trim(e.location), link = trim(e.link);
+  if (!where.empty()) o["location"] = std::string(where);
+  if (!link.empty()) o["link"] = std::string(link);
+  o["startAt"] = isoFromMs(e.startMs);
+  if (e.endMs >= 0) o["endAt"] = isoFromMs(e.endMs);
+  o["utcOffsetMinutes"] = e.utcOffsetMin;
 }
 
 }  // namespace
@@ -79,6 +91,7 @@ std::string entryJson(const EntryDraft& d) {
   if (d.isPublic) doc["isPublic"] = true;
   if (d.nsfw) doc["isNSFW"] = true;
   if (!cw.empty()) doc["contentWarning"] = std::string(cw);
+  if (d.hasEvent) addEvent(doc, d.event);
   return serialize(doc);
 }
 
@@ -92,6 +105,7 @@ std::string guildThreadJson(const EntryDraft& d) {
     JsonArray arr = doc["topics"].to<JsonArray>();
     for (const std::string& t : topics) arr.add(t);
   }
+  if (d.hasEvent) addEvent(doc, d.event);
   return serialize(doc);
 }
 
@@ -138,12 +152,15 @@ EntryDraft draftFromEntry(const Entry& e) {
   d.title = e.title;
   d.body = e.body;
   for (const std::string& t : e.topics) {
+    if (t == "events") continue;  // the server's, while there's an event
     if (!d.topics.empty()) d.topics += ", ";
     d.topics += t;
   }
   d.cw = e.contentWarning;
   d.isPublic = e.isPublic;
   d.nsfw = e.nsfw;
+  d.hasEvent = d.hadEvent = e.hasEvent;
+  if (e.hasEvent) d.event = e.event;
   return d;
 }
 
@@ -158,6 +175,8 @@ std::string entryPatchJson(const EntryDraft& d, bool guild) {
     doc["isNSFW"] = d.nsfw;
     doc["contentWarning"] = std::string(trim(d.cw));
   }
+  if (d.hasEvent) addEvent(doc, d.event);
+  else if (d.hadEvent) doc["event"] = nullptr;
   return serialize(doc);
 }
 

@@ -5,6 +5,7 @@
 #include <ctime>
 
 #include "chat/message.h"
+#include "feed/event_text.h"
 #include "feed/markdown_text.h"
 #include "ui/nick_color.h"
 #include "ui/text_width.h"
@@ -139,6 +140,16 @@ std::vector<DisplayLine> layoutEntry(const Entry& e, const std::deque<Reply>& re
   } else if (hiddenByWarning(e) && !o.revealed) {
     pushWrapped(out, warningText(e), th.sys, e.id, cols);
   } else {
+    if (e.hasEvent) {
+      const int local = o.localOffsetMin == EntryLayoutOptions::kLocalOffset
+                            ? localOffsetMinutes(e.event.startMs)
+                            : o.localOffsetMin;
+      bool first = true;
+      for (const auto& l : eventLines(e.event, o.attendance, local)) {
+        pushWrapped(out, utf8ToU32(l), first ? th.sys : th.dim, e.id, cols);
+        first = false;
+      }
+    }
     pushWrapped(out, markdownToText(e.body), th.fg, e.id, cols);
     for (const auto& a : e.attachments) pushWrapped(out, utf8ToU32(a), th.dim, e.id, cols);
     if (e.truncated) pushWrapped(out, kReadMore, th.dim, e.id, cols);

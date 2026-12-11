@@ -84,6 +84,9 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenMembers:
       postEvent(Event{EvtType::MembersUpdated, "", 0, false});
       break;
+    case CmdType::OpenAttendees:
+      postEvent(Event{EvtType::AttendeesUpdated, "", 0, false});
+      break;
     case CmdType::PostGuildThread:
       postEvent(Event{EvtType::EntryPosted, busy, 0, false});
       return;

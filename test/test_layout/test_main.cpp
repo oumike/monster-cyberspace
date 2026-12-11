@@ -8,6 +8,7 @@
 #include <string>
 
 #include "feed/entry.h"
+#include "feed/event_text.h"
 #include "mascot/mascot.h"
 #include "ui/button_grid.h"
 #include "ui/feed_layout.h"
@@ -623,6 +624,76 @@ void test_entry_layout_reveal() {
   TEST_ASSERT_TRUE(anyLineContains(ls, "Second paragraph"));
   TEST_ASSERT_FALSE(anyLineContains(ls, "CW: spiders"));
   for (const auto& l : ls) TEST_ASSERT_TRUE(width(l) <= 40);
+}
+
+static Entry eventEntry() {
+  Entry e = feedEntry();
+  e.hasEvent = true;
+  e.event.title = "Winter meetup";
+  e.event.location = "The Basement";
+  e.event.link = "https://example.org/meetup";
+  e.event.startMs = 1798135200000LL;  // Thu 24 Dec 2026 18:00 UTC
+  e.event.endMs = e.event.startMs + 3 * kHour;
+  e.event.utcOffsetMin = 60;
+  return e;
+}
+
+void test_event_text() {
+  TEST_ASSERT_EQUAL_STRING("UTC", utcOffsetLabel(0).c_str());
+  TEST_ASSERT_EQUAL_STRING("UTC+1", utcOffsetLabel(60).c_str());
+  TEST_ASSERT_EQUAL_STRING("UTC-3", utcOffsetLabel(-180).c_str());
+  TEST_ASSERT_EQUAL_STRING("UTC+5:30", utcOffsetLabel(330).c_str());
+  TEST_ASSERT_EQUAL_STRING("UTC-9:30", utcOffsetLabel(-570).c_str());
+
+  const int64_t start = 1798135200000LL;
+  TEST_ASSERT_EQUAL_STRING("Thu 24 Dec 19:00\xe2\x80\x93" "22:00", eventTimeAt(start, start + 3 * kHour, 60).c_str());
+  TEST_ASSERT_EQUAL_STRING("Thu 24 Dec 23:00 \xe2\x80\x93 Fri 25 Dec 02:00",
+                           eventTimeAt(start + 4 * kHour, start + 7 * kHour, 60).c_str());
+  TEST_ASSERT_EQUAL_STRING("Thu 24 Dec 19:00", eventTimeAt(start, -1, 60).c_str());
+  TEST_ASSERT_EQUAL_STRING("Thu 24 Dec 15:00", eventTimeAt(start, -1, -180).c_str());
+  // Before 1970 the day still floors.
+  TEST_ASSERT_EQUAL_STRING("Wed 31 Dec 23:00", eventTimeAt(-kHour, -1, 0).c_str());
+
+  TEST_ASSERT_EQUAL(0, localOffsetMinutes(start));  // the test runs at TZ=UTC0
+
+  TEST_ASSERT_EQUAL_STRING("12 going \xc2\xb7 you're going", attendanceText(Attendance{true, true, true, 12}).c_str());
+  TEST_ASSERT_EQUAL_STRING("1 going", attendanceText(Attendance{true, false, true, 1}).c_str());
+  TEST_ASSERT_EQUAL_STRING("nobody going yet \xc2\xb7 closed", attendanceText(Attendance{true, false, false, 0}).c_str());
+}
+
+void test_entry_layout_event() {
+  Entry e = eventEntry();
+  std::deque<Reply> none;
+  Attendance a{true, true, true, 12};
+  EntryLayoutOptions o = entryOpts();
+  o.attendance = &a;
+  o.localOffsetMin = 0;
+  auto ls = layoutEntry(e, none, o);
+  TEST_ASSERT_EQUAL_STRING("\xe2\x97\x86 Winter meetup", flat(ls[1]).c_str());
+  TEST_ASSERT_EQUAL_HEX16(defaultTheme().sys, ls[1].spans[0].fg);
+  TEST_ASSERT_EQUAL_STRING("Thu 24 Dec 19:00\xe2\x80\x93" "22:00 UTC+1", flat(ls[2]).c_str());
+  TEST_ASSERT_EQUAL_STRING("your time: Thu 24 Dec 18:00\xe2\x80\x93" "21:00", flat(ls[3]).c_str());
+  TEST_ASSERT_EQUAL_STRING("at The Basement", flat(ls[4]).c_str());
+  TEST_ASSERT_EQUAL_STRING("https://example.org/meetup", flat(ls[5]).c_str());
+  TEST_ASSERT_EQUAL_STRING("12 going \xc2\xb7 you're going", flat(ls[6]).c_str());
+  TEST_ASSERT_TRUE(anyLineContains(ls, "First line"));
+  for (const auto& l : ls) TEST_ASSERT_TRUE(width(l) <= 40);
+
+  // Same offset as the author: no "your time"; unknown attendance: no line.
+  o.localOffsetMin = 60;
+  o.attendance = nullptr;
+  ls = layoutEntry(e, none, o);
+  TEST_ASSERT_FALSE(anyLineContains(ls, "your time"));
+  TEST_ASSERT_FALSE(anyLineContains(ls, "going"));
+
+  // Behind a content warning, the event stays hidden with the body.
+  e.contentWarning = "spoilers";
+  ls = layoutEntry(e, none, o);
+  TEST_ASSERT_FALSE(anyLineContains(ls, "Winter meetup"));
+  e.contentWarning.clear();
+  e.deleted = true;
+  ls = layoutEntry(e, none, o);
+  TEST_ASSERT_FALSE(anyLineContains(ls, "Winter meetup"));
 }
 
 void test_entry_layout_threading() {
@@ -1457,5 +1528,7 @@ int main() {
   RUN_TEST(test_guild_info_text);
   RUN_TEST(test_guild_notice_text);
   RUN_TEST(test_layout_room_range_matches_whole);
+  RUN_TEST(test_event_text);
+  RUN_TEST(test_entry_layout_event);
   return UNITY_END();
 }

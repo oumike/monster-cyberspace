@@ -65,6 +65,7 @@ CsApi::CsApi(HttpsClient& h)
       replyL_(makeReplyLimiter()),
       bookmarkL_(makeBookmarkLimiter()),
       watchL_(makeWatchLimiter()),
+      attendL_(makeAttendLimiter()),
       membershipL_(makeMembershipLimiter()),
       followL_(makeFollowLimiter()),
       unfollowL_(makeFollowLimiter()),
@@ -487,6 +488,30 @@ ApiError CsApi::setWatch(const std::string& postId, bool on) {
   if (!l.ok()) return l;
   HttpResult r;
   return call(on ? "POST" : "DELETE", "/v1/posts/" + enc(postId) + "/watch", "", r);
+}
+
+ApiError CsApi::attendStatus(const std::string& postId, Attendance& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/posts/" + enc(postId) + "/attend", "", r);
+  if (e.ok() && !parseAttendance(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::setAttend(const std::string& postId, bool on, Attendance& out) {
+  ApiError l = limited(attendL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  ApiError e = call(on ? "POST" : "DELETE", "/v1/posts/" + enc(postId) + "/attend", "", r);
+  if (e.ok() && !parseAttendance(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::attendees(const std::string& postId, const std::string& cursor, int limit,
+                          std::vector<std::string>& usernames, std::string& next) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/posts/" + enc(postId) + "/attendees" + pageQuery(limit, cursor), "", r);
+  if (e.ok() && !parseAttendees(r.body, usernames, next)) return badBody(r.status);
+  return e;
 }
 
 ApiError CsApi::watches(const std::string& cursor, std::vector<std::string>& postIds,

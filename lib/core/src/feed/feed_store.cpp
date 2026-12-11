@@ -75,6 +75,7 @@ void FeedStore::openEntry(Entry e) {
   repliesCursor_.clear();
   repliesLoaded_ = false;
   watching_ = false;
+  clearAttendance();
 }
 
 void FeedStore::closeEntry() {
@@ -83,6 +84,21 @@ void FeedStore::closeEntry() {
   repliesCursor_.clear();
   repliesLoaded_ = false;
   watching_ = false;
+  clearAttendance();
+}
+
+void FeedStore::clearAttendance() {
+  attendance_ = Attendance{};
+  std::vector<std::string>().swap(attendees_);
+  attendeesCursor_.clear();
+}
+
+void FeedStore::setAttendees(std::vector<std::string> names, const std::string& cursor, bool append) {
+  if (!append) attendees_.clear();
+  attendeesCursor_ = cursor;
+  std::unordered_set<std::string> held(attendees_.begin(), attendees_.end());
+  for (auto& n : names)
+    if (held.insert(n).second) attendees_.push_back(std::move(n));
 }
 
 void FeedStore::appendReplies(std::vector<Reply> page, const std::string& cursor) {

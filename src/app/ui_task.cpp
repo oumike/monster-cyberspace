@@ -831,7 +831,7 @@ void handleEvent(const Event& e) {
       if (e.ok && e.code == 0 &&
           (cur == Id::Home || cur == Id::RoomList || cur == Id::Room || cur == Id::CmailList ||
            cur == Id::Conversation || cur == Id::FeedList || cur == Id::Entry ||
-           cur == Id::Composer || cur == Id::Watched || cur == Id::Bookmarks || cur == Id::Settings ||
+           cur == Id::Composer || cur == Id::EventEdit || cur == Id::Watched || cur == Id::Bookmarks || cur == Id::Settings ||
            cur == Id::GuildList || cur == Id::Guild || cur == Id::Members ||
            cur == Id::Profile || cur == Id::UserPosts ||
            cur == Id::Notifications || cur == Id::Topics || cur == Id::Topic ||

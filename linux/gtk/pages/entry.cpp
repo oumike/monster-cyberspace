@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One Feed entry (src/screens/entry.cpp): the header and body laid out by
 // lib/core's layoutEntry, its replies, a reply line, and the entry and reply
-// menus (reply, edit, bookmark, watch, link, profile, delete, report).
+// menus (reply, edit, bookmark, watch, attend, link, profile, delete, report).
 #include <algorithm>
 #include <cctype>
 #include <map>
@@ -151,6 +151,11 @@ class EntryPage : public Page {
         if (!e.ok) back();  // gone or failed to load
         else dirty_ = true;
         break;
+      case EvtType::AttendeesUpdated:
+        if (!attendeesAsked_) break;
+        attendeesAsked_ = false;
+        if (e.ok) showAttendees();
+        break;
       case EvtType::RepliesLoaded:
         moreAsked_ = false;
         repliesArrived_ = true;
@@ -235,6 +240,7 @@ class EntryPage : public Page {
       o.revealed = revealed_;
       o.theme = &t;
       o.style = style_;
+      o.attendance = &s.store.attendance();
       lines = layoutEntry(*e, s.store.replies(), o);
       for (const auto& r : s.store.replies()) authors[r.id] = r.author;
     });
@@ -394,7 +400,8 @@ class EntryPage : public Page {
 
   void entryMenu(const GdkEvent* ev) {
     Entry e;
-    bool found = false, marked = false, watching = false, editable = false;
+    bool found = false, marked = false, watching = false, editable = false, hasEvent = false;
+    Attendance attendance;
     lockedFeed().with([&](FeedState& s) {
       const Entry* p = s.store.entry();
       if (!p || p->id != postId_) return;
@@ -405,8 +412,10 @@ class EntryPage : public Page {
       e.deleted = p->deleted;
       e.repliesDisabled = p->repliesDisabled;
       editable = entryEditable(*p);
+      hasEvent = p->hasEvent;
       marked = !s.store.bookmarkIdFor(postId_).empty();
       watching = s.store.watching();
+      if (p->hasEvent) attendance = s.store.attendance();
     });
     if (!found) return;
     const std::string url = entryUrl(e);
@@ -414,6 +423,9 @@ class EntryPage : public Page {
     if (!e.deleted && !e.repliesDisabled) items.push_back({"Reply", [this] { startReply(""); }});
     if (hidden_ && !revealed_) items.push_back({"Reveal", [this] { reveal(); }});
     if (editable) items.push_back({"Edit", [this] { editEntry(); }});
+    if (editable)
+      items.push_back({hasEvent ? "Edit event\u2026" : "Add event\u2026", [this] { editEntry(true); }});
+    if (editable && hasEvent) items.push_back({"Remove event\u2026", [this] { editEntry(false, true); }});
     if (marked) {
       items.push_back({"Unbookmark", [this] { feedSource().command(Command{CmdType::Unbookmark, postId_}); }});
     } else {
@@ -422,6 +434,16 @@ class EntryPage : public Page {
     items.push_back({watching ? "Unwatch" : "Watch", [this, watching] {
                        feedSource().command(Command{watching ? CmdType::Unwatch : CmdType::Watch, postId_});
                      }});
+    if (attendance.known) {
+      if (attendance.attending)
+        items.push_back({"Stop attending", [this] { feedSource().command(Command{CmdType::Unattend, postId_}); }});
+      else if (attendance.open && !e.deleted)
+        items.push_back({"Attend", [this] { feedSource().command(Command{CmdType::Attend, postId_}); }});
+      items.push_back({"Attendees (" + std::to_string(attendance.count) + ")", [this] {
+                         attendeesAsked_ = true;
+                         feedSource().command(Command{CmdType::OpenAttendees, postId_});
+                       }});
+    }
     items.push_back({"Show link", [url] { openLinkAsk(url); }});
     items.push_back({"Copy link", [url] { copyText(url); }});
     if (!e.deleted) items.push_back({"Copy text", [b = e.body] { copyText(u32ToUtf8(markdownToText(b))); }});
@@ -433,6 +455,35 @@ class EntryPage : public Page {
       else items.push_back({"Report\u2026", [this] { report(postId_, false); }});
     }
     popupMenu(items, ev ? nullptr : menuBtn_, ev);
+  }
+
+  // Who is going, earliest first; More… asks for the next page and comes back.
+  void showAttendees() {
+    std::vector<std::string> names;
+    bool more = false;
+    int count = 0;
+    lockedFeed().with([&](FeedState& s) {
+      names = s.store.attendees();
+      more = !s.store.attendeesCursor().empty();
+      count = s.store.attendance().count;
+    });
+    if (names.empty()) {
+      banner("Nobody going yet", false);
+      return;
+    }
+    std::vector<std::string> options;
+    for (const auto& n : names) options.push_back("@" + n);
+    if (more) options.push_back("More\u2026");
+    const int i = choose(std::to_string(std::max(count, int(names.size()))) + " going", options);
+    if (i < 0) return;
+    if (i >= int(names.size())) {
+      attendeesAsked_ = true;
+      Command c{CmdType::OpenAttendees, postId_};
+      c.n = 1;
+      feedSource().command(c);
+      return;
+    }
+    if (RC_FEAT_PEOPLE) go(PageId::Profile, names[i]);
   }
 
   void replyMenu(const std::string& replyId, const GdkEvent* ev) {
@@ -477,7 +528,7 @@ class EntryPage : public Page {
     popupMenu(items, nullptr, ev);
   }
 
-  void editEntry() {
+  void editEntry(bool event = false, bool removeEvent = false) {
     EntryDraft d;
     std::string guild;
     const bool ok = lockedFeed().with([&](FeedState& s) {
@@ -487,7 +538,9 @@ class EntryPage : public Page {
       guild = p->guildSlug;
       return true;
     });
-    if (ok) composerEditEntry(postId_, guild, d);
+    if (!ok) return;
+    if (event || removeEvent) composerEditEntryEvent(postId_, guild, d, removeEvent);
+    else composerEditEntry(postId_, guild, d);
   }
 
   void editReply(const std::string& replyId) {
@@ -543,6 +596,7 @@ class EntryPage : public Page {
   LogView log_;
   bool loaded_ = false, hidden_ = false, revealed_ = false, closed_ = false, sending_ = false;
   bool moreAsked_ = false, repliesArrived_ = false, dirty_ = true;
+  bool attendeesAsked_ = false;  // Attendees picked: show them when they arrive
   int cols_ = 0;
   ChatStyle style_ = ChatStyle::Irc;
   int64_t builtAt_ = 0, scrollAt_ = 0, syncedAt_ = 0;

@@ -32,7 +32,7 @@ namespace {
 constexpr int64_t kRefreshMs = 120000;
 constexpr int kFeedLimit = 10, kReplyLimit = 20, kBookmarkMapLimit = 50, kBookmarkMapPages = 4,
               kFeedFollowPages = 3;
-constexpr int kSideLimit = 10;
+constexpr int kSideLimit = 10, kAttendeesLimit = 20;
 #if RC_LOW_MEM
 constexpr size_t kMaxTopics = 60;
 #else
@@ -110,6 +110,9 @@ bool FeedWorker::isFeedCommand(CmdType t) {
     case CmdType::Watch:
     case CmdType::Unwatch:
     case CmdType::OpenWatched:
+    case CmdType::Attend:
+    case CmdType::Unattend:
+    case CmdType::OpenAttendees:
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopics:
     case CmdType::OpenTopic:
@@ -173,6 +176,9 @@ void FeedWorker::handle(const Command& c) {
     case CmdType::Watch: watch(c, true); break;
     case CmdType::Unwatch: watch(c, false); break;
     case CmdType::OpenWatched: openWatched(c.n == 1); break;
+    case CmdType::Attend: attend(c, true); break;
+    case CmdType::Unattend: attend(c, false); break;
+    case CmdType::OpenAttendees: openAttendees(c.a, c.n == 1); break;
     case CmdType::OpenBookmarks: openBookmarks(c.n == 1); break;
     case CmdType::OpenTopics: openTopics(); break;
     case CmdType::OpenTopic: openTopic(c.a, c.n == 1); break;
@@ -381,6 +387,16 @@ void FeedWorker::openEntry(const Command& c) {
   bool watching = false;
   if (api_.watchStatus(c.a, watching).ok())
     lockedFeed().with([&](FeedState& s) { s.store.setWatching(watching); });
+  const bool hasEvent = lockedFeed().with([&](FeedState& s) {
+    const Entry* open = s.store.entry();
+    return open && open->id == c.a && open->hasEvent;
+  });
+  Attendance attendance;
+  if (hasEvent && api_.attendStatus(c.a, attendance).ok())
+    lockedFeed().with([&](FeedState& s) {
+      const Entry* open = s.store.entry();
+      if (open && open->id == c.a) s.store.setAttendance(attendance);
+    });
   setLoading(false);
   post(EvtType::EntryUpdated);
 }
@@ -521,6 +537,52 @@ void FeedWorker::watch(const Command& c, bool on) {
     if (open && open->id == c.a) s.store.setWatching(on);
   });
   post(EvtType::EntryUpdated);
+}
+
+// ---- Events ----
+
+void FeedWorker::attend(const Command& c, bool on) {
+  Attendance a;
+  ApiError e = api_.setAttend(c.a, on, a);
+  if (!e.ok()) {
+    if (e.http == 409) banner("Attendance has closed");
+    else if (e.http == 400) banner("No event on this entry");
+    else banner(errorText(e, false));
+    return;
+  }
+  lockedFeed().with([&](FeedState& s) {
+    const Entry* open = s.store.entry();
+    if (open && open->id == c.a) s.store.setAttendance(a);
+  });
+  banner(on ? "You're going" : "Not going", true);
+  post(EvtType::EntryUpdated);
+}
+
+void FeedWorker::openAttendees(const std::string& postId, bool append) {
+  std::string cursor;
+  if (append) {
+    cursor = lockedFeed().with([](FeedState& s) { return s.store.attendeesCursor(); });
+    if (cursor.empty()) {
+      post(EvtType::AttendeesUpdated);
+      return;
+    }
+  }
+  std::vector<std::string> names;
+  std::string next;
+  ApiError e = fetchList(kAttendeesLimit, [&](int limit) {
+    names.clear();
+    return api_.attendees(postId, cursor, limit, names, next);
+  });
+  if (!e.ok()) {
+    fail(e);
+    post(EvtType::AttendeesUpdated, "", 0, false);
+    return;
+  }
+  lockedFeed().with([&](FeedState& s) {
+    const Entry* open = s.store.entry();
+    if (open && open->id == postId) s.store.setAttendees(std::move(names), next, append);
+  });
+  post(EvtType::AttendeesUpdated);
 }
 
 // ---- Watched and Bookmarks lists ----
@@ -908,7 +970,7 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
   }
   NoticeView v = describeNotice(m, kPreviewCodePoints);
   if (v.open == NoticeOpen::None) return;
-  if (!social && m.type != "guild_new_thread" && m.targetId == openPostId()) {
+  if (!social && m.type != "guild_new_thread" && !isEventNotice(m.type) && m.targetId == openPostId()) {
     // The entry is on screen: refresh its replies instead of alerting.
     api_.markNotificationRead(m.id);
     fetchNewReplies(m.targetId);

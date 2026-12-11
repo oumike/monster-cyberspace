@@ -43,6 +43,7 @@ class ComposerScreen : public Screen {
 
   void fieldKey(const KeyEvent&);
   void menuKey(const KeyEvent&);
+  void openActions();  // Post/Save, the event's items, Discard
   void openMenu(Menu m, std::u32string title, std::vector<ListItem> items);
   void pick();
   void post();
@@ -69,6 +70,7 @@ class ComposerScreen : public Screen {
   int focus_ = kTitle;
   int cols_ = 40;       // the body width, for moving by line
   Menu menu_ = Menu::None;
+  std::vector<std::string> actionKeys_;  // the actions menu's rows
   bool toMap_ = false;  // the pending leave goes to the guild list
   bool toFeed_ = false;  // ... or to the feed list, even from a guild thread
   std::string lastEditId_;  // the entry a discarded edit goes back to
@@ -113,5 +115,67 @@ void composerBackgroundEvent(const Event&);
 // guild thread); Save sends EditEntry, Discard and Back return to it.
 void composerEditEntry(const std::string& postId, const std::string& guildSlug,
                        const EntryDraft& draft);
+// As composerEditEntry, opening the event form first (or, remove = true, the
+// Composer with the event taken off, for Save to send).
+void composerEditEntryEvent(const std::string& postId, const std::string& guildSlug,
+                            const EntryDraft& draft, bool remove = false);
+
+// The event form's link to the Composer's draft: its event (true when it
+// has one) and the start an edit may keep; Save sets it and goes back.
+bool composerDraftEvent(EntryEvent& out, int64_t& keptStartMs);
+void composerSetEvent(const EntryEvent& e);
+void composerReturn();
+
+// The draft's event (Composer → Add event…): title, location and link as
+// one-line fields, the start and length with steppers. Back returns to the
+// Composer, asking first when something changed.
+class EventEditScreen : public Screen {
+ public:
+  void enter(const std::string&) override;
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+  bool hasOverlay() const override { return box_.isOpen(); }
+  void closeOverlays() override { box_.close(); }
+  bool acceptsText() const override { return !box_.isOpen() && focus_ < kStarts; }
+  bool consumesBackspace() const override { return acceptsText(); }
+
+ private:
+  enum Field { kTitle, kWhere, kLink, kStarts, kLength, kFields };
+  EntryEvent current() const;
+  int parts() const { return focus_ == kStarts ? 3 : 2; }
+  void step(int field, int part, int delta);
+  void save();
+  void cancel();
+  void sync();
+
+  InputLine lines_[3];
+  int64_t startMs_ = 0;
+  int lenMin_ = 0;
+  int offsetMin_ = 0;
+  int64_t keptStartMs_ = -1;
+  EntryEvent before_;
+  int focus_ = kTitle, part_ = 0;
+  Overlay box_;  // "Discard changes?"
+
+  // The steppers' − and + on touch boards: a tap emits {Focus, part*2+plus, field}.
+  struct StepTap final : lvui::Tappable {
+    void tapped(lv_obj_t* obj, bool hold) override;
+    uint8_t field = 0;
+    int16_t index = 0;
+  };
+  StepTap taps_[10];  // Starts: 3 parts, Length: 2; − and + each
+  struct Views {
+    SyncGate<> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::InputField fieldViews_[3];
+    lv_obj_t* taps_[10] = {};
+    lv_obj_t* focus_ = nullptr;  // an outlined theme's focused part
+    lvui::MenuOverlay menuView_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
 
 }  // namespace rc

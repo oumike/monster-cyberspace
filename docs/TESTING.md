@@ -188,7 +188,7 @@ soon, wherever the board has them.
 - [ ] Settings parity (the M9, then each board): every Settings item,
       picker and slider `main` has is there and acts the same; a change from
       web config shows on the device at once.
-- [ ] First open: the room menu, the canned picker, the reader, a QR code,
+- [ ] First open: the room menu, the reader, a QR code,
       the member drawer, the side strip, the symbol table, the emoji tray
       and F10's help open with no visible pause the first time (they are
       made on first open).

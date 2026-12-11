@@ -22,7 +22,6 @@
 #include "ui/theme.h"
 #include "ui/unread_inbox.h"
 #include "chat/room_read.h"
-#include "config/phrases.h"
 #if RC_FEAT_MASCOT
 #include "store/mascot_store.h"
 #endif
@@ -395,9 +394,6 @@ void handleEvent(const Event& e) {
     case EvtType::CmailAlert:
       if (app().cfg.buzzer) board::beep(1600, 80);
       banner(e.text, false);
-      break;
-    case EvtType::PhrasesChanged:
-      app().cfg.phrases = splitPhrases(e.text);
       break;
 #if RC_FEAT_MASCOT
     case EvtType::MascotChanged:

@@ -171,7 +171,7 @@ Screens in `src/screens/` `build` their tree, `update` it each frame and
 `sync` their views; `router` owns the `ScreenHost`. `src/app/ui_task.cpp`
 runs the frame: events, touch, keys, `update`, `lv_timer_handler`, then the
 taps the views queued, through `handleKey`. Its global layers (banner, symbol
-tray, canned picker, docked keyboard, F10 help, screensaver) sit on
+tray, docked keyboard, F10 help, screensaver) sit on
 `lv_layer_top()`, most made on first use.
 `src/` holds networking, tasks, screens, and the web server; each board's HAL
 sits behind `src/hal/board.h` in `src/hal/<board>/` (boards return portable

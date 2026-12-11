@@ -154,16 +154,10 @@ bool systemScreen();
 // panel's pushRows only marks what changed; the board refreshes it from pollKey.
 bool eink();
 void setRotation(uint8_t r);
-// Text can be typed on the device (a keyboard or a touch keyboard). False:
-// text fields open the canned replies instead (ui/widgets/canned_picker.h).
-// Defaults to true (board_defaults.cpp).
-bool canType();
 // The emoji key (Ctrl) while typing opens the screen's actions first; the
 // same key again while they're open swaps them for the emoji tray (the M9).
 // Default false: it opens the tray straight away.
 bool emojiKeyOpensActions();
-// Boards that sleep on battery and wake on a timer (the X4). Defaults: none.
-bool sleepsOnBattery();
 // A board whose panel takes one text size only (the Cardputer ADV's 240x135:
 // Compact) sets out and returns true; the UI then uses it on every screen and
 // hides the text-size choice. Default false.
@@ -194,14 +188,6 @@ bool pointerIsMouse();
 bool quitHold(uint32_t& heldMs, uint32_t& totalMs);
 // Battery volts, 0 when unknown. Default 0.
 float batteryVolts();
-// Deep sleep: wakes on the board's wake button, or after timerUs (0: no
-// timer). Does not return. Default: a no-op.
-void deepSleep(uint64_t timerUs);
-// True when this boot is a deep-sleep timer wake. Default false.
-bool wokeByTimer();
-// Cuts the battery (a latch); does not return on boards that have one.
-// Default: a no-op.
-void powerOff();
 // GPS receiver. On: power, a 10 ms reset pulse, then the UART up. Off: the
 // UART down, then power off.
 bool hasGps();

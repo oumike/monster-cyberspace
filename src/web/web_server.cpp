@@ -30,13 +30,11 @@
 #include "app/ui_task.h"
 #include "chat/chat_source.h"
 #include "config/backup_yaml.h"
-#include "config/phrases.h"
 #include "core_version.h"
 #include "mascot/mascot.h"
 #include "hal/board.h"
 #include "net/wifi_list.h"
 #include "net/wifi_mgr.h"
-#include "power/power_policy.h"
 #include "store/backup_store.h"
 #if RC_FEAT_MASCOT
 #include "store/mascot_store.h"
@@ -63,7 +61,7 @@ namespace {
 using rc::Settings;
 
 constexpr size_t kMaxBody = 1024;
-// /api/settings: prefs, canned replies and the mascot in one body.
+// /api/settings: prefs, the mascot and security in one body.
 constexpr size_t kMaxSettingsBody = 8192;
 constexpr int kLoginWaitMs = 20000;
 
@@ -443,14 +441,6 @@ esp_err_t getPrefs(httpd_req_t* req) {
     if (board::hasCmailLight()) d["cmailLightName"] = board::cmailLightName();
   }
   d["webConfig"] = s.webConfig;
-  if (!board::canType()) {
-    JsonArray a = d["phrases"].to<JsonArray>();
-    for (const auto& p : s.phrases) a.add(p);
-  }
-  if (board::sleepsOnBattery()) {
-    d["idleSecs"] = s.idleSecs;
-    d["wakeMins"] = s.wakeMins;
-  }
   return sendJson(req, d);
 }
 
@@ -491,7 +481,6 @@ struct PrefsChange {
   rc::LedColor notifyLight, notifyMention, notifyFeed, notifyCmail;
   uint16_t notifyTimeout;
   bool webConfig;
-  uint32_t idleSecs, wakeMins;
   std::string ntp, tz, tzName;
   bool uiPrefs = false;  // textSize, buzzer or theme sent: the UI task applies them
 };
@@ -592,20 +581,6 @@ std::string parsePrefs(JsonVariantConst doc, const Settings& s, PrefsChange& c) 
     c.notifyTimeout = uint16_t(doc["notifyTimeout"].as<uint32_t>());
   }
   c.webConfig = doc["webConfig"].is<bool>() ? doc["webConfig"].as<bool>() : s.webConfig;
-  c.idleSecs = s.idleSecs;
-  c.wakeMins = s.wakeMins;
-  if (board::sleepsOnBattery() && !doc["idleSecs"].isNull()) {
-    if (!doc["idleSecs"].is<int>() || doc["idleSecs"].as<int>() < 0 ||
-        !rc::validIdleSecs(doc["idleSecs"].as<uint32_t>()))
-      return "Sleep after: 60, 120, 300, 600 or 1800 seconds";
-    c.idleSecs = doc["idleSecs"].as<uint32_t>();
-  }
-  if (board::sleepsOnBattery() && !doc["wakeMins"].isNull()) {
-    if (!doc["wakeMins"].is<int>() || doc["wakeMins"].as<int>() < 0 ||
-        !rc::validWakeMins(doc["wakeMins"].as<uint32_t>()))
-      return "Wake every: 5, 15, 30, 60 or 120 minutes, or 0 (never)";
-    c.wakeMins = doc["wakeMins"].as<uint32_t>();
-  }
   c.ntp = s.ntpServer;
   if (doc["ntpServer"].is<const char*>()) {
     c.ntp = doc["ntpServer"].as<const char*>();
@@ -647,11 +622,6 @@ void applyPrefs(const PrefsChange& c, const Settings& s) {
   if (c.webConfig != s.webConfig) {
     cfg.webConfig = c.webConfig;
     settings::saveWebConfig(c.webConfig);
-  }
-  if (c.idleSecs != s.idleSecs || c.wakeMins != s.wakeMins) {
-    cfg.idleSecs = c.idleSecs;
-    cfg.wakeMins = c.wakeMins;
-    settings::savePower(c.idleSecs, c.wakeMins);
   }
   if (RC_FEAT_SPELL && c.spellCheck != s.spellCheck) {
     cfg.spellCheck = c.spellCheck;
@@ -731,23 +701,6 @@ void applyPrefs(const PrefsChange& c, const Settings& s) {
     rc::postEvent(rc::Event{rc::EvtType::ZoomChanged, "", c.zoom, true});
 }
 
-// The canned replies, ["..."]; cleaned (config/phrases.h).
-std::string parsePhrases(JsonVariantConst v, std::vector<std::string>& out) {
-  if (board::canType()) return "Canned replies: this device has a keyboard";
-  if (!v.is<JsonArrayConst>()) return "Canned replies: send a list";
-  std::vector<std::string> in;
-  for (JsonVariantConst p : v.as<JsonArrayConst>())
-    if (p.is<const char*>()) in.push_back(p.as<const char*>());
-  out = rc::cleanPhrases(in);
-  return "";
-}
-
-void applyPhrases(const std::vector<std::string>& p) {
-  settings::savePhrases(p);
-  // The UI task owns the in-memory list.
-  rc::postEvent(rc::Event{rc::EvtType::PhrasesChanged, rc::joinPhrases(p), 0, true});
-}
-
 #if RC_FEAT_MASCOT
 // {"art":[...],"phrases":[...]}, or {"reset":true} for Fluffy and his words.
 // Art or phrases equal to the defaults are stored empty (the default).
@@ -799,20 +752,6 @@ esp_err_t postPrefs(httpd_req_t* req) {
   apply();
 #endif
   return r;
-}
-
-esp_err_t postPhrases(httpd_req_t* req) {
-  if (!authorized(req)) return ESP_OK;
-  if (board::canType()) return fail(req, "404 Not Found", "This device has a keyboard");
-  std::string body;
-  if (!readBody(req, body, 2048)) return fail(req, "400 Bad Request", "Bad request");
-  JsonDocument doc;
-  if (deserializeJson(doc, body)) return fail(req, "400 Bad Request", "Send {\"phrases\":[\"...\"]}");
-  std::vector<std::string> p;
-  const std::string err = parsePhrases(doc["phrases"], p);
-  if (!err.empty()) return fail(req, "400 Bad Request", err);
-  applyPhrases(p);
-  return okReply(req, "Saved");
 }
 
 #if RC_FEAT_MASCOT
@@ -873,7 +812,7 @@ esp_err_t postSecurity(httpd_req_t* req) {
   return okReply(req, "Saved. The setup-AP password applies the next time setup mode runs.");
 }
 
-// The page's one Save: {"prefs":{...},"phrases":[...],"mascot":{...},
+// The page's one Save: {"prefs":{...},"mascot":{...},
 // "security":{...},"autoUpdate":true}, every part optional and in the shape
 // its own endpoint takes. Every part is checked before any is written, so a
 // bad field saves nothing.
@@ -891,9 +830,6 @@ esp_err_t postSettings(httpd_req_t* req) {
   PrefsChange prefs;
   const bool hasPrefs = root["prefs"].is<JsonObjectConst>();
   if (hasPrefs) err = parsePrefs(root["prefs"], s, prefs);
-  std::vector<std::string> phrases;
-  const bool hasPhrases = !root["phrases"].isNull();
-  if (err.empty() && hasPhrases) err = parsePhrases(root["phrases"], phrases);
 #if RC_FEAT_MASCOT
   rc::Mascot mascot;
   const bool hasMascot = root["mascot"].is<JsonObjectConst>();
@@ -933,7 +869,6 @@ esp_err_t postSettings(httpd_req_t* req) {
   if (hasSecurity) settings::saveSecurity(page, ap);
   wipe(page);
   wipe(ap);
-  if (hasPhrases) applyPhrases(phrases);
 #if RC_FEAT_OTA
   if (hasAuto) {
     settings::saveAutoUpdate(autoUpdate);
@@ -1144,7 +1079,6 @@ void begin() {
       {"/api/zones", HTTP_GET, getZones},
       {"/api/security", HTTP_POST, postSecurity},
       {"/api/settings", HTTP_POST, postSettings},
-      {"/api/phrases", HTTP_POST, postPhrases},
 #if RC_FEAT_MASCOT
       {"/api/mascot", HTTP_GET, getMascot},
       {"/api/mascot", HTTP_POST, postMascot},

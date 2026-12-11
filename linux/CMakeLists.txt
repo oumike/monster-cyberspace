@@ -128,8 +128,7 @@ find_package(CURL REQUIRED)
 
 # The rest of src/: everything but the files replaced above, main.cpp (the
 # replacement has main()), other boards' HALs, OTA and the Launcher check
-# (ESP partition tables). The power service is built but idle:
-# sleepsOnBattery() is false.
+# (ESP partition tables).
 file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS "${REPO}/src/*.cpp")
 list(FILTER APP_SOURCES EXCLUDE REGEX "/src/hal/")
 foreach(r ${REPLACE_SOURCES})

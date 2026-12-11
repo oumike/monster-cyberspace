@@ -1164,8 +1164,7 @@ At `http://monster-cyberspace.local`, or the device IP, on your LAN:
 - Lights and sound: alert sound, vibrate on tap and on alerts (the T-Display
   P4), notify light, LED brightness, power light and Wi-Fi light colours (the
   Tanmatsu), keyboard light (boards with a lit keyboard); only what the board has
-- Canned replies (boards without a keyboard), Mascot (see Mascot below),
-  Power (boards that sleep on battery)
+- Mascot (see Mascot below)
 - Time: zone and NTP server (see Time and time zone below)
 - Security: page password, setup-AP password, and whether the page is served
   on the joined Wi-Fi

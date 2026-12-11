@@ -62,9 +62,6 @@ void SetupScreen::enter(const std::string&) {
 void SetupScreen::activate(int i) {
   if (i < 0 || size_t(i) >= options_.size()) return;
   const Option o = options_[size_t(i)];
-  if ((o == Option::JoinWifi || o == Option::LogIn) &&
-      ui::typingElsewhere(RC_FEAT_WIFI_MGMT ? "Join Wi-Fi and sign in" : "Sign in"))
-    return;
   switch (o) {
     case Option::JoinWifi:
 #if RC_FEAT_WIFI_MGMT

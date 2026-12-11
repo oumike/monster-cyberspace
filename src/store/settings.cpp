@@ -2,10 +2,8 @@
 
 #include <Preferences.h>
 
-#include "config/phrases.h"
 #include "feature_flags.h"
 #include "hal/board.h"
-#include "power/power_policy.h"
 #include "tz/zones.h"
 #include "ui/rotation.h"
 #include "ui/screen_timeout.h"
@@ -100,12 +98,7 @@ void load(rc::Settings& s) {
   s.autoRotate = p.getBool("autorot", true);
   s.zoom = rc::winfit::zoomSetting(p.getUChar("zoom", rc::winfit::kZoomDefault));
   s.lastRoom = getStr(p, "room", s.lastRoom);
-  if (p.isKey("phrases")) s.phrases = rc::splitPhrases(getStr(p, "phrases", ""));
   s.webConfig = p.getBool("webcfg", !RC_WEB_OPT_IN);
-  s.idleSecs = p.getUInt("idlesecs", 300);
-  if (!rc::validIdleSecs(s.idleSecs)) s.idleSecs = 300;
-  s.wakeMins = p.getUInt("wakemins", 15);
-  if (!rc::validWakeMins(s.wakeMins)) s.wakeMins = 15;
   p.end();
 }
 
@@ -266,25 +259,10 @@ void saveVibrate(bool tap, bool alert) {
   p.end();
 }
 
-void savePhrases(const std::vector<std::string>& phrases) {
-  Preferences p;
-  if (!p.begin(kNs, false)) return;
-  p.putString("phrases", rc::joinPhrases(phrases).c_str());
-  p.end();
-}
-
 void saveWebConfig(bool on) {
   Preferences p;
   if (!p.begin(kNs, false)) return;
   p.putBool("webcfg", on);
-  p.end();
-}
-
-void savePower(uint32_t idleSecs, uint32_t wakeMins) {
-  Preferences p;
-  if (!p.begin(kNs, false)) return;
-  p.putUInt("idlesecs", idleSecs);
-  p.putUInt("wakemins", wakeMins);
   p.end();
 }
 
@@ -324,9 +302,7 @@ void saveAll(const rc::Settings& s) {
   saveVibrate(s.tapVibrate, s.alertVibrate);
   saveNotifyLights(s);
   saveNotifyTimeout(s.notifyTimeoutSecs);
-  savePhrases(s.phrases);
   saveWebConfig(s.webConfig);
-  savePower(s.idleSecs, s.wakeMins);
   saveAccount(s.email, s.refreshToken);
   if (s.refreshToken.empty()) clearToken();
 }

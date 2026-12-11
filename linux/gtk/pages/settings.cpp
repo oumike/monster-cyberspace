@@ -262,17 +262,15 @@ class SettingsPage : public Page {
     }
 
 #if RC_FEAT_SPELL
-    if (board::canType()) {
-      pack(label("Typing", "mc-heading", false));
-      grid_ = newGrid();
-      spell_ = toggle();
-      addRow("Spell check", spell_);
-      onSwitch(spell_, [this](bool on) {
-        if (syncing_ || on == app().cfg.spellCheck) return;
-        app().cfg.spellCheck = on;
-        settings::saveSpellCheck(on);
-      });
-    }
+    pack(label("Typing", "mc-heading", false));
+    grid_ = newGrid();
+    spell_ = toggle();
+    addRow("Spell check", spell_);
+    onSwitch(spell_, [this](bool on) {
+      if (syncing_ || on == app().cfg.spellCheck) return;
+      app().cfg.spellCheck = on;
+      settings::saveSpellCheck(on);
+    });
 #endif
 
     buildWebConfig();

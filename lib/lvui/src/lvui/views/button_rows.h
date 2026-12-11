@@ -12,8 +12,8 @@
 
 namespace lvui {
 
-// The one-row pickers. The palette and the canned picker are rc::Overlay
-// menus (MenuOverlay draws them); the emoji tray is SymbolBox on the emoji set.
+// The one-row pickers. The palette is an rc::Overlay menu (MenuOverlay draws
+// it); the emoji tray is SymbolBox on the emoji set.
 
 // rc::SpellStrip as a row of options on an inputBg bar, each " word " with a
 // cell between them, as SpellStrip::render draws it: the selection filled

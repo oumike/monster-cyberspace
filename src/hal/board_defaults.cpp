@@ -10,13 +10,11 @@ __attribute__((weak)) bool hasSound() { return true; }
 __attribute__((weak)) const char* backupPlaceName() { return "SD card"; }
 __attribute__((weak)) bool hasVolume() { return false; }
 __attribute__((weak)) void setVolume(uint8_t) {}
-__attribute__((weak)) bool canType() { return true; }
 __attribute__((weak)) bool systemKeyboard() { return false; }
 __attribute__((weak)) void showSystemKeyboard(bool) {}
 __attribute__((weak)) void textField(rc::TextKind) {}
 __attribute__((weak)) bool systemScreen() { return false; }
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }
-__attribute__((weak)) bool sleepsOnBattery() { return false; }
 __attribute__((weak)) bool fixedTextSize(rc::TextSize&) { return false; }
 __attribute__((weak)) bool hasLargeText() { return true; }
 __attribute__((weak)) bool tallTouchBar() { return false; }
@@ -27,9 +25,6 @@ __attribute__((weak)) bool panelSizeChanged() { return false; }
 __attribute__((weak)) bool pointerIsMouse() { return false; }
 __attribute__((weak)) bool quitHold(uint32_t&, uint32_t&) { return false; }
 __attribute__((weak)) float batteryVolts() { return 0.0f; }
-__attribute__((weak)) void deepSleep(uint64_t) {}
-__attribute__((weak)) bool wokeByTimer() { return false; }
-__attribute__((weak)) void powerOff() {}
 __attribute__((weak)) bool setRedraw(void (*)()) { return false; }
 __attribute__((weak)) bool hasHaptic() { return false; }
 __attribute__((weak)) void haptic(int) {}

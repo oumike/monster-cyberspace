@@ -281,20 +281,7 @@ static const char kPage[] = R"HTML(<!doctype html>
 <div class="row" id="kbrow" hidden><label for="kblight">Keyboard light</label><select id="kblight"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="off">Off</option></select></div>
 </section>
 
-<section id="phraseblock" data-name="Canned replies" hidden>
-<h2>Canned replies</h2>
-<p>This device has no keyboard: replying picks one of these, or an emoji. Up to 10, 80 characters each, one per line.</p>
-<textarea id="phrases" rows="10" aria-label="Canned replies"></textarea>
-</section>
-
 )HTML" RC_MASCOT_HTML R"HTML(
-<section id="powerblock" data-name="Power" hidden>
-<h2>Power</h2>
-<p>On battery the device sleeps when left alone, and wakes now and then to fetch what's new. On USB it stays awake.</p>
-<div class="row"><label for="idle">Sleep after</label><select id="idle"><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="1800">30 min</option></select></div>
-<div class="row"><label for="wake">Wake every</label><select id="wake"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option><option value="0">Never (a button wakes it)</option></select></div>
-</section>
-
 <section id="time" data-name="Time">
 <h2>Time</h2>
 <div class="row"><label for="tzpick">Time zone</label><select id="tzpick"></select></div>
@@ -378,9 +365,6 @@ const F=[
   {ids:['pwrlight'],label:'Power light',put:b=>{P(b).powerLight=$('pwrlight').value;}},
   {ids:['wifijoin','wifiap','wifilook'],label:'Wi-Fi light',put:b=>{P(b).wifiJoined=$('wifijoin').value;P(b).wifiSetup=$('wifiap').value;P(b).wifiLooking=$('wifilook').value;}},
   {ids:['kblight'],label:'Keyboard light',put:b=>{P(b).kbLight=$('kblight').value;}},
-  {ids:['phrases'],label:'Canned replies',put:b=>{b.phrases=$('phrases').value.split('\n');}},
-  {ids:['idle'],label:'Sleep after',put:b=>{P(b).idleSecs=+$('idle').value;}},
-  {ids:['wake'],label:'Wake every',put:b=>{P(b).wakeMins=+$('wake').value;}},
   {ids:['tzpick','tz'],label:'Time zone',put:b=>{P(b).tzName=$('tzpick').value;P(b).tz=$('tz').value;}},
   {ids:['ntp'],label:'NTP server',put:b=>{P(b).ntpServer=$('ntp').value;}},
   {ids:['pagepw','pageoff'],label:'Page password',put:b=>{(b.security=b.security||{}).pagePassword=$('pageoff').checked?'':$('pagepw').value;}},
@@ -481,7 +465,7 @@ async function loadPrefs(){const p=await call('GET','/api/prefs');if(p.tz===unde
   $('scrsecs').value=String(p.screenOnSecs);$('scrsaver').value=p.screenSaver?'1':'0';
   if(showRow('chatrow',!!p.chatStyle))$('chat').value=p.chatStyle;
   if(showRow('unrrow',!!p.unreadFilter))$('unr').value=p.unreadFilter;
-  if(showRow('spellrow',p.spellCheck!==undefined&&!p.phrases))$('spell').checked=p.spellCheck!==false;
+  if(showRow('spellrow',p.spellCheck!==undefined))$('spell').checked=p.spellCheck!==false;
   if(showRow('volrow',p.volume!==undefined)){$('vol').value=p.buzzer?p.volume:0;volShow();}
   if(showRow('buzzrow',p.buzzer!==undefined&&p.volume===undefined))$('buzzer').checked=!!p.buzzer;
   if(showRow('vibrow',p.tapVibrate!==undefined)){$('tapvib').checked=p.tapVibrate;$('alertvib').checked=p.alertVibrate;}
@@ -492,8 +476,6 @@ async function loadPrefs(){const p=await call('GET','/api/prefs');if(p.tz===unde
   if(showRow('kbrow',!!p.kbLight))$('kblight').value=p.kbLight;
   $('lights').hidden=!$('lights').querySelector('.row:not([hidden])');
   $('webcfg').checked=p.webConfig!==false;
-  if(showRow('phraseblock',!!p.phrases))$('phrases').value=p.phrases.join('\n');
-  if(showRow('powerblock',p.idleSecs!==undefined)){$('idle').value=String(p.idleSecs);$('wake').value=String(p.wakeMins);}
   $('tz').value=p.tz;$('tzpick').value=listed(p.tzName)?p.tzName:'';tzCustom();$('ntp').value=p.ntpServer;
 )JS" RC_WIFI_PREFS_JS R"JS(}
 

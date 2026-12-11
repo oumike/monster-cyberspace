@@ -55,7 +55,6 @@ bool fromTouch() { return false; }
 uint32_t inputSeq() { return 0; }
 std::string monsterWord() { return ""; }
 void showKeyboard() {}
-bool typingElsewhere(const char*) { return false; }
 
 void previewBrightness(int) {}
 void previewLedLevel(int) {}

@@ -46,9 +46,6 @@ std::string monsterWord();
 // Docks the on-screen keyboard after this key, on touch boards without a
 // keyboard, if the screen then takes text.
 void showKeyboard();
-// Boards that can't type (board::canType): shows "<what> from web config"
-// and returns true, so the caller skips its text field.
-bool typingElsewhere(const char* what);
 // Shows the screen at pct brightness until called with -1, which goes back
 // to the setting. UI task only (Settings' slider).
 void previewBrightness(int pct);

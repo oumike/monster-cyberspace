@@ -12,7 +12,6 @@
 #include <memory>
 
 #include "app/app_state.h"
-#include "app/power_service.h"
 #include "app/queues.h"
 #include "chat/chat_source.h"
 #include "feature_flags.h"
@@ -30,7 +29,6 @@
 #include "lvui/views/button_rows.h"
 #include "lvui/views/cell_text.h"
 #include "lvui/views/keyboard.h"
-#include "lvui/views/menu_overlay.h"
 #include "lvui/views/view_util.h"
 #include "input/backspace.h"
 #include "input/double_tap.h"
@@ -67,7 +65,6 @@
 #include "ui/tilt_rotate.h"
 #include "ui/widgets/osk.h"
 #include "ui/widgets/overlay.h"
-#include "ui/widgets/canned_picker.h"
 #include "ui/widgets/symbol_table.h"
 #include "util/utf8.h"
 
@@ -110,11 +107,7 @@ bool deletedOnce = false;
 Osk osk;
 bool oskShown = false;
 SymbolTable symbols;
-// Boards that can't type (board::canType): canned replies instead of a text
-// field. cannedEmoji: the emoji tray was opened from it, so a pick sends.
-CannedPicker canned;
 bool keysHelp = false;  // F10's table of the function keys
-bool cannedEmoji = false;
 // board::emojiKeyOpensActions: the emoji key opened the screen's actions
 // while typing, on this screen; pressed again while they're open, the tray.
 bool emojiOpenedActions = false;
@@ -230,17 +223,14 @@ struct QuitHold {
 constexpr uint32_t kQuitShowMs = 150;
 
 // What the UI task draws over every screen, on lv_layer_top(): in `area`
-// (the screen above the keyboard) the emoji tray, the canned picker, F10's
-// keys and the banner, in that order from the bottom (the canned picker
-// comes to the front each time it opens); the docked keyboard below it; the
-// screensaver over all; and the last image before sleep or power off.
-// The tray, the picker, the keys and the keyboard exist only while they are
-// open (syncLayers, relayout), for the memory they would hold.
+// (the screen above the keyboard) the emoji tray, F10's keys and the banner,
+// in that order from the bottom; the docked keyboard below it; and the
+// screensaver over all. The tray, the keys and the keyboard exist only while
+// they are open (syncLayers, relayout), for the memory they would hold.
 struct Layers {
   lv_obj_t* root = nullptr;
   lv_obj_t* area = nullptr;
   std::unique_ptr<lvui::SymbolBox> symbols;
-  std::unique_ptr<lvui::MenuOverlay> canned;
   std::unique_ptr<Help> help;
   std::unique_ptr<QuitHold> quit;
   lvui::Banner banner;
@@ -248,8 +238,6 @@ struct Layers {
   std::unique_ptr<lvui::Keyboard> keyboard;
   lv_obj_t* saver = nullptr;
   lvui::CellText saverText;
-  lv_obj_t* last = nullptr;
-  lvui::CellText lastText;
   // The grid the area holds, for the parts made later.
   int cols = 1, rows = 1;
   lvui::Cell cell{};
@@ -349,11 +337,6 @@ void relayout(TextSize ts) {
   lvui::addStyle(L.saver, lvui::Role::Screen);
   L.saverText.create(L.saver);
   lvui::setHidden(L.saver, true);
-
-  L.last = lvui::plainBox(L.root);
-  lv_obj_set_size(L.last, w, h);
-  L.lastText.create(L.last);
-  lvui::setHidden(L.last, true);
 }
 
 // router's hook before each build: the font the screen about to be built
@@ -755,25 +738,11 @@ void syncLayers(int64_t now) {
       lv_obj_move_to_index(L.symbols->obj(), 0);  // the bottom of the area
     } else {
       symbols.close();
-      cannedEmoji = false;
     }
   }
   if (L.symbols) {
     L.symbols->sync(symbols);
     if (!symbols.isOpen()) drop(L.symbols, L.symbols->obj());
-  }
-  if (canned.isOpen() && !L.canned) {
-    if (lvui::ScreenHost::roomFor(kLayerBytes)) {
-      L.canned = std::make_unique<lvui::MenuOverlay>();
-      L.canned->create(L.area);
-      L.canned->setPlace(OverlayPlace::Centre, (L.rows - 1) * L.cell.h);
-    } else {
-      canned.close();
-    }
-  }
-  if (L.canned) {
-    L.canned->sync(canned.box());
-    if (!canned.isOpen()) drop(L.canned, L.canned->backdrop());
   }
   const bool helpShown = on && keysHelp;
   if (helpShown && !L.help) {
@@ -897,9 +866,6 @@ void handleEvent(const Event& e) {
     case EvtType::NotifyPreview:
       notifyLightPreview(ledColorFromIndex(e.code & 0xff), NotifySource((e.code >> 8) & 0xff));
       break;
-    case EvtType::PhrasesChanged:
-      app().cfg.phrases = splitPhrases(e.text);
-      break;
 #if RC_FEAT_MASCOT
     case EvtType::MascotChanged:
       mascotstore::load(app().mascot);  // a failed read keeps the current one
@@ -937,62 +903,10 @@ void wake() {
   setLit(255);
 }
 
-// The last image before deep sleep or power off; e-paper keeps it. whole:
-// the line alone, centred; otherwise it replaces the bottom row of what is
-// on screen (the open screen or the screensaver).
-void finalScreen(const std::string& line, bool whole) {
-  showOsk(false);
-  const Theme& t = currentTheme();
-  panelOn();
-  Layers& L = *layers;
-  if (L.oskBox) lvui::setHidden(L.oskBox, true);
-  lvui::setHidden(L.last, false);
-  if (whole) lvui::setBgColor(L.last, t.bg);
-  else lv_obj_set_style_bg_opa(L.last, LV_OPA_TRANSP, LV_PART_MAIN);
-  lvui::CellText& tx = L.lastText;
-  const int cols = tx.cols(), rows = tx.rows();
-  const std::u32string text = utf8ToU32(line);
-  const int w = int(text.size()), c0 = std::max(0, (cols - w) / 2);
-  tx.begin();
-  if (whole) {
-    tx.line(c0, rows / 2, text, t.fg);
-  } else {
-    std::u32string row(std::max(cols, 0), U' ');
-    for (int i = 0; i < w && c0 + i < cols; ++i) row[c0 + i] = text[i];
-    tx.filled(0, rows - 1, row, t.fg, t.bg);
-  }
-  tx.end();
-  lv_refr_now(nullptr);
-  board::displaySleep(true);
-}
-
-// Sleep or power off came back: the screen goes on as it was.
-void hideFinal() {
-  if (layers) lvui::setHidden(layers->last, true);
-}
-
-// A canned reply goes in as typing, then Select sends it through the
-// screen's own send path.
-void sendCanned(const std::u32string& text) {
-  for (char32_t c : text) {
-    KeyEvent k;
-    k.action = Action::Char;
-    k.ch = c;
-    router::screen().onKey(k);
-  }
-  router::screen().onKey(KeyEvent{Action::Select});
-}
-
 void handleKey(const KeyEvent& key) {
   ++inputCount;
   int64_t now = nowMs();
   KeyEvent k = key;
-  power_service::input();
-  if (k.action == Action::PowerOff && board::sleepsOnBattery()) {
-    finalScreen("Powered off \u2014 press Power to turn on", true);
-    power_service::powerOff();
-    return;
-  }
   if (power != Power::On) {
     // Just after the timeout locks the screen, input is ignored.
     if (now - lockedAt < kLockQuietMs) return;
@@ -1044,35 +958,7 @@ void handleKey(const KeyEvent& key) {
     return;
   }
   // Function-key jumps work from anywhere, past an open picker.
-  if (isJump(k.action) && (canned.isOpen() || symbols.isOpen())) {
-    canned.close();
-    symbols.close();
-    cannedEmoji = false;
-  }
-  if (canned.isOpen()) {
-    CannedPicker::Out o = canned.key(k);
-    if (o.kind == CannedPicker::Kind::Send) {
-      sendCanned(o.text);
-    } else if (o.kind == CannedPicker::Kind::Emoji) {
-#if RC_FEAT_EMOJI
-      cannedEmoji = true;
-      symbols.setBackspaceCloses(false);
-      symbols.open(U"", SymbolTable::Set::Emoji, board::upDownOnly());
-#endif
-    } else if (o.kind == CannedPicker::Kind::Closed) {
-      router::screen().onKey(KeyEvent{Action::ClearLine});  // a reply's "@name "
-    }
-    return;
-  }
-  if (symbols.isOpen() && cannedEmoji) {
-    SymbolTable::Out o = symbols.key(k);
-    if (o.kind == SymbolTable::Kind::Insert) {
-      symbols.close();
-      sendCanned(std::u32string(1, o.ch));
-    }
-    if (!symbols.isOpen()) cannedEmoji = false;
-    return;
-  }
+  if (isJump(k.action) && symbols.isOpen()) symbols.close();
   if (symbols.isOpen()) {
     SymbolTable::Out o = symbols.key(k);
     if (o.kind == SymbolTable::Kind::Insert) {
@@ -1310,19 +1196,6 @@ void taskMain(void*) {
     applyBacklight();
     applyStatusLights();
     applyNotifyLight();
-    switch (power_service::step()) {
-      case PowerStep::Stay: break;
-      case PowerStep::Sleep:
-        finalScreen("Sleeping \u2014 updated " + clockText(), false);
-        power_service::sleep();
-        hideFinal();
-        break;
-      case PowerStep::PowerOff:
-        finalScreen("Battery empty \u2014 charge to turn on", true);
-        power_service::powerOff();
-        hideFinal();
-        break;
-    }
 
     int64_t now = nowMs();
     if (power == Power::Saver && now >= saverUntil) {
@@ -1355,13 +1228,6 @@ void taskMain(void*) {
       }
     }
     if (oskShown && !router::screen().acceptsText()) showOsk(false);
-    if (oskWanted && !board::canType()) {
-      oskWanted = false;
-      if (power == Power::On && router::current() == beforeScreen && router::screen().acceptsText()) {
-        canned.open(app().cfg.phrases, RC_FEAT_EMOJI != 0);
-        if (!canned.isOpen()) ui::banner("No phrases: add them in web config", true);
-      }
-    }
     if (oskWanted) {
       oskWanted = false;
       if (power == Power::On && board::hasTouch() && !board::hasKeyboard() && !symbols.isOpen() &&
@@ -1376,10 +1242,6 @@ void taskMain(void*) {
     if (symbols.isOpen() && (router::current() != beforeScreen || power != Power::On ||
                              !router::screen().acceptsText()))
       symbols.close();
-    if (!symbols.isOpen()) cannedEmoji = false;
-    if (canned.isOpen() && (router::current() != beforeScreen || power != Power::On ||
-                            !router::screen().acceptsText()))
-      canned.close();
     // Settings and web config change the theme between frames: restyle, and
     // build it all again (views copy some colours when they are made).
     if (app().cfg.theme != shown) {
@@ -1432,7 +1294,6 @@ void start() {
     if (app().cfg.textSize == TextSize::Compact) app().cfg.textSize = TextSize::Comfortable;
 #endif
   }
-  power_service::begin();
   baseCursor = board::hasKeys() || board::sideNav();
   setCursorShown(baseCursor);
   lvui::setTouchOnly(!board::hasKeys());
@@ -1512,12 +1373,6 @@ uint32_t inputSeq() { return inputCount; }
 std::string monsterWord() { return words.next(esp_random(), app().mascot.phrases); }
 
 void showKeyboard() { oskWanted = true; }
-
-bool typingElsewhere(const char* what) {
-  if (board::canType()) return false;
-  banner(std::string(what) + " from web config", true);
-  return true;
-}
 
 void banner(const std::string& text, bool error) {
   topBanner.show(utf8ToU32(text), nowMs(), error ? 6000 : 4000, error);

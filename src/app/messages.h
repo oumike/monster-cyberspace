@@ -168,7 +168,6 @@ enum class EvtType {
   NotifyPreview,        // from the web page: code = rc::LedColor index | rc::NotifySource << 8, one double blink
   AllRead,              // MarkAllRead: ok when the notifications were marked; text = banner
   RoomsRead,            // MarkRoomsRead: ok when every room was marked; text = banner
-  PhrasesChanged,       // from the web page: text = the canned replies, one per line
   MascotChanged,        // from the web page: the mascot partition was rewritten
 };
 

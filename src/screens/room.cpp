@@ -285,8 +285,6 @@ void RoomScreen::typingKey(const KeyEvent& k) {
         send();
       } else if (!log_.following()) {
         openMessageMenu();
-      } else if (!board::canType()) {
-        ui::showKeyboard();  // the canned replies
       } else {
         openRoomMenu();
       }
@@ -308,7 +306,7 @@ void RoomScreen::typingKey(const KeyEvent& k) {
 void RoomScreen::refreshSlash() {
   const std::u32string& text = input_.text();
   const bool wasOpen = slash_.isOpen();
-  if (!board::canType() || reasonMode_ || (!wasOpen && text != U"/")) return;
+  if (reasonMode_ || (!wasOpen && text != U"/")) return;
   slashHits_ = paletteMatches(dm_ ? PaletteKind::Cmail : PaletteKind::Circ, text);
   if (slashHits_.empty()) {
     slash_.close();

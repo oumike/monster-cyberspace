@@ -202,7 +202,7 @@ class SettingsScreen : public Screen {
   enum class Confirm {
     None, Logout, Reset, Rotation, Timeout, KbLight, PowerLight, WifiJoined, WifiSetup,
     WifiLooking, NotifyLight, NotifyMention, NotifyFeed, NotifyCmail, NotifyTimeout, Theme,
-    Update, Idle, Wake
+    Update
   };
   void activate(int item);
   void openZones();

@@ -20,7 +20,6 @@
 #include "screens/status_lines.h"
 #include "store/backup_store.h"
 #include "store/settings.h"
-#include "power/power_policy.h"
 #include "tz/zones.h"
 #include "ui/brightness.h"
 #include "ui/led_level.h"
@@ -83,8 +82,6 @@ enum Item {
   kNotifyCmail,
   kNotifyTimeout,
   kSpellCheck,
-  kIdle,
-  kWake,
   kWifi,
   kWebConfig,
   kSetupAp,
@@ -137,11 +134,7 @@ std::vector<Item> menuItems() {
     if (RC_FEAT_CMAIL) v.push_back(kNotifyCmail);
     v.push_back(kNotifyTimeout);
   }
-  if (RC_FEAT_SPELL && board::canType()) v.push_back(kSpellCheck);
-  if (board::sleepsOnBattery()) {
-    v.push_back(kIdle);
-    v.push_back(kWake);
-  }
+  if (RC_FEAT_SPELL) v.push_back(kSpellCheck);
   v.push_back(kWifi);
   if (RC_FEAT_WEB_CONFIG) v.push_back(kWebConfig);
   if (RC_FEAT_WIFI_MGMT) v.push_back(kSetupAp);
@@ -188,16 +181,6 @@ std::u32string firmwareValue(const ota::Status& s) {
   return widen("v" RC_VERSION);
 }
 #endif
-
-std::u32string idleLabel(uint32_t secs) {
-  return widen((std::to_string(secs / 60) + " min").c_str());
-}
-
-std::u32string wakeLabel(uint32_t mins) {
-  if (mins == 0) return U"never";
-  if (mins >= 60) return widen((std::to_string(mins / 60) + " h").c_str());
-  return widen((std::to_string(mins) + " min").c_str());
-}
 
 #ifndef RC_LOW_MEM
 #define RC_LOW_MEM 0
@@ -356,17 +339,6 @@ void SettingsScreen::applyChoice(Confirm c, int i) {
       app().cfg.notifyTimeoutSecs = kNotifyTimeoutSecs[i];
       settings::saveNotifyTimeout(app().cfg.notifyTimeoutSecs);
     }
-    return;
-  }
-  if (c == Confirm::Idle || c == Confirm::Wake) {
-    AppState& a = app();
-    if (c == Confirm::Idle && i >= 0 && i < int(std::size(kIdleChoices)))
-      a.cfg.idleSecs = kIdleChoices[i];
-    else if (c == Confirm::Wake && i >= 0 && i < int(std::size(kWakeChoices)))
-      a.cfg.wakeMins = kWakeChoices[i];
-    else
-      return;
-    settings::savePower(a.cfg.idleSecs, a.cfg.wakeMins);
     return;
   }
   if (i != 1) return;
@@ -732,24 +704,6 @@ void SettingsScreen::activate(int item) {
       app().cfg.spellCheck = !app().cfg.spellCheck;
       settings::saveSpellCheck(app().cfg.spellCheck);
       break;
-    case kIdle:
-    case kWake: {
-      const bool idle = item == kIdle;
-      std::vector<ListItem> rows;
-      int sel = 0;
-      const size_t n = idle ? std::size(kIdleChoices) : std::size(kWakeChoices);
-      for (size_t i = 0; i < n; ++i) {
-        const uint32_t v = idle ? kIdleChoices[i] : kWakeChoices[i];
-        ListItem row{idle ? idleLabel(v) : wakeLabel(v), U""};
-        if (v == (idle ? app().cfg.idleSecs : app().cfg.wakeMins)) {
-          row.marker = true;
-          sel = int(i);
-        }
-        rows.push_back(std::move(row));
-      }
-      openChoice(idle ? Confirm::Idle : Confirm::Wake, idle ? U"sleep after" : U"wake every", std::move(rows), sel);
-      break;
-    }
     case kWebConfig:
 #if RC_WEB_OPT_IN
       router::go(router::Id::WebConfig);
@@ -901,12 +855,6 @@ std::vector<ListItem> itemRows(const std::vector<Item>& items, bool buttons, boo
       case kSpellCheck:
         rows.push_back(ListItem{U"Spell check", a.cfg.spellCheck ? U"on" : U"off"});
         break;
-      case kIdle:
-        rows.push_back(ListItem{U"Sleep after", idleLabel(a.cfg.idleSecs)});
-        break;
-      case kWake:
-        rows.push_back(ListItem{U"Wake every", wakeLabel(a.cfg.wakeMins)});
-        break;
       case kWebConfig:
 #if RC_WEB_OPT_IN
         rows.push_back(ListItem{U"Web config page", a.cfg.webConfig ? U"on" : U"off"});
@@ -975,8 +923,7 @@ bool SettingsScreen::confirmPicks() const {
          confirm_ == Confirm::NotifyLight || confirm_ == Confirm::NotifyMention ||
          confirm_ == Confirm::NotifyFeed || confirm_ == Confirm::NotifyCmail ||
          confirm_ == Confirm::NotifyTimeout ||
-         confirm_ == Confirm::Theme || confirm_ == Confirm::Idle ||
-         confirm_ == Confirm::Wake;
+         confirm_ == Confirm::Theme;
 }
 
 const Slider* SettingsScreen::openSlider() const {

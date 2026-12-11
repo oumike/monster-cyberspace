@@ -137,14 +137,11 @@ void FeedListScreen::onKey(const KeyEvent& k) {
     case Action::Right: {
       int i = list_.selected();
       // The Feed's New entry row and a guild's New thread row: its id is
-      // empty, and it composes, behind the same check as the commands menu's
-      // New entry / New thread (boards that can't type write from web config).
+      // empty, and it composes, like the commands menu's New entry / New
+      // thread.
       if (composeRow_ && i == 0) {
-        if (kind_ == Kind::Guild) {
-          if (!ui::typingElsewhere("Start threads")) router::go(router::Id::Composer, "guild:" + slug_);
-        } else if (!ui::typingElsewhere("Write entries")) {
-          router::go(router::Id::Composer);
-        }
+        if (kind_ == Kind::Guild) router::go(router::Id::Composer, "guild:" + slug_);
+        else router::go(router::Id::Composer);
         break;
       }
       if (i < 0 || i >= int(ids_.size())) break;
@@ -272,7 +269,6 @@ void FeedListScreen::paletteKey(const KeyEvent& k) {
       if (sel < 0 || sel >= int(acts_.size())) break;
       switch (acts_[sel]) {
         case kNew:
-          if (ui::typingElsewhere(kind_ == Kind::Guild ? "Start threads" : "Write entries")) break;
           if (kind_ == Kind::Guild) router::go(router::Id::Composer, "guild:" + slug_);
           else router::go(router::Id::Composer);
           break;

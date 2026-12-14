@@ -149,10 +149,6 @@ void textField(rc::TextKind kind);
 // screen-off keys, and Settings leaves out Brightness, Screen timeout and
 // At timeout. Default false.
 bool systemScreen();
-// The login form in the biggest text that fits (up to twice the grid's
-// large text), centred on the screen: for phones, where the grid's text is
-// small to type an email and password into. Default false.
-bool bigLoginForm();
 // An e-paper panel: slow refreshes, and the image stays with the power off.
 // The UI then keeps still (no animation), uses rc::paperTheme only, and the
 // panel's pushRows only marks what changed; the board refreshes it from pollKey.

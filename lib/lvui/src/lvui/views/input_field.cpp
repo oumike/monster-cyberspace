@@ -58,9 +58,6 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
     emoji_ = lineLabel(row_);
     lv_obj_move_to_index(emoji_, 0);
   }
-  // The labels are a cell high: the font may have changed since they were made.
-  for (lv_obj_t* l : {emoji_, prompt_, before_, cursor_, after_})
-    if (l && lv_obj_get_height(l) != cell.h) lv_obj_set_height(l, cell.h);
   if (emoji_) setHidden(emoji_, !emojiOn_);
   if (emojiOn_) {
     const std::u32string_view e(&rc::kTrayEmoji[0], 1);

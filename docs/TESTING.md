@@ -42,6 +42,8 @@ on 2026-10-27; the sections marked `m9_fake` passed on it before then.
   their entry.
 - [ ] New entry: a long press on the Body opens the menu with Add event…;
   so do Sym/Ctrl and `⋯`.
+- [ ] New entry (touch): a tap anywhere in an empty Body, or on Topics or
+  CW, focuses it.
 - [ ] The event form: Up/Down between text rows; on Starts and Length,
   Left/Right pick the part, Up/Down step it (minutes by 5, length by 15,
   0h 00m reads "no end"); by touch the `-`/`+` step each part.

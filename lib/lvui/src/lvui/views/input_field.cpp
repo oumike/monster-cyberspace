@@ -145,9 +145,10 @@ void InputField::tapped(lv_obj_t*, bool) {
     emit(e);
     return;
   }
-  if (c < fieldCol_ || c >= fieldCol_ + avail_) return;
+  if (c >= fieldCol_ + avail_) return;
   e.action = rc::Action::Focus;
-  e.index = static_cast<int16_t>(first_ + std::min<size_t>(c - fieldCol_, len_));
+  // On the prompt: the end, as Enter or Down into the field leaves it.
+  e.index = static_cast<int16_t>(c < fieldCol_ ? text_.size() : first_ + std::min<size_t>(c - fieldCol_, len_));
   e.target = field_;
   emit(e);
 }

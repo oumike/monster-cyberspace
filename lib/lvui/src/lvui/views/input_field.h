@@ -13,7 +13,8 @@ namespace lvui {
 // out: [emoji button] prompt text, scrolled sideways so the cursor's cell
 // shows, that cell in Cursor colours (none while disabled, when the text is
 // dim). Editing stays in the model: this only draws it. A tap on the text
-// emits {Focus, text position under the finger, field id}; on the emoji
+// emits {Focus, text position under the finger, field id}, on the prompt
+// {Focus, the text's end, field id}; on the emoji
 // button (touch boards, rc::InputLine::setEmojiButton) Action::Emoji.
 class InputField : public Tappable {
  public:

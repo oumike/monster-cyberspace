@@ -21,7 +21,8 @@ namespace lvui {
 // - rc::TextArea (the Composer body): on inputBg, hard-wrapped one column
 //   short of the box for the scroll bar, the cursor's line kept on screen
 //   and its cell in Cursor colours while focused; a tap (or long press) on a
-//   row emits {Focus, text position under the finger, field id}.
+//   row emits {Focus, text position under the finger, field id}; under the
+//   last line, {Focus, the text's end, field id}.
 class TextBox : public RowGestures::Rows, public Tappable {
  public:
   TextBox() = default;

@@ -158,10 +158,12 @@ void TextBox::tapped(lv_obj_t*, bool hold) {
   const lv_point_t p = tapPoint();
   const int r = (p.y - a.y1) / cell_.h, c = (p.x - a.x1) / cell_.w;
   const size_t li = first_ + r;
-  if (p.y < a.y1 || p.x < a.x1 || r >= rows() || c >= cols_ - rc::TextArea::kBarCols || li >= segs_.size()) return;
+  if (p.y < a.y1 || p.x < a.x1 || r >= rows() || c >= cols_ - rc::TextArea::kBarCols) return;
   rc::KeyEvent e;
   e.action = rc::Action::Focus;
-  e.index = static_cast<int16_t>(segs_[li].start + std::min<size_t>(c, segs_[li].len));
+  // Under the last line (all of an empty box but its first): the end.
+  e.index = static_cast<int16_t>(li < segs_.size() ? segs_[li].start + std::min<size_t>(c, segs_[li].len)
+                                                   : areaText_.size());
   e.target = field_;
   emit(e);
   // A long press puts the cursor there and opens the screen's menu.

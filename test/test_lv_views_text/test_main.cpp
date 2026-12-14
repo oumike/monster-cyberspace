@@ -403,6 +403,14 @@ void test_input_field_cursor_and_focus_tap() {
   tap(cellAt(f.obj(), 30, 0));
   TEST_ASSERT_EQUAL(1, keys.size());
   TEST_ASSERT_EQUAL(5, keys[0].index);
+  // On the prompt: the end, not nothing.
+  keys.clear();
+  m.setCursor(1);
+  f.sync(m);
+  tap(cellAt(f.obj(), 0, 0));
+  TEST_ASSERT_EQUAL(1, keys.size());
+  TEST_ASSERT_EQUAL(Action::Focus, keys[0].action);
+  TEST_ASSERT_EQUAL(5, keys[0].index);
   // Without the emoji button its label is never made.
   TEST_ASSERT_NULL(f.emoji());
   // The emoji button (a pointer is fitted): the first cells open the tray.
@@ -461,6 +469,21 @@ void test_text_area_cursor_and_tap() {
   TEST_ASSERT_EQUAL(Action::Focus, keys[0].action);
   TEST_ASSERT_EQUAL(7, keys[0].index);
   TEST_ASSERT_EQUAL(3, keys[0].target);
+  // Under the last line: the end.
+  keys.clear();
+  tap(cellAt(box.obj(), 2, 3));
+  TEST_ASSERT_EQUAL(1, keys.size());
+  TEST_ASSERT_EQUAL(Action::Focus, keys[0].action);
+  TEST_ASSERT_EQUAL(11, keys[0].index);
+  TEST_ASSERT_EQUAL(3, keys[0].target);
+  // An empty box takes a tap anywhere.
+  rc::TextArea empty;
+  empty.setFieldId(3);
+  box.sync(empty, true);
+  keys.clear();
+  tap(cellAt(box.obj(), 5, 2));
+  TEST_ASSERT_EQUAL(1, keys.size());
+  TEST_ASSERT_EQUAL(0, keys[0].index);
 }
 
 void test_slider_taps() {

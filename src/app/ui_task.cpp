@@ -323,8 +323,11 @@ void relayout(TextSize ts) {
 
   // Only while it shows: never on boards with keys.
   if (oskShown) {
+    // It reaches the bottom in the theme's background: the rows' slack under
+    // the keys would otherwise show the bare LVGL screen (white).
     L.oskBox = lvui::plainBox(L.root);
-    lv_obj_set_size(L.oskBox, w, std::max(1, std::min(oskH, kbRows * c.h)));
+    lvui::addStyle(L.oskBox, lvui::Role::Screen);
+    lv_obj_set_size(L.oskBox, w, std::max(1, oskH));
     lv_obj_set_pos(L.oskBox, 0, std::min(kbTop, h - 1));
     L.keyboard = std::make_unique<lvui::Keyboard>();
     L.keyboard->create(L.oskBox);

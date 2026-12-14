@@ -14,7 +14,7 @@ struct TopBarData {
   std::u32string title;
   int count = -1;  // < 0: hidden
   char32_t conn = U'\u25CF';
-  int wifiBars = 0;
+  int wifiBars = 0;     // < 0: hidden
   int batteryPct = -1;  // < 0: hidden
   std::string clock;
   rc::StatusTouch touch;

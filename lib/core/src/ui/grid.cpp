@@ -221,13 +221,29 @@ bool parseChatStyle(std::string_view key, ChatStyle& out) {
 
 std::u32string chatStyleLabel(ChatStyle s) { return s == ChatStyle::Bubbles ? U"Bubbles" : U"IRC"; }
 
-CellSize cellSize(TextSize s) {
-  switch (s) {
-    case TextSize::Compact: return CellSize{6, 12};
-    case TextSize::Large: return CellSize{10, 18};
-    default: return CellSize{8, 16};
-  }
+namespace {
+bool gLargerText = false;
+}  // namespace
+
+CellSize rungCell(int rung) {
+  static constexpr CellSize kCells[kTextRungs] = {{6, 12},  {8, 14},  {8, 16},  {10, 18}, {12, 24},
+                                                  {16, 28}, {16, 32}, {20, 36}, {24, 48}};
+  return kCells[std::clamp(rung, 0, kTextRungs - 1)];
 }
+
+int textRung(TextSize s, bool big) {
+  int r;
+  switch (s) {
+    case TextSize::Compact: r = gLargerText ? 3 : 0; break;
+    case TextSize::Large: r = gLargerText ? 5 : 3; break;
+    default: r = gLargerText ? 4 : 2; break;
+  }
+  return r + (big ? 1 : 0);
+}
+
+void setLargerText(bool on) { gLargerText = on; }
+
+CellSize cellSize(TextSize s) { return rungCell(textRung(s)); }
 
 void gridDims(int panelW, int panelH, TextSize s, int& cols, int& rows, int headerPx) {
   CellSize c = cellSize(s);
@@ -235,13 +251,7 @@ void gridDims(int panelW, int panelH, TextSize s, int& cols, int& rows, int head
   rows = headerPx > 0 ? std::max(0, panelH - headerPx) / c.h + 1 : panelH / c.h;
 }
 
-CellSize bigCellSize(TextSize s) {
-  switch (s) {
-    case TextSize::Compact: return CellSize{8, 14};
-    case TextSize::Large: return CellSize{12, 24};
-    default: return CellSize{10, 18};
-  }
-}
+CellSize bigCellSize(TextSize s) { return rungCell(textRung(s, true)); }
 
 int bigCols(int panelW, TextSize s) { return panelW / bigCellSize(s).w; }
 

@@ -496,7 +496,8 @@ int HomeScreen::syncAside(int col, int row, int width, int end, int shift) {
   bool list = false;
 #if RC_FEAT_UNREAD
   if (r + 2 < end) {
-    pg.line(col, r++, std::u32string(size_t(width), U'\u2500'), t.dim);
+    // The divider only under status lines (none with board::systemStatus).
+    if (r > row) pg.line(col, r++, std::u32string(size_t(width), U'\u2500'), t.dim);
     if (unreadItems_.empty()) {
       pg.line(col, r++, "nothing unread", t.dim, width);
     } else {

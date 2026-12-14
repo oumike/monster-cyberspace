@@ -92,6 +92,22 @@ void test_big_cells() {
   TEST_ASSERT_EQUAL(32, bigCols(320, TextSize::Comfortable));
 }
 
+void test_larger_text() {
+  // A phone (board::largerText): Compact is the usual Large, each size a rung up.
+  setLargerText(true);
+  const CellSize compact = cellSize(TextSize::Compact), comfy = cellSize(TextSize::Comfortable);
+  const CellSize large = cellSize(TextSize::Large), largeBig = bigCellSize(TextSize::Large);
+  setLargerText(false);
+  TEST_ASSERT_EQUAL(10, compact.w);
+  TEST_ASSERT_EQUAL(18, compact.h);
+  TEST_ASSERT_EQUAL(12, comfy.w);
+  TEST_ASSERT_EQUAL(24, comfy.h);
+  TEST_ASSERT_EQUAL(16, large.w);
+  TEST_ASSERT_EQUAL(28, large.h);
+  TEST_ASSERT_EQUAL(32, largeBig.h);
+  TEST_ASSERT_EQUAL(12, cellSize(TextSize::Compact).h);
+}
+
 void test_large_text_size() {
   // Large steps everything up: the body takes Comfortable's big font.
   TEST_ASSERT_EQUAL(10, cellSize(TextSize::Large).w);
@@ -1452,6 +1468,7 @@ int main() {
   RUN_TEST(test_one_line_blurb);
   RUN_TEST(test_grid_dims);
   RUN_TEST(test_big_cells);
+  RUN_TEST(test_larger_text);
   RUN_TEST(test_large_text_size);
   RUN_TEST(test_text_size_cycle_and_names);
   RUN_TEST(test_grid_row_kinds);

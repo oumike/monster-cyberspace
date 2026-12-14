@@ -177,6 +177,15 @@ bool tallTouchBar();
 // setup AP, GPS, time, zone) in its middle in the current orientation, and
 // Settings leaves them out; else they stay in Settings. Default false.
 bool homeStatus();
+// The system shows its own status bar and keeps the clock (iPhone, iPad,
+// Mac): the top bar leaves out Wi-Fi, battery and the clock, the status lines
+// leave out the account (the top bar has it), Wi-Fi, battery, setup AP, GPS,
+// time and zone, and Settings leaves out Wi-Fi and Time zone (the system's
+// apply). Default false.
+bool systemStatus();
+// Text sizes one rung bigger (rc::textRung), for a phone held at arm's
+// length: Compact is the usual Large. Default false.
+bool largerText();
 // Boards drawn into a resizable desktop window (the CardputerZero's window
 // mode, ui/window_fit.h). canZoom shows the Zoom setting; setZoom (1-3)
 // scales the panel up, and panelWidth/panelHeight follow. panelSizeChanged is

@@ -1287,6 +1287,7 @@ void start() {
   symbols.setEmoji(RC_FEAT_EMOJI != 0);
   if (board::canRotate()) board::setRotation(app().cfg.rotation);
   if (board::canZoom()) board::setZoom(app().cfg.zoom);
+  setLargerText(board::largerText());
   if (TextSize only; board::fixedTextSize(only)) {
     app().cfg.textSize = only;
   } else {

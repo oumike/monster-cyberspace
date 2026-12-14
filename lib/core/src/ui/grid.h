@@ -183,6 +183,15 @@ std::u32string chatStyleLabel(ChatStyle s);  // U"IRC", U"Bubbles"
 struct CellSize {
   int w, h;
 };
+// The cell fonts, smallest first: 6x12, 8x14, 8x16, 10x18, 12x24, then
+// 8x14, 8x16, 10x18 and 12x24 drawn 2x2 (16x28, 16x32, 20x36, 24x48).
+constexpr int kTextRungs = 9;
+CellSize rungCell(int rung);
+// Where a text size sits on that ladder: Compact 6x12, Comfortable 8x16 and
+// Large 10x18, with the big font one rung up. With larger text (a phone,
+// board::largerText) Compact is 10x18, Comfortable 12x24 and Large 16x28.
+int textRung(TextSize s, bool big = false);
+void setLargerText(bool on);
 CellSize cellSize(TextSize s);
 // headerPx > 0: row 0 is that tall (Grid::setHeader) and the rest cellSize(s).
 void gridDims(int panelW, int panelH, TextSize s, int& cols, int& rows, int headerPx = 0);

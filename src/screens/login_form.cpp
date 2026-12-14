@@ -19,15 +19,16 @@ constexpr char kNeverStored[] = "The password is sent once and never stored.";
 constexpr int kBigFormCols = 30;
 constexpr int kBigFormMinCols = 22;
 
-// The big form's fonts, biggest first.
+// The big form's fonts, biggest first (24x48, 16x32, 12x24, 8x16), whatever
+// the text size.
 const lv_font_t* bigFormFont(int i) {
   switch (i) {
-    case 0: return lvui::doubled(lvui::font(TextSize::Large, true));
-    case 1: return lvui::doubled(lvui::font(TextSize::Large));
-    case 2: return lvui::doubled(lvui::font(TextSize::Comfortable));
-    case 3: return lvui::font(TextSize::Large, true);
-    case 4: return lvui::font(TextSize::Large);
-    default: return lvui::font(TextSize::Comfortable);
+    case 0: return lvui::rungFont(8, true);
+    case 1: return lvui::rungFont(8);
+    case 2: return lvui::rungFont(6);
+    case 3: return lvui::rungFont(4, true);
+    case 4: return lvui::rungFont(4);
+    default: return lvui::rungFont(2);
   }
 }
 constexpr int kBigFormFonts = 6;

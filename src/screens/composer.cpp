@@ -262,6 +262,9 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
     case Action::Options:
       openActions();
       break;
+    case Action::Activate:  // the Post button
+      if (board::postButton()) post();
+      break;
     case Action::Focus:
       if (!gGuildSlug.empty() && k.target > kTopics) break;
       if (k.target == kPublic) {
@@ -443,11 +446,11 @@ void ComposerScreen::onEvent(const Event& e) {
 
 // ---- drawing ----
 
-ComposerScreen::Rows ComposerScreen::layout(int rows, bool small, bool guild) {
-  // Rows: title, the body label, the body, topics, the checkboxes, CW, hint
-  // (a guild thread has only title, body and topics).
+ComposerScreen::Rows ComposerScreen::layout(int rows, bool small, bool guild, int button) {
+  // Rows: title, the body label, the body, topics, the checkboxes, CW, the
+  // Post button, hint (a guild thread has only title, body and topics).
   Rows r;
-  const int hintRows = small ? 1 : 0;
+  const int hintRows = (small ? 1 : 0) + button;
   r.cw = guild ? rows : rows - 1 - hintRows;
   r.check = guild ? rows : r.cw - 1;
   r.topics = guild ? rows - 1 - hintRows : r.check - 1;
@@ -509,6 +512,12 @@ void ComposerScreen::hints(bool guild, const char32_t*& hint, const char32_t*& t
 
 // ---- LVGL ----
 
+void ComposerScreen::PostTap::tapped(lv_obj_t*, bool) {
+  KeyEvent e;
+  e.action = Action::Activate;
+  lvui::emit(e);
+}
+
 void ComposerScreen::FieldTap::tapped(lv_obj_t*, bool) {
   KeyEvent e;
   e.action = Action::Focus;
@@ -548,6 +557,13 @@ void ComposerScreen::build(lv_obj_t* root) {
   lvui::addStyle(v_->checkFocus_, lvui::Role::Focused);
   v_->publicTap_ = tapBox(root, &publicField_);
   v_->nsfwTap_ = tapBox(root, &nsfwField_);
+  if (board::postButton()) {
+    v_->postButton_ = tapBox(root, &postTap_);
+    lvui::addStyle(v_->postButton_, lvui::Role::Selected);
+    v_->postLabel_ = lvui::lineLabel(v_->postButton_);
+    lv_obj_set_width(v_->postLabel_, LV_SIZE_CONTENT);
+    lv_obj_center(v_->postLabel_);
+  }
   v_->spellView_.create(root);
   v_->hint_.create(root);
   v_->status_.create(root);
@@ -568,7 +584,17 @@ void ComposerScreen::sync() {
   cols_ = cols - TextArea::kBarCols;
   const bool guild = !gGuildSlug.empty();
   syncStatus(v_->status_, statusTitle(guild), -1, true);
-  const Rows r = layout(rows, small, guild);
+  // The Post button: two rows, a margin above.
+  const int button = v_->postButton_ ? 3 : 0;
+  const Rows r = layout(rows, small, guild, button);
+  if (button) {
+    const int top = rows - (small ? 1 : 0) - button + 1;
+    placeCells(v_->postButton_, 0, top, cols, top + 2);
+    lvui::setText(v_->postLabel_, gPosting  ? (gEditing ? U"Saving\u2026" : U"Posting\u2026")
+                                  : gEditing ? U"Save"
+                                             : U"Post");
+    lv_obj_center(v_->postLabel_);
+  }
 
   // The title, padded on touch boards; the padding's target puts the cursor
   // at the end, as does a tap on the prompt.

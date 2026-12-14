@@ -186,6 +186,9 @@ bool systemStatus();
 // Text sizes one rung bigger (rc::textRung), for a phone held at arm's
 // length: Compact is the usual Large. Default false.
 bool largerText();
+// The Composer shows a Post (or Save) button under its fields, for a phone
+// whose only other way to it is the ⋯ corner. Default false.
+bool postButton();
 // Boards drawn into a resizable desktop window (the CardputerZero's window
 // mode, ui/window_fit.h). canZoom shows the Zoom setting; setZoom (1-3)
 // scales the panel up, and panelWidth/panelHeight follow. panelSizeChanged is

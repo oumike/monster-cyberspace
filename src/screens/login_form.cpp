@@ -2,10 +2,37 @@
 
 #include "app/app_state.h"
 #include "chat/chat_source.h"
+#include "hal/board.h"
+#include "lvui/cell_font.h"
 #include "screens/lv_draw.h"
 #include "screens/screens.h"
+#include "ui/wrap.h"
 
 namespace rc {
+
+namespace {
+
+constexpr char kNeverStored[] = "The password is sent once and never stored.";
+
+// board::bigLoginForm: the form's width in cells, at most and at least (but
+// the smallest font always takes what there is).
+constexpr int kBigFormCols = 30;
+constexpr int kBigFormMinCols = 22;
+
+// The big form's fonts, biggest first.
+const lv_font_t* bigFormFont(int i) {
+  switch (i) {
+    case 0: return lvui::doubled(lvui::font(TextSize::Large, true));
+    case 1: return lvui::doubled(lvui::font(TextSize::Large));
+    case 2: return lvui::doubled(lvui::font(TextSize::Comfortable));
+    case 3: return lvui::font(TextSize::Large, true);
+    case 4: return lvui::font(TextSize::Large);
+    default: return lvui::font(TextSize::Comfortable);
+  }
+}
+constexpr int kBigFormFonts = 6;
+
+}  // namespace
 
 void LoginFormScreen::enter(const std::string&) {
   email_.setText(utf8ToU32(app().cfg.email));
@@ -90,26 +117,84 @@ void LoginFormScreen::update(int64_t nowMs) {
 }
 
 void LoginFormScreen::sync() {
-  const Theme& t = lvui::currentTheme();
   syncStatus(v_->status_, U"log in", -1);
-  v_->text_.begin();
-  v_->text_.line(1, 2, "Cyberspace email", t.dim);
   email_.setDisabled(focus_ != 0 || busy_);
-  placeCells(v_->emailView_.obj(), 0, 3, v_->text_.cols(), 4);
-  v_->emailView_.sync(email_);
-  v_->text_.line(1, 5, "Password", t.dim);
   mask_.setText(std::u32string(password_.text().size(), U'\u2022'));
   mask_.setFieldId(1);
   mask_.setCursor(password_.cursor());
   mask_.setDisabled(focus_ != 1 || busy_);
+  if (board::bigLoginForm()) {
+    syncBig();
+  } else {
+    syncGrid();
+  }
+  syncHint(v_->hint_, U"\u2191\u2193 field  \u25CF next/sign in  back: cancel",
+           U"tap field  enter: next/sign in");
+}
+
+void LoginFormScreen::syncGrid() {
+  const Theme& t = lvui::currentTheme();
+  v_->text_.begin();
+  v_->text_.line(1, 2, "Cyberspace email", t.dim);
+  placeCells(v_->emailView_.obj(), 0, 3, v_->text_.cols(), 4);
+  v_->emailView_.sync(email_);
+  v_->text_.line(1, 5, "Password", t.dim);
   placeCells(v_->passwordView_.obj(), 0, 6, v_->text_.cols(), 7);
   v_->passwordView_.sync(mask_);
   int r = 8;
   if (!note_.empty()) r = v_->text_.wrapped(1, r, note_, busy_ ? t.fg : t.error) + 1;
-  v_->text_.wrapped(1, std::max(r, 10), "The password is sent once and never stored.", t.dim);
+  v_->text_.wrapped(1, std::max(r, 10), kNeverStored, t.dim);
   v_->text_.end();
-  syncHint(v_->hint_, U"\u2191\u2193 field  \u25CF next/sign in  back: cancel",
-           U"tap field  enter: next/sign in");
+}
+
+// board::bigLoginForm: the labels, fields and notes as one block, in the
+// biggest font it fits in, centred between the top bar and the hint.
+void LoginFormScreen::syncBig() {
+  const Theme& t = lvui::currentTheme();
+  lv_obj_t* root = lv_obj_get_parent(v_->text_.obj());
+  lv_obj_update_layout(root);
+  const int w = lv_obj_get_content_width(root), h = lv_obj_get_content_height(root);
+  const lvui::Cell small = lvui::cellOf(root);
+  const int top = lv_obj_get_y2(v_->status_.obj()) + 1;
+  const int bottom = small.h > 0 ? (h / small.h - 1) * small.h : h;
+
+  const lv_font_t* font = nullptr;
+  int cw = 0, ch = 0, cols = 0;
+  std::vector<std::u32string> note, stored;
+  for (int i = 0; i < kBigFormFonts; ++i) {
+    font = bigFormFont(i);
+    cw = lv_font_get_glyph_width(font, ' ', 0);
+    ch = lv_font_get_line_height(font);
+    if (cw <= 0 || ch <= 0) continue;
+    cols = std::min(w / cw - 2, kBigFormCols);
+    const bool last = i == kBigFormFonts - 1;
+    if (cols < kBigFormMinCols && !last) continue;
+    cols = std::max(cols, 1);
+    note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
+    stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
+    const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+    if (rows * ch <= bottom - top || last) break;
+  }
+
+  for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj()})
+    if (lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
+  const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+  const int x = std::max(0, (w - cols * cw) / 2);
+  const int y = top + std::max(0, (bottom - top - rows * ch) / 2);
+  lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
+  lvui::place(v_->emailView_.obj(), x, y + ch, cols * cw, ch);
+  lvui::place(v_->passwordView_.obj(), x, y + 4 * ch, cols * cw, ch);
+
+  v_->text_.begin();
+  v_->text_.line(0, 0, "Cyberspace email", t.dim);
+  v_->emailView_.sync(email_);
+  v_->text_.line(0, 3, "Password", t.dim);
+  v_->passwordView_.sync(mask_);
+  int r = 6;
+  for (const std::u32string& l : note) v_->text_.line(0, r++, l, busy_ ? t.fg : t.error);
+  if (!note.empty()) ++r;
+  for (const std::u32string& l : stored) v_->text_.line(0, r++, l, t.dim);
+  v_->text_.end();
 }
 
 }  // namespace rc

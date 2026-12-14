@@ -114,6 +114,8 @@ class LoginFormScreen : public Screen {
 
  private:
   void sync();
+  void syncGrid();
+  void syncBig();  // board::bigLoginForm
   InputLine email_, password_;
   InputLine mask_;  // the password as dots, for the LVGL field
   int focus_ = 0;  // 0 email, 1 password

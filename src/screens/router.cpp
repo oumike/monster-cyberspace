@@ -339,9 +339,12 @@ Id bootTarget() {
   return Id::Home;
 #else
   const Settings& c = app().cfg;
-  if ((RC_FEAT_WIFI_MGMT && c.wifi.empty()) || c.refreshToken.empty()) return Id::Setup;
+  if (RC_FEAT_WIFI_MGMT && c.wifi.empty()) return Id::Setup;
+  if (c.refreshToken.empty()) return signedOutTarget();
   return Id::Home;
 #endif
 }
+
+Id signedOutTarget() { return RC_FEAT_WIFI_MGMT || RC_WEB_OPT_IN ? Id::Setup : Id::LoginForm; }
 
 }  // namespace rc::router

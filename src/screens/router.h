@@ -133,8 +133,13 @@ void setBeforeBuild(void (*hook)());
 // The dedicated buttons (Messages, Home, C-Mail, Feed, Map). True when the
 // key was one of them.
 bool handleGlobal(const KeyEvent&);
-// Where the boot flow lands: Setup with no Wi-Fi or no account, else Home.
+// Where the boot flow lands: Setup with no Wi-Fi, signedOutTarget() with no
+// account, else Home.
 Id bootTarget();
+// Where signing out lands: Setup, or the login form where logging in is all
+// Setup would offer (no Wi-Fi to join, no web config); Back there still
+// reaches Setup and its Restore.
+Id signedOutTarget();
 
 }  // namespace router
 

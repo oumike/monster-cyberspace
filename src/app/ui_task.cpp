@@ -797,7 +797,7 @@ void handleEvent(const Event& e) {
            cur == Id::Profile || cur == Id::UserPosts ||
            cur == Id::Notifications || cur == Id::Topics || cur == Id::Topic ||
            cur == Id::Following))
-        router::go(Id::Setup);
+        router::go(router::signedOutTarget());
       if (e.ok && e.code != 0 && (cur == Id::Setup || cur == Id::LoginForm)) router::go(Id::Home);
       break;
     case EvtType::PrefsChanged: {

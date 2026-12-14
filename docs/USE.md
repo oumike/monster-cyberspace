@@ -965,9 +965,8 @@ without a key press.
 ## Text sizes
 
 (The Cardputer ADV always uses Compact and has no Text size item.) Pick one
-in **Settings** → **Text size** (a wide box with a line and a dot for each size,
-left to right, named underneath: Left/Right or a tap on a dot moves the
-filled dot, Set keeps it, Cancel or Back leaves it), on the web
+in **Settings** → **Text size** (a box listing the sizes with a marker on the
+current one: pick one, or Back to leave it), on the web
 page's Text size slider, or switch in the Feed palette or an entry's menu,
 where each switch steps Compact → Comfortable → Large. The choice is saved. Settings follows it
 too; on a touch screen its buttons drop to fewer columns when two would cut their text.

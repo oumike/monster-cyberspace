@@ -187,7 +187,7 @@ class SettingsScreen : public Screen {
   void update(int64_t nowMs) override;
   bool hasOverlay() const override {
     return confirm_ != Confirm::None || picking_ || picker_.isOpen() || volume_.isOpen() ||
-           sizeSlider_.isOpen() || brightness_.isOpen() || ledLevel_.isOpen();
+           brightness_.isOpen() || ledLevel_.isOpen();
   }
   void closeOverlays() override {
     confirm_ = Confirm::None;
@@ -195,7 +195,6 @@ class SettingsScreen : public Screen {
     confirmBox_.close();
     picker_.close();
     closeVolume();
-    sizeSlider_.close();
     closeBrightness();
     closeLedLevel();
   }
@@ -204,7 +203,7 @@ class SettingsScreen : public Screen {
   enum class Confirm {
     None, Logout, Reset, Rotation, Timeout, KbLight, PowerLight, WifiJoined, WifiSetup,
     WifiLooking, NotifyLight, NotifyMention, NotifyFeed, NotifyCmail, NotifyTimeout, Theme,
-    Update
+    Update, TextSize
   };
   void activate(int item);
   void openZones();
@@ -224,7 +223,6 @@ class SettingsScreen : public Screen {
   void ledLevelKey(const KeyEvent&);
   void closeLedLevel();
   void openColour(Confirm c, const char32_t* title, LedColor cur);
-  void sizeKey(const KeyEvent&);
   // The open confirm is a picker (a centred box), not a two-row confirm.
   bool confirmPicks() const;
   // The open slider, if any, in the order sync shows them.
@@ -235,7 +233,6 @@ class SettingsScreen : public Screen {
   Overlay confirmBox_;
   BackupPicker picker_;
   Slider volume_;  // the alert sound, on boards with board::hasVolume
-  Slider sizeSlider_;  // text size, a stop per size
   Slider brightness_;  // the screen's backlight, not on e-paper
   Slider ledLevel_;    // the status LEDs' level, a stop per LedLevel
   Confirm confirm_ = Confirm::None;

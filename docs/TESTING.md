@@ -253,12 +253,11 @@ soon, wherever the board has them.
       slowly or quickly. Held Backspace and quick taps on the arrows still
       repeat (`input/m9_key_guard`).
 
-**Text size slider (any board but the Cardputer ADV):**
+**Text size choice (any board but the Cardputer ADV):**
 
-- [ ] Settings → Text size opens a wide box with a line and three dots
-      (left, middle, right; two on low-memory boards), each size named under
-      its dot and the current one filled. Left/Right and taps on a dot or
-      its name move it, Set applies the size, Cancel/Back leaves it.
+- [ ] Settings → Text size opens a box listing Compact, Comfortable and
+      Large (no Compact on low-memory boards) with a marker on the current
+      one, as Theme does. Picking one applies it at once; Back leaves it.
       Web config's Text size is a three-stop range that shows the size's
       name and saves it.
 

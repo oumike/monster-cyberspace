@@ -791,6 +791,52 @@ void test_text_area_newlines_and_cap() {
   TEST_ASSERT_EQUAL(3, small.length());
 }
 
+// A selection (board::systemTextEdit): typing replaces it, Backspace deletes
+// it, Left and Right go to its ends, a move drops it.
+void test_selection_edits() {
+  InputLine in;
+  in.setText(U"héllo world");
+  in.select(6, 1);
+  TEST_ASSERT_TRUE(in.hasSelection());
+  TEST_ASSERT_EQUAL(1, in.selStart());
+  TEST_ASSERT_EQUAL(6, in.selEnd());
+  in.insert(U'a');
+  TEST_ASSERT_EQUAL_STRING("haworld", in.utf8().c_str());
+  TEST_ASSERT_FALSE(in.hasSelection());
+  TEST_ASSERT_EQUAL(2, in.cursor());
+  // Past the end clamps to it.
+  in.select(0, 99);
+  TEST_ASSERT_EQUAL(7, in.selEnd());
+  in.backspace();
+  TEST_ASSERT_EQUAL_STRING("", in.utf8().c_str());
+  in.setText(U"abcd");
+  in.select(1, 3);
+  TEST_ASSERT_TRUE(in.left());
+  TEST_ASSERT_EQUAL(1, in.cursor());
+  TEST_ASSERT_FALSE(in.hasSelection());
+  in.select(1, 3);
+  TEST_ASSERT_TRUE(in.right());
+  TEST_ASSERT_EQUAL(3, in.cursor());
+  in.select(0, 2);
+  in.setCursor(4);
+  TEST_ASSERT_FALSE(in.hasSelection());
+
+  TextArea ta;
+  typeInto(ta, U"ab\ncd");
+  ta.select(1, 4);
+  ta.backspace();
+  TEST_ASSERT_EQUAL_STRING("ad", ta.utf8().c_str());
+  TEST_ASSERT_EQUAL(1, ta.cursor());
+  TEST_ASSERT_FALSE(ta.hasSelection());
+  ta.select(0, 2);
+  TEST_ASSERT_TRUE(ta.insert(U'x'));
+  TEST_ASSERT_EQUAL_STRING("x", ta.utf8().c_str());
+  ta.select(0, 1);
+  TEST_ASSERT_TRUE(ta.left());
+  TEST_ASSERT_EQUAL(0, ta.cursor());
+  TEST_ASSERT_FALSE(ta.hasSelection());
+}
+
 void test_text_area_up_down() {
   TextArea ta;
   typeInto(ta, U"first\nsecond");
@@ -2198,6 +2244,7 @@ int main() {
   RUN_TEST(test_entry_list_big_heads);
   RUN_TEST(test_entry_list_wraps);
   RUN_TEST(test_text_area_newlines_and_cap);
+  RUN_TEST(test_selection_edits);
   RUN_TEST(test_text_area_up_down);
   RUN_TEST(test_overlay_confirm_defaults_cancel_and_wraps);
   RUN_TEST(test_overlay_back_and_left_close);

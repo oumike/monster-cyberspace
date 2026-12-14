@@ -35,6 +35,8 @@ class ComposerScreen : public Screen {
   bool hasOverlay() const override { return menu_ != Menu::None; }
   void closeOverlays() override { menu_ = Menu::None; box_.close(); }
   bool acceptsText() const override;
+  InputLine* editLine() override { return acceptsText() ? line() : nullptr; }
+  TextArea* editArea() override { return acceptsText() && focus_ == kBody ? &body_ : nullptr; }
   std::u32string paletteLabel() const override;
   bool consumesBackspace() const override;
 
@@ -147,6 +149,7 @@ class EventEditScreen : public Screen {
   bool hasOverlay() const override { return box_.isOpen(); }
   void closeOverlays() override { box_.close(); }
   bool acceptsText() const override { return !box_.isOpen() && focus_ < kStarts; }
+  InputLine* editLine() override { return acceptsText() ? &lines_[focus_] : nullptr; }
   bool consumesBackspace() const override { return acceptsText(); }
 
  private:

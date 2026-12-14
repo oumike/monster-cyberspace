@@ -420,6 +420,7 @@ class CmailListScreen : public Screen {
   bool hasOverlay() const override { return editing_; }
   void closeOverlays() override { editing_ = busy_ = false; }
   bool acceptsText() const override { return editing_ && !busy_; }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   bool consumesBackspace() const override {
     return editing_ && !busy_ && !input_.text().empty();
   }
@@ -879,6 +880,7 @@ class ProfileEditScreen : public Screen {
   void update(int64_t nowMs) override;
   void closeOverlays() override { box_.close(); }
   bool acceptsText() const override { return !busy_ && !box_.isOpen(); }
+  InputLine* editLine() override { return acceptsText() ? &fields_[focus_] : nullptr; }
   bool consumesBackspace() const override { return acceptsText(); }
 
  private:
@@ -988,6 +990,7 @@ class NoteEditScreen : public Screen {
     box_.close();
   }
   bool acceptsText() const override { return menu_ == Menu::None && !saving_; }
+  TextArea* editArea() override { return acceptsText() ? &body_ : nullptr; }
   bool consumesBackspace() const override { return acceptsText() && body_.length() > 0; }
   std::u32string paletteLabel() const override { return U"save or discard\u2026"; }
 
@@ -1108,6 +1111,7 @@ class SearchScreen : public Screen {
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
   bool acceptsText() const override { return editing_; }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   bool consumesBackspace() const override { return editing_ && !input_.text().empty(); }
   // Opening a hit or More…: the next enter() is a return, keeping the list
   // (false from Home: a fresh query line).

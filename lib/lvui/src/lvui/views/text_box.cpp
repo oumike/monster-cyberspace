@@ -34,7 +34,10 @@ bool TextBox::shape() {
   const int cols = lv_obj_get_content_width(box_) / cell.w;
   if (rows != static_cast<int>(rows_.size()) || cols != cols_ || cell.w != cell_.w || cell.h != cell_.h ||
       f != font_) {
-    for (Row& r : rows_) lv_obj_delete(r.label);
+    for (Row& r : rows_) {
+      lv_obj_delete(r.label);
+      if (r.sel) lv_obj_delete(r.sel);
+    }
     rows_.clear();
     cols_ = cols;
     cell_ = cell;
@@ -42,7 +45,7 @@ bool TextBox::shape() {
     areaWidth_ = -1;
     curRow_ = -1;
     for (int r = 0; r < rows; ++r) {
-      Row row{lineLabel(box_), {}, 0, false, false};
+      Row row{lineLabel(box_), {}, 0, false, false, nullptr, {}, -1};
       place(row.label, 0, r * cell.h, cols * cell.w, cell.h);
       rows_.push_back(std::move(row));
     }
@@ -72,6 +75,28 @@ void TextBox::setRow(int r, std::u32string_view text, uint16_t fg, bool bold) {
     else
       lv_obj_remove_local_style_prop(row.label, LV_STYLE_TEXT_FONT, LV_PART_MAIN);
   }
+}
+
+void TextBox::setSelection(int r, int col, std::u32string_view text) {
+  Row& row = rows_[r];
+  if (text.empty()) {
+    if (row.sel) setHidden(row.sel, true);
+    row.selText.clear();
+    return;
+  }
+  if (!row.sel) {
+    row.sel = lineLabel(box_);
+    addStyle(row.sel, Role::Selected);
+    // Over the rows, under the scroll bar.
+    lv_obj_move_foreground(bar_.track());
+    lv_obj_move_foreground(bar_.thumb());
+  }
+  setHidden(row.sel, false);
+  if (row.selText == text && row.selCol == col) return;
+  row.selText.assign(text);
+  row.selCol = col;
+  lv_label_set_text(row.sel, rc::u32ToUtf8(row.selText).c_str());
+  place(row.sel, col * cell_.w, r * cell_.h, rc::textWidth(text) * cell_.w, cell_.h);
 }
 
 void TextBox::sync(rc::TextView& m) {
@@ -115,17 +140,28 @@ void TextBox::sync(const rc::TextArea& m, bool focused) {
   while (cur + 1 < segs_.size() && segs_[cur + 1].start <= m.cursor()) ++cur;
   first_ = cur >= static_cast<size_t>(height) ? cur - height + 1 : 0;
   const std::u32string_view all(areaText_);
+  const bool sel = focused && m.hasSelection();
   for (int r = 0; r < height; ++r) {
     const size_t li = first_ + r;
     if (li < segs_.size())
       setRow(r, all.substr(segs_[li].start, segs_[li].len), t.fg, false);
     else
       setRow(r, std::u32string_view(), t.fg, false);
+    size_t a = 0, b = 0;
+    if (sel && li < segs_.size()) {
+      const rc::TextArea::Segment& s = segs_[li];
+      a = std::max(m.selStart(), s.start);
+      b = std::min(m.selEnd(), s.start + s.len);
+    }
+    if (a < b)
+      setSelection(r, rc::textWidth(all.substr(segs_[li].start, a - segs_[li].start)), all.substr(a, b - a));
+    else
+      setSelection(r, 0, std::u32string_view());
   }
 
   int curRow = -1, curCol = 0;
   char32_t cp = U' ';
-  if (focused && cur >= first_ && cur < first_ + height) {
+  if (focused && !sel && cur >= first_ && cur < first_ + height) {
     const rc::TextArea::Segment& s = segs_[cur];
     curRow = static_cast<int>(cur - first_);
     curCol = rc::textWidth(all.substr(s.start, m.cursor() - s.start));

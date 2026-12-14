@@ -198,6 +198,8 @@ bool touchWasDown = false;
 bool touchOnOsk = false;
 
 void queueKey(const KeyEvent& k) { tapKeys.push_back(TapKey{k, touch.down}); }
+// Long presses on a text field, for board::textState.
+uint32_t textHolds = 0;
 
 void showOsk(bool on);
 
@@ -949,6 +951,15 @@ void handleKey(const KeyEvent& key) {
   // No tree (out of memory, boards without PSRAM): nothing on screen to act
   // on, so the key does nothing until router::update builds it again.
   if (!router::hasTree()) return;
+  // The system's text editing moved the cursor or selection: the field's
+  // own business, not the screen's.
+  if (k.action == Action::SetSelection) {
+    Screen& s = router::screen();
+    if (!s.acceptsText()) return;
+    if (InputLine* l = s.editLine()) l->select(size_t(std::max<int>(k.anchor, 0)), size_t(std::max<int>(k.index, 0)));
+    else if (TextArea* a = s.editArea()) a->select(size_t(std::max<int>(k.anchor, 0)), size_t(std::max<int>(k.index, 0)));
+    return;
+  }
   // The help closes on any key or tap; F10 again only closes it.
   if (keysHelp) {
     keysHelp = false;
@@ -1105,6 +1116,18 @@ void logMemory(uint32_t now) {
 }
 #endif
 
+// The focused field, for a board that edits it as a whole.
+void publishText() {
+  Screen& s = router::screen();
+  const bool on = power == Power::On && router::hasTree() && s.acceptsText();
+  if (const InputLine* l = on ? s.editLine() : nullptr)
+    board::textState(&l->text(), l->cursor(), l->anchor(), false, textHolds);
+  else if (const TextArea* a = on ? s.editArea() : nullptr)
+    board::textState(&a->text(), a->cursor(), a->anchor(), true, textHolds);
+  else
+    board::textState(nullptr, 0, 0, false, textHolds);
+}
+
 // The keys LVGL's views emitted this frame, as touch keys through handleKey.
 void runTapKeys() {
   if (tapKeys.empty()) return;
@@ -1114,8 +1137,17 @@ void runTapKeys() {
   if (app().cfg.tapVibrate && board::hasHaptic()) board::haptic(kTapBuzzMs);
   const bool menuBefore = Overlay::anyOpen();
   touchKey = true;
+  // A long press on a field the system edits selects there (its edit menu),
+  // instead of opening the screen's menu.
+  bool heldField = false;
   for (const TapKey& q : ks) {
+    if (heldField && q.held && q.key.action == Action::Options) continue;
     handleKey(q.key);
+    if (q.held && q.key.action == Action::Focus && board::systemTextEdit() && router::screen().acceptsText() &&
+        (router::screen().editLine() || router::screen().editArea())) {
+      ++textHolds;
+      heldField = true;
+    }
     if (q.held && !menuBefore && Overlay::anyOpen()) pressMenu = true;
     if (q.key.action == Action::Focus && power == Power::On && !board::hasKeyboard() &&
         router::screen().acceptsText())
@@ -1190,6 +1222,7 @@ void taskMain(void*) {
     board::textEntry(power == Power::On && router::screen().acceptsText());
     if (board::systemKeyboard())
       board::textField(power == Power::On ? router::screen().textKind() : TextKind::None);
+    if (board::systemTextEdit()) publishText();
     KeyEvent key;
     while (board::pollKey(key)) handleKey(key);
     applyKbLight();

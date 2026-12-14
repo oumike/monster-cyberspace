@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 #include "input/function_keys.h"
 #include "input/key_event.h"
@@ -144,6 +145,16 @@ void textEntry(bool active);
 bool systemKeyboard();
 void showSystemKeyboard(bool on);
 void textField(rc::TextKind kind);
+// The system edits the focused field as a whole (iPhone, iPad, Mac): the UI
+// says each frame what the field holds (textState: its text, cursor and
+// selection anchor in code points, whether it takes new lines; null text
+// when no field takes typing) and the system moves the cursor and selection
+// with Action::SetSelection, so its cursor drag, selection, cut, copy and
+// paste work. A long press on a field counts in `holds`: the system selects
+// the word there and offers its edit menu, and the screen's menu doesn't
+// open. Default false.
+bool systemTextEdit();
+void textState(const std::u32string* text, size_t cursor, size_t anchor, bool multiline, uint32_t holds);
 // The system owns the screen (iPhone, iPad, Mac): its brightness, timeout
 // and lock. The UI never dims, locks or shows the screensaver, ignores
 // screen-off keys, and Settings leaves out Brightness, Screen timeout and

@@ -21,6 +21,9 @@ void InputField::create(lv_obj_t* parent) {
   cursor_ = lineLabel(row_);
   addStyle(cursor_, Role::Cursor);
   after_ = lineLabel(row_);
+  selected_ = lineLabel(row_);
+  addStyle(selected_, Role::Selected);
+  setHidden(selected_, true);
   addTap(row_, this);
   laidOut_ = false;
 }
@@ -36,6 +39,7 @@ void InputField::sync(const rc::InputLine& m, std::u32string_view prompt) {
   const uint16_t fg = m.disabled() ? t.dim : t.fg;
   const bool emojiOn = hasPointer() && m.emojiButton() && cols >= 12;
   if (laidOut_ && cols == cols_ && cell.w == cell_.w && cell.h == cell_.h && m.cursor() == cursorPos_ &&
+      m.anchor() == anchor_ &&
       m.disabled() == disabled_ && emojiOn == emojiOn_ && fg == fg_ && prompt == promptText_ &&
       text_ == m.text())
     return;
@@ -43,6 +47,7 @@ void InputField::sync(const rc::InputLine& m, std::u32string_view prompt) {
   cols_ = cols;
   cell_ = cell;
   cursorPos_ = m.cursor();
+  anchor_ = m.anchor();
   disabled_ = m.disabled();
   emojiOn_ = emojiOn;
   fg_ = fg;
@@ -59,7 +64,7 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
     lv_obj_move_to_index(emoji_, 0);
   }
   // The labels are a cell high: the font may have changed since they were made.
-  for (lv_obj_t* l : {emoji_, prompt_, before_, cursor_, after_})
+  for (lv_obj_t* l : {emoji_, prompt_, before_, cursor_, after_, selected_})
     if (l && lv_obj_get_height(l) != cell.h) lv_obj_set_height(l, cell.h);
   if (emoji_) setHidden(emoji_, !emojiOn_);
   if (emojiOn_) {
@@ -79,7 +84,7 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
   avail_ = std::max(avail, 0);
   first_ = len_ = 0;
   if (avail <= 0) {
-    for (lv_obj_t* l : {before_, cursor_, after_}) setHidden(l, true);
+    for (lv_obj_t* l : {before_, cursor_, after_, selected_}) setHidden(l, true);
     return;
   }
 
@@ -98,19 +103,22 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
   first_ = start;
   len_ = std::min<size_t>(avail, text.size() - start);
 
+  // A selection takes the cursor's place: before it, it, after it.
+  const bool sel = !disabled_ && anchor_ != cursor;
+  const size_t ss = std::min(anchor_, cursor), se = std::max(anchor_, cursor);
   std::u32string pre, cur, post;
   int preW = 0, curW = 0;
   for (int used = 0, idx = static_cast<int>(start); used < avail; ++idx) {
     const size_t i = static_cast<size_t>(idx);
-    if (i >= text.size() && (disabled_ || i != cursor)) break;
+    if (i >= text.size() && (disabled_ || sel || i != cursor)) break;
     const char32_t cp = i < text.size() ? text[i] : U' ';
     const int w = rc::cellWidth(cp);
     if (w == 0) continue;
     if (used + w > avail) break;
-    if (!disabled_ && i == cursor) {
+    if (sel ? i >= ss && i < se : !disabled_ && i == cursor) {
       cur += cp;
-      curW = w;
-    } else if (disabled_ || i < cursor) {
+      curW += w;
+    } else if (disabled_ || (sel ? i < ss : i < cursor)) {
       pre += cp;
       preW += w;
     } else {
@@ -119,13 +127,15 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
     used += w;
     if (i >= text.size()) break;  // one blank cell past the end is enough
   }
+  lv_obj_t* mid = sel ? selected_ : cursor_;
+  setHidden(sel ? cursor_ : selected_, true);
   setHidden(before_, false);
   setText(before_, pre);
   setTextColor(before_, fg_);
   lv_obj_set_pos(before_, fieldCol_ * cell.w, 0);
-  setHidden(cursor_, curW == 0);
-  setText(cursor_, cur);
-  lv_obj_set_pos(cursor_, (fieldCol_ + preW) * cell.w, 0);
+  setHidden(mid, curW == 0);
+  setText(mid, cur);
+  lv_obj_set_pos(mid, (fieldCol_ + preW) * cell.w, 0);
   setHidden(after_, post.empty());
   setText(after_, post);
   setTextColor(after_, fg_);

@@ -423,6 +423,32 @@ void test_input_field_cursor_and_focus_tap() {
   TEST_ASSERT_EQUAL(Action::Emoji, keys[0].action);
 }
 
+void test_input_field_selection() {
+  rc::InputLine m;
+  m.setText(U"hello");
+  m.select(1, 4);
+  lvui::InputField f;
+  f.create(lv_screen_active());
+  f.sync(m);
+  lv_obj_update_layout(lv_screen_active());
+  // In place of the cursor: the selected text, in Selected colours.
+  TEST_ASSERT_TRUE(hidden(f.cursor()));
+  TEST_ASSERT_FALSE(hidden(f.selected()));
+  TEST_ASSERT_EQUAL_STRING("h", text(f.before()));
+  TEST_ASSERT_EQUAL_STRING("ell", text(f.selected()));
+  TEST_ASSERT_EQUAL_STRING("o", text(f.after()));
+  TEST_ASSERT_EQUAL(3 * kCellW, lv_obj_get_x(f.selected()));
+  TEST_ASSERT_EQUAL(6 * kCellW, lv_obj_get_x(f.after()));
+  TEST_ASSERT_EQUAL_HEX16(rc::defaultTheme().selectBg,
+                          rgb565(lv_obj_get_style_bg_color(f.selected(), LV_PART_MAIN)));
+  // Dropped: the cursor is back.
+  m.setCursor(2);
+  f.sync(m);
+  TEST_ASSERT_TRUE(hidden(f.selected()));
+  TEST_ASSERT_FALSE(hidden(f.cursor()));
+  TEST_ASSERT_EQUAL_STRING("l", text(f.cursor()));
+}
+
 void test_text_box_wraps_like_wrap() {
   const std::u32string src =
       U"The quick brown fox jumps over the lazy dog, and then it runs far away into the hills.";
@@ -484,6 +510,29 @@ void test_text_area_cursor_and_tap() {
   tap(cellAt(box.obj(), 5, 2));
   TEST_ASSERT_EQUAL(1, keys.size());
   TEST_ASSERT_EQUAL(0, keys[0].index);
+}
+
+void test_text_area_selection() {
+  rc::TextArea a;
+  for (char32_t c : std::u32string(U"hello\nworld")) a.insert(c);
+  a.select(3, 8);
+  lvui::TextBox box;
+  box.create(lv_screen_active());
+  box.sync(a, true);
+  lv_obj_update_layout(lv_screen_active());
+  // Each row's part over it; no cursor.
+  TEST_ASSERT_TRUE(hidden(box.cursor()));
+  TEST_ASSERT_EQUAL_STRING("lo", text(box.selected(0)));
+  TEST_ASSERT_EQUAL(3 * kCellW, lv_obj_get_x(box.selected(0)));
+  TEST_ASSERT_EQUAL_STRING("wo", text(box.selected(1)));
+  TEST_ASSERT_EQUAL(0, lv_obj_get_x(box.selected(1)));
+  TEST_ASSERT_EQUAL_HEX16(rc::defaultTheme().selectBg,
+                          rgb565(lv_obj_get_style_bg_color(box.selected(0), LV_PART_MAIN)));
+  a.setCursor(2);
+  box.sync(a, true);
+  TEST_ASSERT_TRUE(hidden(box.selected(0)));
+  TEST_ASSERT_TRUE(hidden(box.selected(1)));
+  TEST_ASSERT_FALSE(hidden(box.cursor()));
 }
 
 void test_slider_taps() {
@@ -760,8 +809,10 @@ int main() {
   RUN_TEST(test_log_bubble_painted_matches_objects);
   RUN_TEST(test_log_bubble_selection);
   RUN_TEST(test_input_field_cursor_and_focus_tap);
+  RUN_TEST(test_input_field_selection);
   RUN_TEST(test_text_box_wraps_like_wrap);
   RUN_TEST(test_text_area_cursor_and_tap);
+  RUN_TEST(test_text_area_selection);
   RUN_TEST(test_slider_taps);
   RUN_TEST(test_cell_text_lines_wrap_and_hint);
   RUN_TEST(test_cell_text_unchanged_frame_invalidates_nothing);

@@ -13,36 +13,53 @@ static size_t utf8Bytes(char32_t c) {
   return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
 }
 
+void InputLine::deleteSelection() {
+  const size_t s = selStart(), e = selEnd();
+  for (size_t i = s; i < e; ++i) bytes_ -= utf8Bytes(text_[i]);
+  text_.erase(s, e - s);
+  cursor_ = anchor_ = s;
+}
+
 void InputLine::insert(char32_t c) {
+  if (hasSelection()) deleteSelection();
   size_t n = utf8Bytes(c);
   if (bytes_ + n > maxBytes_) return;
   text_.insert(text_.begin() + cursor_, c);
-  ++cursor_;
+  anchor_ = ++cursor_;
   bytes_ += n;
 }
 
 void InputLine::backspace() {
+  if (hasSelection()) return deleteSelection();
   if (cursor_ == 0) return;
-  --cursor_;
+  anchor_ = --cursor_;
   bytes_ -= utf8Bytes(text_[cursor_]);
   text_.erase(cursor_, 1);
 }
 
 bool InputLine::left() {
+  if (hasSelection()) {
+    cursor_ = anchor_ = selStart();
+    return true;
+  }
   if (cursor_ == 0) return false;
-  --cursor_;
+  anchor_ = --cursor_;
   return true;
 }
 
 bool InputLine::right() {
+  if (hasSelection()) {
+    cursor_ = anchor_ = selEnd();
+    return true;
+  }
   if (atEnd()) return false;
-  ++cursor_;
+  anchor_ = ++cursor_;
   return true;
 }
 
 void InputLine::clear() {
   text_.clear();
-  cursor_ = bytes_ = 0;
+  cursor_ = anchor_ = bytes_ = 0;
 }
 
 void InputLine::setText(std::u32string_view s) {
@@ -52,7 +69,12 @@ void InputLine::setText(std::u32string_view s) {
 
 std::string InputLine::utf8() const { return u32ToUtf8(text_); }
 
-void InputLine::setCursor(size_t pos) { cursor_ = std::min(pos, text_.size()); }
+void InputLine::setCursor(size_t pos) { cursor_ = anchor_ = std::min(pos, text_.size()); }
+
+void InputLine::select(size_t anchor, size_t cursor) {
+  anchor_ = std::min(anchor, text_.size());
+  cursor_ = std::min(cursor, text_.size());
+}
 
 bool InputLine::replace(size_t start, size_t len, std::u32string_view with) {
   if (start > text_.size() || len > text_.size() - start) return false;
@@ -64,6 +86,7 @@ bool InputLine::replace(size_t start, size_t len, std::u32string_view with) {
   bytes_ = bytes_ - out + in;
   if (cursor_ >= start + len) cursor_ = cursor_ - len + with.size();
   else if (cursor_ > start) cursor_ = start + with.size();
+  anchor_ = cursor_;
   return true;
 }
 
@@ -105,7 +128,8 @@ void InputLine::render(Grid& g, int row, const Theme& t, std::u32string_view pro
     if (w == 0) continue;
     if (used + w > avail) break;
     const bool cur = !disabled_ && i == cursor_;
-    const uint16_t f = cur ? t.cursorFg : fg, b = cur ? t.cursorBg : t.inputBg;
+    const bool sel = !disabled_ && !cur && i >= selStart() && i < selEnd();
+    const uint16_t f = cur ? t.cursorFg : sel ? t.selectFg : fg, b = cur ? t.cursorBg : sel ? t.selectBg : t.inputBg;
     g.put(col + used, row, cp, f, b);
     if (w == 2) g.put(col + used + 1, row, wideTail(cp), f, b);
     used += w;

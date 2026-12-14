@@ -11,6 +11,9 @@
 
 namespace rc {
 
+class InputLine;
+class TextArea;
+
 class Screen {
  public:
   virtual ~Screen() = default;
@@ -32,6 +35,11 @@ class Screen {
   // What the focused field holds, for a system keyboard's password manager
   // (board::textField): Text while acceptsText, unless the screen knows better.
   virtual TextKind textKind() const { return acceptsText() ? TextKind::Text : TextKind::None; }
+  // The focused field taking typing (while acceptsText), for a board that
+  // edits it as a whole (board::systemTextEdit): one line or many. Null when
+  // none, or one the screen keeps to itself (a password).
+  virtual InputLine* editLine() { return nullptr; }
+  virtual TextArea* editArea() { return nullptr; }
   // True while a focused text input has something to delete. Boards where
   // Backspace doubles as Back (board::backspaceIsBack) treat it as Back
   // otherwise. Only answers a question; onKey is unchanged.

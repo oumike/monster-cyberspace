@@ -784,6 +784,7 @@ void handleEvent(const Event& e) {
       break;
     case EvtType::AuthState:
       if (e.ok) {
+        if ((e.code == 1) != (app().auth == 1)) board::accountChanged(e.code == 1);
         app().auth = e.code;
         app().user = e.code == 0 ? std::string() : e.text;
         if (e.code == 0) app().mentions.clear();
@@ -851,6 +852,7 @@ void handleEvent(const Event& e) {
       if (!open && !dup) ms.push_back(MentionNote{e.arg, e.text, at});
       if (ms.size() > kMaxMentionNotes) ms.erase(ms.begin());
       if (!open) notifyMessage(NotifySource::Mention);
+      if (!open) board::alert("mention", e.text, at);
       if (app().cfg.buzzer) board::beep(2000, 80);
       if (app().cfg.alertVibrate && board::hasHaptic()) board::haptic(kAlertBuzzMs);
       banner(e.text, false);
@@ -860,6 +862,7 @@ void handleEvent(const Event& e) {
     case EvtType::CmailAlert:
       // The unread count lives in the conversation list (Home sums it).
       notifyMessage(NotifySource::Cmail);
+      board::alert("cmail", e.text, e.at);
       if (app().cfg.buzzer) board::beep(1600, 80);
       if (app().cfg.alertVibrate && board::hasHaptic()) board::haptic(kAlertBuzzMs);
       banner(e.text, false);
@@ -879,6 +882,7 @@ void handleEvent(const Event& e) {
       if (e.code == 1 && app().cfg.buzzer) board::beep(1800, 80);
       if (e.code == 1 && app().cfg.alertVibrate && board::hasHaptic()) board::haptic(kAlertBuzzMs);
       if (e.code == 1) notifyMessage(NotifySource::Feed);
+      if (e.code == 1) board::alert("feed", e.text, e.at);
       banner(e.text, false);
       break;
 #endif

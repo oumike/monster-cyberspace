@@ -155,6 +155,18 @@ void textField(rc::TextKind kind);
 // open. Default false.
 bool systemTextEdit();
 void textState(const std::u32string* text, size_t cursor, size_t anchor, bool multiline, uint32_t holds);
+// The system's own notifications (iPhone, iPad, Mac). alert: a mention, C-Mail
+// or Feed notice was raised; kind is "mention", "cmail" or "feed", text the
+// banner's ("C-Mail from @name: preview"), at when it happened (epoch ms, 0
+// unknown), so the board can post each one once while the app is out of
+// sight. accountChanged: the account signed in (true) or out (false).
+// checkNow: true asks the network side to look for mentions and mail at once
+// (a background refresh); it is asked on every pass once signed in, so the
+// next call after a true one also says that check is done. Defaults: nothing,
+// and false.
+void alert(const char* kind, const std::string& text, int64_t at);
+void accountChanged(bool signedIn);
+bool checkNow();
 // The system owns the screen (iPhone, iPad, Mac): its brightness, timeout
 // and lock. The UI never dims, locks or shows the screensaver, ignores
 // screen-off keys, and Settings leaves out Brightness, Screen timeout and

@@ -15,6 +15,9 @@ __attribute__((weak)) void showSystemKeyboard(bool) {}
 __attribute__((weak)) void textField(rc::TextKind) {}
 __attribute__((weak)) bool systemTextEdit() { return false; }
 __attribute__((weak)) void textState(const std::u32string*, size_t, size_t, bool, uint32_t) {}
+__attribute__((weak)) void alert(const char*, const std::string&, int64_t) {}
+__attribute__((weak)) void accountChanged(bool) {}
+__attribute__((weak)) bool checkNow() { return false; }
 __attribute__((weak)) bool systemScreen() { return false; }
 __attribute__((weak)) bool bigLoginForm() { return false; }
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }

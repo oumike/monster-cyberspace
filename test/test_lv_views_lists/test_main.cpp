@@ -19,6 +19,7 @@
 #include "lvui/views/menu_overlay.h"
 #include "lvui/views/side_nav_strip.h"
 #include "lvui/views/top_bar.h"
+#include "lvui/views/wrap_list_box.h"
 #include "input/gestures.h"
 #include "input/touch_resolve.h"
 #include "ui/grid.h"
@@ -660,6 +661,33 @@ void test_entry_list_rules_between_entries() {
   tap({40, 33});
   TEST_ASSERT_EQUAL(1, keys.size());
   assertActivate(keys[0], 0, ListId::Main, Action::Select);
+}
+
+void test_wrap_list_wraps_caps_and_taps() {
+  rc::ListView lv;
+  lv.setItems({rc::ListItem{U"one two three four five six seven eight nine", U"3", rc::ItemTone::Normal, true},
+               rc::ListItem{U"short", U"", rc::ItemTone::Normal, true}});
+  lvui::WrapListBox box;
+  box.create(lv_screen_active());
+  box.setMaxLines(2);
+  box.setListId(ListId::Aside);
+  // 14 cells: "• " leaves 12, the first line 12 less " 3 ".
+  const int h = box.layout(lv, 14, lvui::Cell{8, 16});
+  TEST_ASSERT_EQUAL(2, box.lines(0).size());
+  TEST_ASSERT_EQUAL_STRING("one two", rc::u32ToUtf8(box.lines(0)[0]).c_str());
+  TEST_ASSERT_EQUAL_STRING("three four\u2026", rc::u32ToUtf8(box.lines(0)[1]).c_str());
+  TEST_ASSERT_EQUAL(1, box.lines(1).size());
+  TEST_ASSERT_EQUAL(3 * 16 + lvui::WrapListBox::kGapPx, h);
+  lvui::place(box.obj(), 0, 0, 14 * 8, h);
+  box.sync(lv);
+  lv_obj_update_layout(lv_screen_active());
+  TEST_ASSERT_EQUAL(2 * 16 + lvui::WrapListBox::kGapPx, lv_obj_get_y(box.row(1)));
+  // A tap on the first item's second line, then on the second item.
+  tap({40, 16 + 8});
+  tap({40, 2 * 16 + lvui::WrapListBox::kGapPx + 8});
+  TEST_ASSERT_EQUAL(2, keys.size());
+  assertActivate(keys[0], 0, ListId::Aside, Action::Select);
+  assertActivate(keys[1], 1, ListId::Aside, Action::Select);
 }
 
 void test_drawer_rows_and_close() {
@@ -1380,6 +1408,7 @@ int main() {
   RUN_TEST(test_banner_shows_and_hides);
   RUN_TEST(test_entry_list_rows_and_tap);
   RUN_TEST(test_entry_list_rules_between_entries);
+  RUN_TEST(test_wrap_list_wraps_caps_and_taps);
   RUN_TEST(test_entry_list_drag_steps_selection);
   RUN_TEST(test_entry_list_drag_past_last_resends_it);
   RUN_TEST(test_entry_list_short_drags_below_rows);

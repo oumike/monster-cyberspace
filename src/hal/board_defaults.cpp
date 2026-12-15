@@ -27,6 +27,7 @@ __attribute__((weak)) bool tallTouchBar() { return false; }
 __attribute__((weak)) bool homeStatus() { return false; }
 __attribute__((weak)) bool systemStatus() { return false; }
 __attribute__((weak)) bool largerText() { return false; }
+__attribute__((weak)) int homeUnreadLines() { return 1; }
 __attribute__((weak)) bool postButton() { return false; }
 __attribute__((weak)) bool canZoom() { return false; }
 __attribute__((weak)) void setZoom(uint8_t) {}

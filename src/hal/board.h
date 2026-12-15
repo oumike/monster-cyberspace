@@ -209,6 +209,10 @@ bool systemStatus();
 // Text sizes one rung bigger (rc::textRung), for a phone held at arm's
 // length: Compact is the usual Large. Default false.
 bool largerText();
+// Home's unread rows (where it shows the status lines) wrap each item over up
+// to this many lines, with a rule between items; 1 keeps one-line rows.
+// Default 1.
+int homeUnreadLines();
 // The Composer shows a Post (or Save) button under its fields, for a phone
 // whose only other way to it is the ⋯ corner. Default false.
 bool postButton();

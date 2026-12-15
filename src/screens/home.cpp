@@ -414,6 +414,12 @@ void HomeScreen::build(lv_obj_t* root) {
   v_->unreadView_.create(v_->page_);
   v_->unreadView_.setListId(ListId::Aside);
   v_->unreadView_.setDragKeys(true);
+  if (board::homeUnreadLines() > 1) {
+    v_->unreadWrap_.create(v_->page_);
+    v_->unreadWrap_.setListId(ListId::Aside);
+    v_->unreadWrap_.setDragKeys(true);
+    v_->unreadWrap_.setMaxLines(board::homeUnreadLines());
+  }
   unread_.setListId(ListId::Aside);
   v_->hint_.create(root);
   v_->status_.create(root);
@@ -493,13 +499,22 @@ int HomeScreen::syncAside(int col, int row, int width, int end, int shift) {
   const Theme& t = lvui::currentTheme();
   const PageText pg{v_->text_, shift, 1, v_->text_.rows() - 1};
   int r = row + drawStatus(pg, t, col, row, width, end);
-  bool list = false;
+  bool list = false, wrapped = false;
 #if RC_FEAT_UNREAD
   if (r + 2 < end) {
     // The divider only under status lines (none with board::systemStatus).
     if (r > row) pg.line(col, r++, std::u32string(size_t(width), U'\u2500'), t.dim);
     if (unreadItems_.empty()) {
       pg.line(col, r++, "nothing unread", t.dim, width);
+    } else if (board::homeUnreadLines() > 1) {
+      const lvui::Cell c = lvui::cellOf(v_->page_);
+      const int h = v_->unreadWrap_.layout(unread_, width, c);
+      const int stop = std::min(end, r + (h + c.h - 1) / c.h);
+      lvui::place(v_->unreadWrap_.obj(), col * c.w, (r - 1 - shift) * c.h, width * c.w,
+                  std::min(h, (stop - r) * c.h));
+      v_->unreadWrap_.sync(unread_);
+      wrapped = true;
+      r = stop;
     } else {
       const int stop = std::min(end, r + int(unreadItems_.size()));
       // The page starts at screen row 1.
@@ -512,6 +527,7 @@ int HomeScreen::syncAside(int col, int row, int width, int end, int shift) {
   }
 #endif
   lvui::setHidden(v_->unreadView_.obj(), !list);
+  lvui::setHidden(v_->unreadWrap_.obj(), !wrapped);
   return r;
 }
 
@@ -605,6 +621,7 @@ void HomeScreen::sync() {
     } else {
       pageTop_ = pageMax_ = 0;
       lvui::setHidden(v_->unreadView_.obj(), true);
+      lvui::setHidden(v_->unreadWrap_.obj(), true);
     }
     v_->text_.end();
     if (!btnRects_.empty()) btnRects_ = fit.btns.rects;  // as widened
@@ -636,7 +653,10 @@ void HomeScreen::sync() {
   }
   pageTop_ = pageMax_ = 0;
   if (homeShowsStatus()) syncAside(leftW + 1, 1, cols - leftW - 2, bottom, 0);
-  else lvui::setHidden(v_->unreadView_.obj(), true);
+  else {
+    lvui::setHidden(v_->unreadView_.obj(), true);
+    lvui::setHidden(v_->unreadWrap_.obj(), true);
+  }
   v_->text_.end();
   std::vector<ListItem> items = menuRows();
   const int nItems = int(items.size());

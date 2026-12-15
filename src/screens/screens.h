@@ -15,6 +15,7 @@
 #include "lvui/views/slider_box.h"
 #include "lvui/views/text_box.h"
 #include "lvui/views/tile_grid.h"
+#include "lvui/views/wrap_list_box.h"
 #include "lvui/views/top_bar.h"
 #include "net/wifi_list.h"
 #include "programs/programs.h"
@@ -173,6 +174,7 @@ class HomeScreen : public Screen {
     lv_obj_t* page_ = nullptr;  // clips the buttons and unread rows below the status bar
     lvui::TileGrid tilesView_;
     lvui::ListBox unreadView_;
+    lvui::WrapListBox unreadWrap_;  // unreadView_ where board::homeUnreadLines() > 1
     lvui::HintBar hint_;
   };
   lvui::TreeViews<Views> v_;

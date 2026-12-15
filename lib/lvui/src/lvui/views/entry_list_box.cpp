@@ -6,9 +6,33 @@
 
 namespace lvui {
 
+namespace {
+
+// Between two entries: a blank pixel row, then the rule.
+constexpr int kGapPx = 2;
+
+}  // namespace
+
+void EntryListBox::drawRules(lv_event_t* e) {
+  auto* self = static_cast<EntryListBox*>(lv_event_get_user_data(e));
+  if (self->shown_ < 2 || self->pitch_ <= 0) return;
+  lv_area_t a;
+  lv_obj_get_coords(self->lines_, &a);
+  lv_draw_rect_dsc_t d;
+  lv_draw_rect_dsc_init(&d);
+  d.bg_color = color(currentTheme().dim);
+  d.bg_opa = LV_OPA_COVER;
+  for (int k = 1; k < self->shown_; ++k) {
+    const int32_t y = a.y1 + k * self->pitch_ - 1;
+    const lv_area_t rule{a.x1, y, a.x2, y};
+    lv_draw_rect(lv_event_get_layer(e), &d, &rule);
+  }
+}
+
 void EntryListBox::create(lv_obj_t* parent) {
   box_ = plainBox(parent);
   lines_ = plainBox(box_);
+  lv_obj_add_event_cb(lines_, drawRules, LV_EVENT_DRAW_MAIN_END, this);
   bar_.create(box_);
   touch_.attach(box_, this, rc::ListId::Main, /*holdToAct*/ false, /*wraps*/ true);
   rows_.clear();
@@ -48,12 +72,16 @@ void EntryListBox::sync(const rc::EntryList& m) {
     bar_.sync(0, cell, 0, 0, 0, 0);
     return;
   }
-  // As EntryList::render: whole entries only, a big head row each when set.
+  // As EntryList::render: whole entries only, a big head row each when set,
+  // with a thin rule between them.
   const int bigH = head_ ? lv_font_get_line_height(head_) : 0;
-  const int visible = bigH > 0 ? std::max(rows * cell.h / (bigH + cell.h), 1) : std::max(rows / 2, 1);
-  pitch_ = (bigH > 0 ? bigH : cell.h) + cell.h;
+  const int entryH = (bigH > 0 ? bigH : cell.h) + cell.h;
+  const int oldShown = shown_, oldPitch = pitch_;
+  pitch_ = entryH + kGapPx;
+  const int visible = std::max((rows * cell.h + kGapPx) / pitch_, 1);
   const int first = m.window(visible);
   shown_ = std::clamp(n - first, 0, visible);
+  if (shown_ != oldShown || pitch_ != oldPitch) lv_obj_invalidate(lines_);
   place(lines_, 0, 0, width_ * cell.w, visible * pitch_);
   while (static_cast<int>(rows_.size()) < shown_) {
     Row r;
@@ -75,7 +103,7 @@ void EntryListBox::sync(const rc::EntryList& m) {
     if (k >= shown_) continue;
     r.entry = first + k;
     const rc::FeedRow& fr = entries[r.entry];
-    place(r.row, 0, k * pitch_, width_ * cell.w, pitch_);
+    place(r.row, 0, k * pitch_, width_ * cell.w, entryH);
     setText(r.line1, fr.line1);
     setText(r.line2, fr.line2);
     setTextColor(r.line1, fr.fg1);

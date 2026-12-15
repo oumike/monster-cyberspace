@@ -264,6 +264,16 @@ RowList::RowList() {
 
 void RowList::setEmptyText(const std::string& text) { gtk_label_set_text(GTK_LABEL(empty_), text.c_str()); }
 
+void RowList::setDividers() { gtk_list_box_set_header_func(GTK_LIST_BOX(list_), divider, nullptr, nullptr); }
+
+void RowList::divider(GtkListBoxRow* row, GtkListBoxRow* before, gpointer) {
+  if (!before) {
+    gtk_list_box_row_set_header(row, nullptr);
+  } else if (!gtk_list_box_row_get_header(row)) {
+    gtk_list_box_row_set_header(row, gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+  }
+}
+
 const Row* RowList::rowAt(GtkListBoxRow* r) const {
   if (!r) return nullptr;
   const int i = gtk_list_box_row_get_index(r);

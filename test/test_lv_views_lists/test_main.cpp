@@ -644,6 +644,24 @@ void test_entry_list_rows_and_tap() {
   assertActivate(keys[0], 0, ListId::Main, Action::Select);
 }
 
+void test_entry_list_rules_between_entries() {
+  const rc::Theme& t = rc::defaultTheme();
+  rc::EntryList el;
+  el.setRows({rc::FeedRow{U"a", U"1", t.fg, t.dim}, rc::FeedRow{U"b", U"2", t.fg, t.dim}});
+  lvui::EntryListBox box;
+  box.create(lv_screen_active());
+  lvui::place(box.obj(), 0, 0, 320, 240);
+  box.sync(el);
+  lv_obj_update_layout(lv_screen_active());
+  // Two 16 px lines, then a blank pixel row and the rule: the next entry 34 px down.
+  TEST_ASSERT_EQUAL(32, lv_obj_get_height(box.row(0)));
+  TEST_ASSERT_EQUAL(34, lv_obj_get_y(box.row(1)));
+  // The gap is the entry's above.
+  tap({40, 33});
+  TEST_ASSERT_EQUAL(1, keys.size());
+  assertActivate(keys[0], 0, ListId::Main, Action::Select);
+}
+
 void test_drawer_rows_and_close() {
   rc::Drawer d;
   d.setSelf("me");
@@ -1361,6 +1379,7 @@ int main() {
   RUN_TEST(test_side_nav_emits);
   RUN_TEST(test_banner_shows_and_hides);
   RUN_TEST(test_entry_list_rows_and_tap);
+  RUN_TEST(test_entry_list_rules_between_entries);
   RUN_TEST(test_entry_list_drag_steps_selection);
   RUN_TEST(test_entry_list_drag_past_last_resends_it);
   RUN_TEST(test_entry_list_short_drags_below_rows);

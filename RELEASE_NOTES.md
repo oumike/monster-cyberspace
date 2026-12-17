@@ -1,5 +1,5 @@
 ### Monster for Cyberspace (next release)
 
-### Fixes
+### Changes
 
-- M5Stack Tab5 (and other touch boards): while the on-screen keyboard is open, the strip under it is drawn in the theme's background instead of a white bar.
+- Nothing changes on the devices. Ports can now draw the login form large and centred on the panel; [Monster for Cyberspace for iPhone, iPad and Mac](https://github.com/oumike/monster-cyberspace-mobile) uses it. Every board keeps its current login screen.

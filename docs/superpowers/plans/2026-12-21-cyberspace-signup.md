@@ -41,13 +41,13 @@
 
 **Files:** Modify `src/screens/login_form.cpp`, `screens.h`, `router.{h,cpp}`; create `src/screens/signup.cpp`.
 
-- [ ] `LoginFormScreen`: focus 2 is the row; Down 0→1→2, Up 2→1→0; Select or a tap (`{Focus, target 2}` then `{Select}`) on it goes to `Id::Signup`; `acceptsText()` false there; the row is drawn selected (selectBg/selectFg) while focused. `enter("keep")` keeps the typed e-mail.
-- [ ] `SignupScreen`: lines per the spec, `syncQrPage` with the signup bits; Back/Left/Select → `router::go(Id::LoginForm, "keep")`; hint "back: log in" / "‹ log in".
-- [ ] Build `m9`, `cardputer_adv`, `tab5`; commit "Add Sign up to the login form".
+- [x] `LoginFormScreen`: focus 2 is the row; Down 0→1→2, Up 2→1→0; Select or a tap (`{Focus, target 2}` then `{Select}`) on it goes to `Id::Signup`; `acceptsText()` false there; the row is drawn selected (selectBg/selectFg) while focused. `enter("keep")` keeps the typed e-mail.
+- [x] `SignupScreen`: lines per the spec, `syncQrPage` with the signup bits; Back/Left/Select → `router::go(Id::LoginForm, "keep")`; hint "back: log in" / "‹ log in".
+- [x] Build `m9`, `cardputer_adv`, `tab5`; commit "Add Sign up to the login form".
 
 ### Task 3: Web config and desktop app
 
-- [ ] Web config account section: `<p>No account? <a href="https://cyberspace.online/?signup=1" target="_blank" rel="noopener">Sign up at cyberspace.online</a></p>`.
+- [x] Web config account section: `<p>No account? <a href="https://cyberspace.online/?signup=1" target="_blank" rel="noopener">Sign up at cyberspace.online</a></p>`.
 - [ ] GTK Log in page: a `gtk_link_button_new_with_label(RC_SIGNUP_URL, "No account? Sign up")`.
 - [ ] Build `m9` and the GTK target in the cp0 container; commit "Link to signup from web config and the desktop app".
 

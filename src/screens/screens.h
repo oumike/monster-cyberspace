@@ -105,21 +105,28 @@ class LoginFormScreen : public Screen {
   void onEvent(const Event&) override;
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
-  bool acceptsText() const override { return !busy_; }
+  bool acceptsText() const override { return !busy_ && focus_ != kSignupFocus; }
   TextKind textKind() const override {
-    return busy_ ? TextKind::None : focus_ == 0 ? TextKind::Username : TextKind::Password;
+    return !acceptsText() ? TextKind::None : focus_ == 0 ? TextKind::Username : TextKind::Password;
   }
   bool consumesBackspace() const override {
-    return !busy_ && !(focus_ == 0 ? email_ : password_).text().empty();
+    return acceptsText() && !(focus_ == 0 ? email_ : password_).text().empty();
   }
 
  private:
   void sync();
   void syncGrid();
   void syncBig();  // board::bigLoginForm
+  void syncSignup(int x, int y, int w, int h, const lv_font_t* font);
+  static constexpr int kSignupFocus = 2;
+  // The "No account? Sign up" row: a tap focuses it and selects.
+  struct SignupRow : lvui::Tappable {
+    lv_obj_t* label = nullptr;
+    void tapped(lv_obj_t*, bool hold) override;
+  };
   InputLine email_, password_;
   InputLine mask_;  // the password as dots, for the LVGL field
-  int focus_ = 0;  // 0 email, 1 password
+  int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row
   bool busy_ = false;
   std::string note_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
@@ -128,6 +135,7 @@ class LoginFormScreen : public Screen {
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::InputField emailView_, passwordView_;
+    SignupRow signup_;
     lvui::HintBar hint_;
   };
   lvui::TreeViews<Views> v_;
@@ -822,6 +830,26 @@ class NotificationsScreen : public Screen {
 // (generated ahead of time, about_qr.h), beside the text where that gives
 // the bigger code, else under it; left out where it can't fit.
 class AboutScreen : public Screen {
+ public:
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+
+ private:
+  void sync();
+  struct Views {
+    SyncGate<> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::QrImage qr_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
+
+// Log in → No account? Sign up: the website's signup link as text and a QR
+// code (the API can't make accounts).
+class SignupScreen : public Screen {
  public:
   void onKey(const KeyEvent&) override;
   void build(lv_obj_t* root) override;

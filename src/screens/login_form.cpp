@@ -4,6 +4,7 @@
 #include "chat/chat_source.h"
 #include "hal/board.h"
 #include "lvui/cell_font.h"
+#include "lvui/styles.h"
 #include "screens/lv_draw.h"
 #include "screens/screens.h"
 #include "ui/wrap.h"
@@ -13,6 +14,7 @@ namespace rc {
 namespace {
 
 constexpr char kNeverStored[] = "The password is sent once and never stored.";
+constexpr char kSignup[] = "No account? Sign up";
 
 // board::bigLoginForm: the form's width in cells, at most and at least (but
 // the smallest font always takes what there is).
@@ -34,8 +36,9 @@ constexpr int kBigFormFonts = 6;
 
 }  // namespace
 
-void LoginFormScreen::enter(const std::string&) {
-  email_.setText(utf8ToU32(app().cfg.email));
+// "keep": back from Sign up, with the e-mail as it was typed.
+void LoginFormScreen::enter(const std::string& arg) {
+  if (arg != "keep") email_.setText(utf8ToU32(app().cfg.email));
   password_.clear();
   focus_ = email_.text().empty() ? 0 : 1;
   busy_ = false;
@@ -47,15 +50,17 @@ void LoginFormScreen::leave() { password_.clear(); }
 void LoginFormScreen::onKey(const KeyEvent& k) {
   if (busy_) return;
   InputLine& in = focus_ == 0 ? email_ : password_;
+  const bool typing = focus_ != kSignupFocus;
   switch (k.action) {
     case Action::Char:
+      if (!typing) break;
       in.insert(k.ch);
       break;
     case Action::Backspace:
-      in.backspace();
+      if (typing) in.backspace();
       break;
     case Action::ClearLine:
-      in.clear();
+      if (typing) in.clear();
       break;
     case Action::Left:
       if (focus_ == 0) in.left();
@@ -64,12 +69,16 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
       if (focus_ == 0) in.right();
       break;
     case Action::Up:
-      focus_ = 0;
+      focus_ = std::max(0, focus_ - 1);
       break;
     case Action::Down:
-      focus_ = 1;
+      focus_ = std::min(kSignupFocus, focus_ + 1);
       break;
     case Action::Focus:
+      if (k.target == kSignupFocus) {
+        focus_ = kSignupFocus;
+        break;
+      }
       focus_ = k.target == 1 ? 1 : 0;
       (focus_ == 0 ? email_ : password_).setCursor(k.index);
       break;
@@ -77,7 +86,9 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
       router::go(router::Id::Setup);
       break;
     case Action::Select:
-      if (focus_ == 0) {
+      if (focus_ == kSignupFocus) {
+        router::go(router::Id::Signup);
+      } else if (focus_ == 0) {
         focus_ = 1;
       } else if (email_.text().empty() || password_.text().empty()) {
         note_ = "Enter your email and password";
@@ -107,9 +118,39 @@ void LoginFormScreen::build(lv_obj_t* root) {
   v_->text_.create(root);
   v_->emailView_.create(root);
   v_->passwordView_.create(root);
+  v_->signup_.label = lvui::lineLabel(root);
+  lvui::addTap(v_->signup_.label, &v_->signup_);
   v_->hint_.create(root);
   v_->status_.create(root);
   sync();
+}
+
+void LoginFormScreen::SignupRow::tapped(lv_obj_t*, bool) {
+  KeyEvent e;
+  e.action = Action::Focus;
+  e.target = kSignupFocus;
+  lvui::emit(e);
+  e.action = Action::Select;
+  lvui::emit(e);
+}
+
+// The Sign up row at (x, y), w by h, in font: filled in selectBg while it has
+// focus (outlined on outlined themes), else plain fg.
+void LoginFormScreen::syncSignup(int x, int y, int w, int h, const lv_font_t* font) {
+  const Theme& t = lvui::currentTheme();
+  lv_obj_t* l = v_->signup_.label;
+  if (lv_obj_get_style_text_font(l, LV_PART_MAIN) != font) lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
+  lvui::place(l, x, y, w, h);
+  lvui::setText(l, std::string(" ") + kSignup);
+  const bool on = focus_ == kSignupFocus && !busy_;
+  const bool fill = on && !t.outlined;
+  lvui::setBgColor(l, fill ? t.selectBg : t.bg);
+  lvui::setTextColor(l, fill ? t.selectFg : t.fg);
+  const int32_t border = on && t.outlined ? 1 : 0;
+  if (lv_obj_get_style_border_width(l, LV_PART_MAIN) != border) {
+    lv_obj_set_style_border_width(l, border, LV_PART_MAIN);
+    lv_obj_set_style_border_color(l, lvui::color(t.fg), LV_PART_MAIN);
+  }
 }
 
 void LoginFormScreen::update(int64_t nowMs) {
@@ -141,9 +182,11 @@ void LoginFormScreen::syncGrid() {
   v_->text_.line(1, 5, "Password", t.dim);
   placeCells(v_->passwordView_.obj(), 0, 6, v_->text_.cols(), 7);
   v_->passwordView_.sync(mask_);
-  int r = 8;
+  const lvui::Cell c = v_->text_.cell();
+  syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
+  int r = 10;
   if (!note_.empty()) r = v_->text_.wrapped(1, r, note_, busy_ ? t.fg : t.error) + 1;
-  v_->text_.wrapped(1, std::max(r, 10), kNeverStored, t.dim);
+  v_->text_.wrapped(1, r, kNeverStored, t.dim);
   v_->text_.end();
 }
 
@@ -172,25 +215,26 @@ void LoginFormScreen::syncBig() {
     cols = std::max(cols, 1);
     note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
     stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
-    const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+    const int rows = 8 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
     if (rows * ch <= bottom - top || last) break;
   }
 
   for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj()})
     if (lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
-  const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+  const int rows = 8 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
   const int x = std::max(0, (w - cols * cw) / 2);
   const int y = top + std::max(0, (bottom - top - rows * ch) / 2);
   lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
   lvui::place(v_->emailView_.obj(), x, y + ch, cols * cw, ch);
   lvui::place(v_->passwordView_.obj(), x, y + 4 * ch, cols * cw, ch);
+  syncSignup(x, y + 6 * ch, cols * cw, ch, font);
 
   v_->text_.begin();
   v_->text_.line(0, 0, "Cyberspace email", t.dim);
   v_->emailView_.sync(email_);
   v_->text_.line(0, 3, "Password", t.dim);
   v_->passwordView_.sync(mask_);
-  int r = 6;
+  int r = 8;
   for (const std::u32string& l : note) v_->text_.line(0, r++, l, busy_ ? t.fg : t.error);
   if (!note.empty()) ++r;
   for (const std::u32string& l : stored) v_->text_.line(0, r++, l, t.dim);

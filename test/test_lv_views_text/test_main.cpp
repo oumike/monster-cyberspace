@@ -16,6 +16,7 @@
 #include "lvui/views/cell_text.h"
 #include "lvui/views/input_field.h"
 #include "lvui/views/log_box.h"
+#include "lvui/views/qr_image.h"
 #include "lvui/views/slider_box.h"
 #include "lvui/views/text_box.h"
 #include "ui/nick_color.h"
@@ -579,6 +580,33 @@ void test_cell_text_lines_wrap_and_hint() {
 int invalidations = 0;
 void countInvalidation(lv_event_t*) { ++invalidations; }
 
+// A 9-module grid at 3 px a module, its quiet zone 4 modules: dark modules
+// black, light ones and the quiet zone white, whatever the theme.
+void test_qr_image_paints_modules() {
+  // Row 0 dark at x 0 and 8; row 1 dark at x 1; the rest light.
+  static const uint8_t bits[18] = {0x80, 0x80, 0x40, 0x00};
+  lvui::QrImage q;
+  q.create(lv_screen_active());
+  q.set(bits, 9, 3);
+  TEST_ASSERT_EQUAL(17 * 3, q.side());
+  lvui::place(q.obj(), 10, 20, q.side(), q.side());
+  const std::vector<uint16_t> f = shot();
+  auto px = [&](int mx, int my) {  // the centre of module (mx, my)
+    const int x = 10 + (4 + mx) * 3 + 1, y = 20 + (4 + my) * 3 + 1;
+    return f[y * kW + x];
+  };
+  TEST_ASSERT_EQUAL_HEX16(0x0000, px(0, 0));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, px(8, 0));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, px(1, 1));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, px(1, 0));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, px(4, 4));
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, px(-2, 0));  // quiet zone
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, px(8, 11));
+  // A module's edge: the run fills all 3 px of x 0's module, none of x 1's.
+  TEST_ASSERT_EQUAL_HEX16(0x0000, f[(20 + 12) * kW + 10 + 12 + 2]);
+  TEST_ASSERT_EQUAL_HEX16(0xFFFF, f[(20 + 12) * kW + 10 + 15]);
+}
+
 void test_cell_text_unchanged_frame_invalidates_nothing() {
   lvui::CellText ct;
   ct.create(lv_screen_active());
@@ -742,5 +770,6 @@ int main() {
   RUN_TEST(test_slider_taps);
   RUN_TEST(test_cell_text_lines_wrap_and_hint);
   RUN_TEST(test_cell_text_unchanged_frame_invalidates_nothing);
+  RUN_TEST(test_qr_image_paints_modules);
   return UNITY_END();
 }

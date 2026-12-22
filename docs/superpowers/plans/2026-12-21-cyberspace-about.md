@@ -36,11 +36,11 @@
 - `ui/qr_image.h`: `constexpr int kQrQuiet = 4;` `int qrModulePx(int modules, int w, int h);` (largest px with `(modules + 2*kQrQuiet)*px` ≤ both, else 0); `bool qrDark(const uint8_t* bits, int size, int x, int y);`
 - `lvui::QrImage` (painted box): `create(lv_obj_t* parent)`, `set(const uint8_t* bits, int size, int px)`, `obj()`, `side()` (px, quiet zone included). White fill, black rect per run of dark modules.
 
-- [ ] Write `test_qr_image`: `qrModulePx(25, 132, 132) == 4`, `(25, 32, 200) == 0`, `(25, 33, 33) == 1`; `qrDark` reads bit (x,y) of a 9-module hand-made grid (row padding to 2 bytes). Run `pio test -e native -f test_qr_image` → FAIL (missing header).
-- [ ] Implement `ui/qr_image`. Run → PASS.
-- [ ] Write the generator (`segno.make(url, error='m', micro=False)`, `matrix`), run it, commit its outputs; add a native assertion that `about::kQrSize` is 21 + 4k and the three finder corners are dark.
-- [ ] Write `test_qr_image_paints`: a `QrImage` of a 9-module grid at px 3 on the screen; the frame pixel at a dark module is black, at a light module and in the quiet zone white. Run `pio test -e native_lv -f test_lv_views_text` → FAIL, implement, → PASS; also with `PLATFORMIO_BUILD_FLAGS="-DRC_LV_LEAN=1 -DRC_LOW_MEM=1"`.
-- [ ] Commit `Add the About QR grid and its view`.
+- [x] Write `test_qr_image`: `qrModulePx(25, 132, 132) == 4`, `(25, 32, 200) == 0`, `(25, 33, 33) == 1`; `qrDark` reads bit (x,y) of a 9-module hand-made grid (row padding to 2 bytes). Run `pio test -e native -f test_qr_image` → FAIL (missing header).
+- [x] Implement `ui/qr_image`. Run → PASS.
+- [x] Write the generator (`segno.make(url, error='m', micro=False)`, `matrix`), run it, commit its outputs; add a native assertion that `about::kQrSize` is 21 + 4k and the three finder corners are dark.
+- [x] Write `test_qr_image_paints`: a `QrImage` of a 9-module grid at px 3 on the screen; the frame pixel at a dark module is black, at a light module and in the quiet zone white. Run `pio test -e native_lv -f test_lv_views_text` → FAIL, implement, → PASS; also with `PLATFORMIO_BUILD_FLAGS="-DRC_LV_LEAN=1 -DRC_LOW_MEM=1"`.
+- [x] Commit `Add the About QR grid and its view`.
 
 ### Task 2: Device About screen
 

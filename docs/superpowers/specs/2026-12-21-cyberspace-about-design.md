@@ -17,19 +17,32 @@ and in the CardputerZero desktop app.
 - `Cyberspace: @oumike` (user's username)
 - the website `https://monster.sumat.org`
 
+## The website's QR code (user decision)
+
+The website is shown as a QR **image generated ahead of time**, not drawn at
+run time from text glyphs and not with LVGL's QR widget.
+`scripts/about_qr.py` (Python `segno==1.6.6`) encodes the URL once and writes
+two committed files: `lib/core/src/about_qr.h` (the modules as a packed 1-bit
+grid) and `src/web/about_qr_svg.h` (the same code as an SVG string). Rerun it
+if the URL changes. Every surface draws that grid: the device in whole pixels
+per module (the largest that fits, a 4-module white quiet zone), web config
+the SVG, the desktop app a `GdkPixbuf`. The room, entry and guild QR codes
+are unchanged (user decision).
+
 ## Surfaces
 
 - **Device:** a last Settings item **About** (after Factory reset) opens a
-  new `router::Id::About` screen: the lines above, the website URL and its QR
-  code (the `LinkView`/`QrBox` the room uses), or "(no room for a QR code
-  here)". Back returns to Settings. Built on every board, including the
-  Cardputer ADV (`qr_cells` is already in its build).
+  new `router::Id::About` screen: the lines above, the website URL and the QR
+  image under them, or the URL alone where even 1 px per module doesn't fit.
+  Back returns to Settings. Built on every board, including the Cardputer
+  ADV: the image is a painted box (`lvui::QrImage`, rectangles per run of
+  dark modules), so it needs no pixel buffer from LVGL's 48 KB there.
 - **Web config:** an `About` section after Device in `src/web/page.h`: the
-  same lines, the website as a link (`target="_blank"`). Its nav entry comes
+  same lines, the QR SVG, the website as a link (`target="_blank"`). Its nav entry comes
   from `data-name` like the others.
 - **GTK desktop app:** an About block at the end of its Settings page
   (`linux/gtk/pages/settings.cpp`) with the lines and the website as a
-  `GtkLinkButton`.
+  `GtkLinkButton`, the QR image above it.
 
 ## Approaches
 
@@ -48,7 +61,6 @@ flasher site.
 
 ## Left to the builder
 
-Exact placement of lines on small panels (wrap with `wrapText`; the QR is
-dropped when it doesn't fit), the hint text, and tests: a native test that
-`about.h`'s lines are what the screens use isn't worth it (constants); the
-check is building every env and the `native_lv` suite.
+Exact placement of lines on small panels (wrap with `wrapText`), the hint text.
+Tests: the module-size pick (native) and the painted image's pixels
+(`native_lv`).

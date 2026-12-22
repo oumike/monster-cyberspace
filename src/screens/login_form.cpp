@@ -184,7 +184,8 @@ void LoginFormScreen::syncGrid() {
   v_->passwordView_.sync(mask_);
   const lvui::Cell c = v_->text_.cell();
   syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
-  int r = 10;
+  // Short grids (the Cardputer ADV's 11 rows) have no room for a blank row.
+  int r = v_->text_.rows() > 12 ? 10 : 9;
   if (!note_.empty()) r = v_->text_.wrapped(1, r, note_, busy_ ? t.fg : t.error) + 1;
   v_->text_.wrapped(1, r, kNeverStored, t.dim);
   v_->text_.end();

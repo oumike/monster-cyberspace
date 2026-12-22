@@ -2,6 +2,7 @@
 #include <unity.h>
 
 #include "about_qr.h"
+#include "signup_qr.h"
 #include "ui/qr_image.h"
 
 void setUp() {}
@@ -29,22 +30,27 @@ void test_dark_reads_padded_rows() {
   TEST_ASSERT_FALSE(rc::qrDark(bits, 9, 9, 0));
 }
 
-void test_about_grid_is_a_qr_code() {
-  const int n = rc::about::kQrSize;
+// A version-sized grid with its finder patterns where they belong.
+static void assertQrCode(const uint8_t* bits, int n) {
   TEST_ASSERT_TRUE(n >= 21 && (n - 21) % 4 == 0);
   // The finder patterns' outer corners.
-  TEST_ASSERT_TRUE(rc::qrDark(rc::about::kQrBits, n, 0, 0));
-  TEST_ASSERT_TRUE(rc::qrDark(rc::about::kQrBits, n, n - 1, 0));
-  TEST_ASSERT_TRUE(rc::qrDark(rc::about::kQrBits, n, 0, n - 1));
+  TEST_ASSERT_TRUE(rc::qrDark(bits, n, 0, 0));
+  TEST_ASSERT_TRUE(rc::qrDark(bits, n, n - 1, 0));
+  TEST_ASSERT_TRUE(rc::qrDark(bits, n, 0, n - 1));
   // Inside the top-left finder: dark ring, light ring, dark centre.
-  TEST_ASSERT_FALSE(rc::qrDark(rc::about::kQrBits, n, 1, 1));
-  TEST_ASSERT_TRUE(rc::qrDark(rc::about::kQrBits, n, 3, 3));
+  TEST_ASSERT_FALSE(rc::qrDark(bits, n, 1, 1));
+  TEST_ASSERT_TRUE(rc::qrDark(bits, n, 3, 3));
 }
+
+void test_about_grid_is_a_qr_code() { assertQrCode(rc::about::kQrBits, rc::about::kQrSize); }
+
+void test_signup_grid_is_a_qr_code() { assertQrCode(rc::signup::kQrBits, rc::signup::kQrSize); }
 
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_module_px_largest_whole_fit);
   RUN_TEST(test_dark_reads_padded_rows);
   RUN_TEST(test_about_grid_is_a_qr_code);
+  RUN_TEST(test_signup_grid_is_a_qr_code);
   return UNITY_END();
 }

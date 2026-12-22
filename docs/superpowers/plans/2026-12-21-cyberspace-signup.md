@@ -32,10 +32,10 @@
 
 **Interfaces:** Produces `rc::signup::kQrSize`, `rc::signup::kQrBits`; `enum class QrTone { Title, Normal, Dim }`, `struct QrPageLine { const char* text; QrTone tone; bool gapBefore; }`, `void syncQrPage(lvui::CellText&, lvui::QrImage&, const QrPageLine*, int count, const uint8_t* bits, int size)`.
 
-- [ ] Write `test_signup_qr_has_finder_patterns`: the three 7x7 finder corners of `rc::signup::kQrBits` are dark on their border and centre; it fails to compile before the header exists.
-- [ ] Generate the header, run `pio test -e native -f test_qr_image`: PASS.
-- [ ] Move About's layout into `syncQrPage`; About looks the same.
-- [ ] Build `pio run -e m9`; commit "Add the signup QR code and a shared QR page".
+- [x] Write `test_signup_qr_has_finder_patterns`: the three 7x7 finder corners of `rc::signup::kQrBits` are dark on their border and centre; it fails to compile before the header exists.
+- [x] Generate the header, run `pio test -e native -f test_qr_image`: PASS.
+- [x] Move About's layout into `syncQrPage`; About looks the same.
+- [x] Build `pio run -e m9`; commit "Add the signup QR code and a shared QR page".
 
 ### Task 2: Sign up row and screen
 

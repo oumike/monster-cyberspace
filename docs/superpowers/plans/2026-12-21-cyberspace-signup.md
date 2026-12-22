@@ -53,4 +53,4 @@
 
 ### Task 4: Docs
 
-- [ ] docs/USE.md (login form, web config account), docs/TESTING.md open hardware check, AGENTS.md line. Commit "Document Sign up".
+- [x] docs/USE.md (login form, web config account), docs/TESTING.md open hardware check, AGENTS.md line. Commit "Document Sign up".

@@ -35,11 +35,17 @@ CardputerZero below). Key names in this guide are the M9's.
 5. On your LAN, open **`http://monster-cyberspace.local`** (or the IP shown on the
    Home screen). Under **Cyberspace account**, sign in with your email and
    password. The device signs in, keeps only a refresh token, and discards the
-   password.
+   password. No account yet? Accounts are made on the website: the section
+   links to **cyberspace.online/?signup=1**.
 
 If you can't use the web page, the setup screen also has **Join Wi-Fi on this
 device** (see Wi-Fi on the device below) and **Log in on this device**, which
-takes your email and password on the keyboard or the on-screen keyboard. A
+takes your email and password on the keyboard or the on-screen keyboard.
+Below the password, **No account? Sign up** (arrow down to it and Select, or
+tap it) opens Sign up: Cyberspace has no way to make an account from a
+device, so it shows a QR code of the website's signup page
+(`https://cyberspace.online/?signup=1`) to scan with your phone. Back returns
+to the login form with your email still typed. A
 network joined there takes you back to the setup screen, and the setup AP goes
 down once nobody is joined to it.
 
@@ -580,7 +586,9 @@ installing). Only one copy runs at a time: starting a second does nothing.
   unsent text asks first.
 - **Settings:** the same as on the LCD, without the ones a desktop window
   doesn't use (brightness, screen timeout, orientation, Zoom). The Mascot
-  and Phrases are set from web config.
+  and Phrases are set from web config. Its About, under the version, has the
+  website's QR code and a link; the login page links to sign up on
+  cyberspace.online.
 
 ## CrowPanel
 
@@ -1158,7 +1166,8 @@ At `http://monster-cyberspace.local`, or the device IP, on your LAN:
 
 - Status
 - Wi-Fi: scan, add, and remove saved networks (up to 5)
-- Cyberspace account: sign in, sign out, resend verification
+- Cyberspace account: sign in, sign out, resend verification, and a link to
+  sign up on cyberspace.online
 - Screen: theme, text size, orientation (touch boards), brightness (not
   e-paper), screen timeout and spell check
 - Lights and sound: alert sound, vibrate on tap and on alerts (the T-Display
@@ -1169,6 +1178,7 @@ At `http://monster-cyberspace.local`, or the device IP, on your LAN:
 - Security: page password, setup-AP password, and whether the page is served
   on the joined Wi-Fi
 - Backup, firmware updates, restart and factory reset
+- About: who makes Monster, and a link and QR code to its website
 
 The page wears the device's theme, and picking another theme recolours it
 straight away. The section list on the left (wide screens) jumps to a section.
@@ -1364,6 +1374,9 @@ shown without moving or opening anything.
 - **Log out** (confirm with **Log out**). Signs out of Cyberspace and goes to
   the Setup screen. Wi-Fi and preferences are kept.
 - **Factory reset…** (confirm with **Erase everything**). See below.
+- **About.** Who makes Monster for Cyberspace and its version, with a QR code
+  of its website (`https://monster.sumat.org`) to scan with a phone. Back
+  returns to Settings.
 
 If the saved networks fail for 5 minutes, the setup AP comes up by itself.
 It goes away again once Wi-Fi is back and nobody is joined to it.

@@ -32,6 +32,14 @@ These were built without flashing and still need a run on the device. The
 scripted fake-API builds (`m9_fake`, `wio_l2_fake`, `tdeck_fake`) were removed
 on 2026-10-27; the sections marked `m9_fake` passed on it before then.
 
+**About and Sign up (every board; the m9, Cardputer ADV and Tab5 first):**
+
+- [ ] Settings → About shows the title and version, maker, blurb and a QR code that a phone scans to `https://monster.sumat.org`; Back returns to Settings; the code fits on the Cardputer ADV and in each Tab5 rotation
+- [ ] The QR codes of rooms, entries and guilds look and scan as before
+- [ ] Web config's About section shows the same text, a link and a scannable QR code; the Account section's signup link opens `https://cyberspace.online/?signup=1`
+- [ ] Log in on this device: Down from the password highlights **No account? Sign up** (typing does nothing there); Select or a tap opens Sign up, whose QR code scans to the signup page; Back returns with the email still typed
+- [ ] CardputerZero desktop app: Settings' About shows the QR code and link; the login page's **No account? Sign up** opens the browser
+
 **Events (API 0.9.6; the m9 and Tab5 first):**
 
 - [ ] An entry with an event shows `◆ title`, its time and offset, `your time`

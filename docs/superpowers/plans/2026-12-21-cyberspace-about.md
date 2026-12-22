@@ -60,4 +60,4 @@
 
 ### Task 5: Docs
 
-- [ ] `docs/USE.md` (Settings, web config), `docs/TESTING.md` open hardware check, `AGENTS.md` layout line. Commit `Document About`.
+- [x] `docs/USE.md` (Settings, web config), `docs/TESTING.md` open hardware check, `AGENTS.md` layout line. Commit `Document About`.

@@ -70,6 +70,10 @@ boards and Cyberspace features come later.
   `docs/superpowers/specs/2026-10-31-cyberspace-fluffy-generator-design.md`,
   plan `docs/superpowers/plans/2026-10-31-cyberspace-fluffy-generator.md`.
   The presets and default phrases have one source, `site/mascots.json`.
+- **About (Settings):** spec `docs/superpowers/specs/2026-12-21-cyberspace-about-design.md`,
+  plan `docs/superpowers/plans/2026-12-21-cyberspace-about.md`.
+- **Sign up (login page):** spec `docs/superpowers/specs/2026-12-21-cyberspace-signup-design.md`,
+  plan `docs/superpowers/plans/2026-12-21-cyberspace-signup.md`.
 - **User guide:** `docs/USE.md`. **Testing and the live checklist:** `docs/TESTING.md`.
 - **Implementation plan:** `docs/superpowers/plans/2026-10-25-cyberspace-m9-circ.md`.
   Work its tasks in order, tick each `- [ ]` box as you finish a step, and
@@ -156,7 +160,8 @@ and swaps only if it fit; without PSRAM the old tree goes first; out of memory
 it shows "Out of memory" and retries once a second), the views (`views/`:
 `TopBar`, `HintBar`, `CellText`, `ListBox`, `LogBox`, `EntryListBox`,
 `TextBox`, `InputField`, `MenuOverlay`, `TileGrid`, `Keyboard`, `SymbolBox`,
-`SpellBar`, `Banner`, `DrawerPanel`, `SideNavStrip`, `SliderBox`, `QrBox`;
+`SpellBar`, `Banner`, `DrawerPanel`, `SideNavStrip`, `SliderBox`, `QrBox`,
+`QrImage` (a QR grid made ahead of time, drawn as an image);
 `RowGestures` gives lists and logs the tap map's drag and hold rules) and `TreeViews`
 (`tree_views.h`: a screen's views on the heap only while its tree is up).
 `RC_LV_LEAN` (on without PSRAM) leaves spans, label selection and the default
@@ -601,8 +606,16 @@ through Launcher"), keeps the default mascot and never touches the raw
 `0xCB0000` fallback; `release.sh`'s `LAUNCHER_ENVS` lists the boards, and
 the Cardputer ADV gets an `-app.bin` (docs/BUILD.md "Launcher"). Its hardware
 check passed on 2026-11-20 except the flasher (factory image) item.
-The native suite is green: 891/891
-(`pio test -e native`), and so is the LVGL one: 89/89 (`pio test -e
+About and Sign up were added on 2026-12-21 (built without flashing): Settings'
+About (`src/screens/about.cpp`, text in `lib/core/src/about.h`) and the login
+form's **No account? Sign up** row opening Sign up (`signup.cpp`; the API has
+no signup endpoint, `lib/core/src/signup.h`) both show a QR code generated
+ahead of time by `scripts/about_qr.py` (`about_qr.h`, `signup_qr.h`,
+`web/about_qr_svg.h`), laid out by `src/screens/qr_page`; web config and the
+GTK app get the About section and a signup link. Their hardware check in
+docs/TESTING.md is open.
+The native suite is green: 883/883
+(`pio test -e native`), and so is the LVGL one: 93/93 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
 thirteen firmware envs.
 

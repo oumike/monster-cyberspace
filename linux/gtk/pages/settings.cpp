@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <functional>
 
+#include "about.h"
+#include "about_qr.h"
 #include "app/app_state.h"
 #include "app/time_service.h"
 #include "app/ui_task.h"
@@ -19,6 +21,7 @@
 #include "tz/zones.h"
 #include "ui/grid.h"
 #include "ui/notice_text.h"
+#include "ui/qr_image.h"
 #include "ui/theme.h"
 #include "ui/volume.h"
 #include "util/utf8.h"
@@ -35,6 +38,25 @@ constexpr TextSize kSizeOrder[] = {TextSize::Compact, TextSize::Comfortable, Tex
 constexpr size_t kMinPassword = 8, kMaxPassword = 63;
 
 std::string u8(const std::u32string& s) { return u32ToUtf8(s); }
+
+// About's website QR code (about_qr.h), px pixels a module, quiet zone included.
+GtkWidget* aboutQr(int px) {
+  const int n = about::kQrSize, side = (n + 2 * kQrQuiet) * px;
+  GdkPixbuf* pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, side, side);
+  gdk_pixbuf_fill(pb, 0xffffffff);
+  guchar* px0 = gdk_pixbuf_get_pixels(pb);
+  const int stride = gdk_pixbuf_get_rowstride(pb);
+  for (int y = 0; y < side; ++y)
+    for (int x = 0; x < side; ++x)
+      if (qrDark(about::kQrBits, n, x / px - kQrQuiet, y / px - kQrQuiet)) {
+        guchar* p = px0 + y * stride + x * 3;
+        p[0] = p[1] = p[2] = 0;
+      }
+  GtkWidget* img = gtk_image_new_from_pixbuf(pb);
+  g_object_unref(pb);
+  gtk_widget_set_halign(img, GTK_ALIGN_START);
+  return img;
+}
 
 void wipe(std::string& s) {
   std::fill(s.begin(), s.end(), '\0');
@@ -308,6 +330,15 @@ class SettingsPage : public Page {
     pack(label("About", "mc-heading", false));
     grid_ = newGrid();
     addRow("Version", label("v" RC_VERSION, nullptr, false));
+    pack(label(RC_ABOUT_MAKER, nullptr, true));
+    pack(label(RC_ABOUT_BLURB, nullptr, true));
+    pack(label(RC_ABOUT_CYBERSPACE, "dim", true));
+    pack(aboutQr(4));
+    {
+      GtkWidget* link = gtk_link_button_new_with_label(RC_ABOUT_WEBSITE, RC_ABOUT_WEBSITE_LABEL);
+      gtk_widget_set_halign(link, GTK_ALIGN_START);
+      pack(link);
+    }
 
     root_ = gtk_scrolled_window_new(nullptr, nullptr);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(root_), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

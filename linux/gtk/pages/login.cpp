@@ -4,6 +4,7 @@
 #include "app/app_state.h"
 #include "chat/chat_source.h"
 #include "gapp.h"
+#include "signup.h"
 #include "store/backup_store.h"
 
 using namespace rc;
@@ -43,6 +44,10 @@ class LoginPage : public Page {
     flowAdd(row, resend_);
     flowAdd(row, button("Restore backup\u2026", [] { restore(); }));
     gtk_box_pack_start(GTK_BOX(root_), row, FALSE, FALSE, 0);
+    // The API can't make accounts: sign up on the website.
+    GtkWidget* signup = gtk_link_button_new_with_label(RC_SIGNUP_URL, "No account? Sign up");
+    gtk_widget_set_halign(signup, GTK_ALIGN_START);
+    gtk_box_pack_start(GTK_BOX(root_), signup, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_),
                        label("Backups are read from ~/monster-cyberspace. Your password is never saved.", "dim"),
                        FALSE, FALSE, 0);

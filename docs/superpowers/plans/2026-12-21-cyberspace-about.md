@@ -56,7 +56,7 @@
 
 ### Task 4: Desktop app About
 
-- [ ] `linux/gtk/pages/settings.cpp`: after Version, heading `About`, wrapped labels, a `GtkImage` from a `GdkPixbuf` drawn from `kQrBits` (px 4), `gtk_link_button_new_with_label`. Build the cp0 GTK target in the container and the sim CTest. Commit `Add About to the desktop app's Settings`.
+- [x] `linux/gtk/pages/settings.cpp`: after Version, heading `About`, wrapped labels, a `GtkImage` from a `GdkPixbuf` drawn from `kQrBits` (px 4), `gtk_link_button_new_with_label`. Build the cp0 GTK target in the container and the sim CTest. Commit `Add About to the desktop app's Settings`.
 
 ### Task 5: Docs
 

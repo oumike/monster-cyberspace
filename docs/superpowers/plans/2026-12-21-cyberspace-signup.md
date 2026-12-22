@@ -48,8 +48,8 @@
 ### Task 3: Web config and desktop app
 
 - [x] Web config account section: `<p>No account? <a href="https://cyberspace.online/?signup=1" target="_blank" rel="noopener">Sign up at cyberspace.online</a></p>`.
-- [ ] GTK Log in page: a `gtk_link_button_new_with_label(RC_SIGNUP_URL, "No account? Sign up")`.
-- [ ] Build `m9` and the GTK target in the cp0 container; commit "Link to signup from web config and the desktop app".
+- [x] GTK Log in page: a `gtk_link_button_new_with_label(RC_SIGNUP_URL, "No account? Sign up")`.
+- [x] Build `m9` and the GTK target in the cp0 container; commit "Link to signup from web config and the desktop app".
 
 ### Task 4: Docs
 

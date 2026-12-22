@@ -1,6 +1,9 @@
 #pragma once
 
+#include "about.h"
 #include "feature_flags.h"
+#include "signup.h"
+#include "web/about_qr_svg.h"
 
 // The web config page: inline HTML, CSS and JS with no external requests (the
 // setup AP has no internet). It wears the device's theme: /api/prefs sends
@@ -66,6 +69,8 @@ ul.list button{padding:.1em 1ch;font-size:.9em}
 @media(max-width:560px){.save .what{flex-basis:100%}}
 .save.dirty .what{color:var(--fg)}.save .what.err{color:var(--err)}
 a{color:var(--sel)}
+p.dim{color:var(--soft)}
+.qr svg{display:block;max-width:100%;height:auto;margin:.6em 0}
 @media(prefers-reduced-motion:no-preference){html,body,.top,.save,nav a,input,select,textarea,button,.row{transition:background-color .3s,color .3s,border-color .3s}}
 )CSS"
 
@@ -251,6 +256,7 @@ static const char kPage[] = R"HTML(<!doctype html>
 <div class="row"><label for="cpass">Password</label><input id="cpass" type="password" autocomplete="current-password"></div>
 <div class="acts"><button type="button" class="go" id="signin">Sign in</button><button type="button" id="signout">Sign out</button><button type="button" id="resend">Resend verification email</button></div>
 <div id="acctmsg" class="msg"></div>
+<p>No account? <a href=")HTML" RC_SIGNUP_URL R"HTML(" target="_blank" rel="noopener">Sign up at cyberspace.online</a></p>
 <p>The device signs in and forgets your password. It keeps only a sign-in token, shown nowhere; a backup contains it.</p>
 </section>
 
@@ -315,6 +321,15 @@ static const char kPage[] = R"HTML(<!doctype html>
 <h2>Device</h2>
 <div class="acts"><button type="button" id="restart">Restart</button><button type="button" class="danger" id="freset">Factory reset</button></div>
 <div id="devmsg" class="msg"></div>
+</section>
+<section id="about" data-name="About">
+<h2>About</h2>
+<p>)HTML" RC_ABOUT_TITLE R"HTML(</p>
+<p>)HTML" RC_ABOUT_MAKER R"HTML(</p>
+<p>)HTML" RC_ABOUT_BLURB R"HTML(</p>
+<p class="dim">)HTML" RC_ABOUT_CYBERSPACE R"HTML(</p>
+<div class="qr">)HTML" RC_ABOUT_QR_SVG R"HTML(</div>
+<p><a href=")HTML" RC_ABOUT_WEBSITE R"HTML(" target="_blank" rel="noopener">)HTML" RC_ABOUT_WEBSITE_LABEL R"HTML(</a></p>
 </section>
 </main>
 </div>

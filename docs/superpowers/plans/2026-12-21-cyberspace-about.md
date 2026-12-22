@@ -52,7 +52,7 @@
 
 ### Task 3: Web config About
 
-- [ ] `src/web/page.h`: `<section id="about" data-name="About">` after Device: the lines, `<div class="qr">` + `RC_ABOUT_QR_SVG`, and `<a href=RC_ABOUT_WEBSITE target="_blank" rel="noopener">`. `pio run -e m9` → SUCCESS. Commit `Add About to web config`.
+- [x] `src/web/page.h`: `<section id="about" data-name="About">` after Device: the lines, `<div class="qr">` + `RC_ABOUT_QR_SVG`, and `<a href=RC_ABOUT_WEBSITE target="_blank" rel="noopener">`. `pio run -e m9` → SUCCESS. Commit `Add About to web config`.
 
 ### Task 4: Desktop app About
 

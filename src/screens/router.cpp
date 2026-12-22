@@ -20,6 +20,7 @@ RoomListScreen roomList;
 RoomScreen room;
 SettingsScreen settingsScreen;
 ComingSoonScreen comingSoon;
+AboutScreen about;
 LoginFormScreen loginForm;
 #if RC_FEAT_WIFI_MGMT
 WifiScreen wifiScreen;
@@ -100,6 +101,7 @@ Screen* lookup(Id id) {
     case Id::RoomList: return &roomList;
     case Id::Room: return &room;
     case Id::ComingSoon: return &comingSoon;
+    case Id::About: return &about;
     case Id::LoginForm: return &loginForm;
     case Id::Settings: return &settingsScreen;
 #if RC_FEAT_WIFI_MGMT

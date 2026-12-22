@@ -12,6 +12,7 @@
 #include "lvui/views/list_box.h"
 #include "lvui/views/menu_overlay.h"
 #include "lvui/views/qr_box.h"
+#include "lvui/views/qr_image.h"
 #include "lvui/views/slider_box.h"
 #include "lvui/views/text_box.h"
 #include "lvui/views/tile_grid.h"
@@ -816,6 +817,27 @@ class NotificationsScreen : public Screen {
   lvui::TreeViews<Views> v_;
 };
 #endif
+
+// Settings → About: who made Monster, and the website with its QR code
+// (generated ahead of time, about_qr.h), beside the text where that gives
+// the bigger code, else under it; left out where it can't fit.
+class AboutScreen : public Screen {
+ public:
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+
+ private:
+  void sync();
+  struct Views {
+    SyncGate<> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::QrImage qr_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
 
 class ComingSoonScreen : public Screen {
  public:

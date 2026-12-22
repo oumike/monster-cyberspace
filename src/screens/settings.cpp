@@ -90,7 +90,8 @@ enum Item {
   kBackup,
   kRestore,
   kLogout,
-  kReset
+  kReset,
+  kAbout
 };
 
 // The visible menu, in order. Theme is hidden on e-paper (one theme there),
@@ -148,6 +149,7 @@ std::vector<Item> menuItems() {
   }
   v.push_back(kLogout);
   v.push_back(kReset);
+  v.push_back(kAbout);
   return v;
 }
 
@@ -761,6 +763,9 @@ void SettingsScreen::activate(int item) {
     case kReset:
       openConfirm(Confirm::Reset, U"Erase Wi-Fi, account and settings?", U"Erase everything");
       break;
+    case kAbout:
+      router::go(router::Id::About);
+      break;
   }
 }
 
@@ -898,6 +903,9 @@ std::vector<ListItem> itemRows(const std::vector<Item>& items, bool buttons, boo
         break;
       case kReset:
         rows.push_back(ListItem{U"Factory reset\u2026", U"", ItemTone::Error});
+        break;
+      case kAbout:
+        rows.push_back(ListItem{U"About", U""});
         break;
     }
   }

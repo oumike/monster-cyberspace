@@ -90,6 +90,7 @@ enum class Id {
   Search,         // search people, entries and replies (Home)
   SearchList,     // one group of the last search, paged; arg = its type
   WebConfig,      // web config's switch and page password (RC_WEB_OPT_IN)
+  About,          // Settings → About
 };
 
 struct Place {

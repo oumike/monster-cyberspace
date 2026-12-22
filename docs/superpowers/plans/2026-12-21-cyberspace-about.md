@@ -46,9 +46,9 @@
 
 **Files:** Modify `src/screens/router.{h,cpp}`, `src/screens/screens.h`, `src/screens/settings.cpp`; create `src/screens/about.cpp`.
 
-- [ ] `router::Id::About` appended; `AboutScreen` (pattern `ComingSoonScreen`): status `about`; title (selectBg), maker, blurb wrapped (`wrapText`), Cyberspace (dim), website label; QR centred under them with `qrModulePx(kQrSize, cols*cw, rowsLeft*ch)`, hidden when 0. Back/Left/Select → Settings. Hint `back: settings` / `‹ settings`.
-- [ ] Settings: `kAbout` last; row `About`; activate → `router::go(router::Id::About)`.
-- [ ] `pio run -e m9`, `-e cardputer_adv`, `-e tab5` → SUCCESS. Commit `Add an About screen to Settings`.
+- [x] `router::Id::About` appended; `AboutScreen` (pattern `ComingSoonScreen`): status `about`; title (selectBg), maker, blurb wrapped (`wrapText`), Cyberspace (dim), website label; QR centred under them with `qrModulePx(kQrSize, cols*cw, rowsLeft*ch)`, hidden when 0. Back/Left/Select → Settings. Hint `back: settings` / `‹ settings`.
+- [x] Settings: `kAbout` last; row `About`; activate → `router::go(router::Id::About)`.
+- [x] `pio run -e m9`, `-e cardputer_adv`, `-e tab5` → SUCCESS. Commit `Add an About screen to Settings`.
 
 ### Task 3: Web config About
 

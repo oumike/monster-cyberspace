@@ -266,6 +266,13 @@ request with the metadata. A first release waits until a short video of the
 app on a real device is posted in that pull request; later versions merge once
 the checks pass. Publishing is the maintainer's call, never an agent's.
 
+A release publishes on its own: `release.yml`'s `app-store` job runs the same
+`czdev publish` on the release's `.deb` once the `linux` job has attached it.
+It signs in with the `store` environment's `CZDEV_CREDENTIALS` secret (the
+maintainer's `~/.czdev/credentials`; the environment admits only main) and
+syncs the fork first, since a stale fork fails with HTTP 404. Run the
+commands above by hand only to republish.
+
 ## Releases
 
 Ported from platy-aprs, with its OTA signing.

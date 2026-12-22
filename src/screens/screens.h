@@ -817,6 +817,36 @@ class NotificationsScreen : public Screen {
 };
 #endif
 
+// Settings → About: the author, links (each full screen with its QR code)
+// and the version.
+class AboutScreen : public Screen {
+ public:
+  void enter(const std::string&) override;
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+  bool hasOverlay() const override { return linkOpen_; }
+  void closeOverlays() override { linkOpen_ = false; }
+
+ private:
+  void activate(int row);
+  void sync();
+  ListView menu_;
+  ButtonPad pad_;  // touch boards: the rows as buttons
+  bool buttons_ = false, linkOpen_ = false;
+  LinkView link_;
+  struct Views {
+    SyncGate<> gate_;  // the update check, fresh with each tree
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::ListBox listView_;  // menu_
+    lvui::TileGrid padView_;  // pad_
+    lvui::QrBox qr_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
+
 class ComingSoonScreen : public Screen {
  public:
   void enter(const std::string& name) override { name_ = name; }

@@ -89,6 +89,7 @@ enum Item {
   kAutoUpdate,
   kBackup,
   kRestore,
+  kAbout,
   kLogout,
   kReset
 };
@@ -146,6 +147,7 @@ std::vector<Item> menuItems() {
     v.push_back(kBackup);
     v.push_back(kRestore);
   }
+  v.push_back(kAbout);
   v.push_back(kLogout);
   v.push_back(kReset);
   return v;
@@ -755,6 +757,9 @@ void SettingsScreen::activate(int item) {
     case kRestore:
       picker_.open();
       break;
+    case kAbout:
+      router::go(router::Id::About);
+      break;
     case kLogout:
       openConfirm(Confirm::Logout, U"Log out of Cyberspace?", U"Log out");
       break;
@@ -892,6 +897,9 @@ std::vector<ListItem> itemRows(const std::vector<Item>& items, bool buttons, boo
         break;
       case kRestore:
         rows.push_back(ListItem{U"Restore from " + widen(board::backupPlaceName()) + U"\u2026", U""});
+        break;
+      case kAbout:
+        rows.push_back(ListItem{U"About", U""});
         break;
       case kLogout:
         rows.push_back(ListItem{U"Log out", U""});

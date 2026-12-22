@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "app/about.h"
 #include "app/app_state.h"
 #include "app/time_service.h"
 #include "app/ui_task.h"
@@ -307,6 +308,11 @@ class SettingsPage : public Page {
 
     pack(label("About", "mc-heading", false));
     grid_ = newGrid();
+    addRow("Made by", label(RC_ABOUT_AUTHOR, nullptr, false));
+    addRow("Cyberspace", label("@" RC_ABOUT_HANDLE, nullptr, false));
+    addRow("GitHub", linkButton(RC_ABOUT_GITHUB, "github.com/" RC_ABOUT_HANDLE));
+    addRow("Website", linkButton(RC_ABOUT_WEBSITE, "monster.sumat.org"));
+    addRow("All builds", linkButton(RC_ABOUT_RELEASES, "GitHub releases"));
     addRow("Version", label("v" RC_VERSION, nullptr, false));
 
     root_ = gtk_scrolled_window_new(nullptr, nullptr);
@@ -360,6 +366,12 @@ class SettingsPage : public Page {
     pack(g);
     rows_ = 0;
     return g;
+  }
+
+  static GtkWidget* linkButton(const char* uri, const char* text) {
+    GtkWidget* b = gtk_link_button_new_with_label(uri, text);
+    gtk_widget_set_halign(b, GTK_ALIGN_START);
+    return b;
   }
 
   void addRow(const std::string& name, GtkWidget* w) {

@@ -923,7 +923,8 @@ void RoomScreen::syncReader(const Theme& t) {
 void RoomScreen::sync() {
   const Theme& t = lvui::currentTheme();
   const int cols = v_->text_.cols();
-  const int inputRow = v_->text_.rows() - 2;
+  const int inputRows = std::max(board::roomInputRows(), 1);
+  const int inputRow = v_->text_.rows() - 1 - inputRows;
   int logBottom = inputRow;
   const bool drawer = drawerOpen();
   const bool docked = drawerDocked();
@@ -996,7 +997,8 @@ void RoomScreen::sync() {
   const bool offline = app().conn == 0;
   input_.setDisabled(offline || view_ != View::None);
   input_.setEmojiButton(RC_FEAT_EMOJI != 0);
-  placeCells(v_->inputView_.obj(), 0, inputRow, cols, inputRow + 1);
+  placeCells(v_->inputView_.obj(), 0, inputRow, cols, inputRow + inputRows);
+  v_->inputView_.setRows(inputRows);
   v_->inputView_.sync(input_, reasonMode_ ? U"reason> " : U"> ");
 
   const char32_t* hint;

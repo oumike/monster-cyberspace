@@ -28,10 +28,17 @@ void InputField::create(lv_obj_t* parent) {
   laidOut_ = false;
 }
 
+void InputField::setRows(int rows) {
+  rows = std::max(rows, 1);
+  if (rows == rows_) return;
+  rows_ = rows;
+  laidOut_ = false;
+}
+
 void InputField::sync(const rc::InputLine& m, std::u32string_view prompt) {
   const Cell cell = cellOf(row_);
   if (cell.w <= 0 || cell.h <= 0) return;
-  if (lv_obj_get_style_height(row_, LV_PART_MAIN) != cell.h) lv_obj_set_height(row_, cell.h);
+  if (lv_obj_get_style_height(row_, LV_PART_MAIN) != cell.h * rows_) lv_obj_set_height(row_, cell.h * rows_);
   lv_obj_update_layout(row_);
   const int cols = lv_obj_get_content_width(row_) / cell.w;
   field_ = m.fieldId();
@@ -58,6 +65,7 @@ void InputField::sync(const rc::InputLine& m, std::u32string_view prompt) {
 
 void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int cols, Cell cell) {
   const rc::Theme& t = currentTheme();
+  const int y = (rows_ - 1) * cell.h / 2;
   int col = 0;
   if (emojiOn_ && !emoji_) {
     emoji_ = lineLabel(row_);
@@ -71,13 +79,13 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
     const std::u32string_view e(&rc::kTrayEmoji[0], 1);
     setText(emoji_, e);
     setTextColor(emoji_, t.fg);
-    lv_obj_set_pos(emoji_, 0, 0);
+    lv_obj_set_pos(emoji_, 0, y);
     col = std::min(rc::textWidth(e), 2) + 1;
   }
   const size_t pn = rc::fitChars(prompt, std::max(cols - col, 0));
   setText(prompt_, prompt.substr(0, pn));
   setTextColor(prompt_, fg_);
-  lv_obj_set_pos(prompt_, col * cell.w, 0);
+  lv_obj_set_pos(prompt_, col * cell.w, y);
   col += rc::textWidth(prompt.substr(0, pn));
   const int avail = cols - col;
   fieldCol_ = col;
@@ -132,14 +140,14 @@ void InputField::layout(const rc::InputLine& m, std::u32string_view prompt, int 
   setHidden(before_, false);
   setText(before_, pre);
   setTextColor(before_, fg_);
-  lv_obj_set_pos(before_, fieldCol_ * cell.w, 0);
+  lv_obj_set_pos(before_, fieldCol_ * cell.w, y);
   setHidden(mid, curW == 0);
   setText(mid, cur);
-  lv_obj_set_pos(mid, (fieldCol_ + preW) * cell.w, 0);
+  lv_obj_set_pos(mid, (fieldCol_ + preW) * cell.w, y);
   setHidden(after_, post.empty());
   setText(after_, post);
   setTextColor(after_, fg_);
-  lv_obj_set_pos(after_, (fieldCol_ + preW + curW) * cell.w, 0);
+  lv_obj_set_pos(after_, (fieldCol_ + preW + curW) * cell.w, y);
 }
 
 void InputField::tapped(lv_obj_t*, bool) {

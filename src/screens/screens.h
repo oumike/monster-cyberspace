@@ -117,6 +117,10 @@ class LoginFormScreen : public Screen {
   void sync();
   void syncGrid();
   void syncBig();  // board::bigLoginForm
+  // board::canOpenUrl: "No account? Create one", a tap opens the site's sign-up.
+  struct SignupTap : lvui::Tappable {
+    void tapped(lv_obj_t*, bool) override;
+  };
   InputLine email_, password_;
   InputLine mask_;  // the password as dots, for the LVGL field
   int focus_ = 0;  // 0 email, 1 password
@@ -128,6 +132,8 @@ class LoginFormScreen : public Screen {
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::InputField emailView_, passwordView_;
+    lv_obj_t* signup_ = nullptr;  // null without board::canOpenUrl
+    SignupTap signupTap_;
     lvui::HintBar hint_;
   };
   lvui::TreeViews<Views> v_;

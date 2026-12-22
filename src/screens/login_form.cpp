@@ -13,6 +13,9 @@ namespace rc {
 namespace {
 
 constexpr char kNeverStored[] = "The password is sent once and never stored.";
+// Accounts are made on the website: the API has no sign-up.
+constexpr char kSignup[] = "No account? Create one";
+constexpr char kSignupUrl[] = "https://cyberspace.online/?signup=1";
 
 // board::bigLoginForm: the form's width in cells, at most and at least (but
 // the smallest font always takes what there is).
@@ -96,6 +99,8 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
   }
 }
 
+void LoginFormScreen::SignupTap::tapped(lv_obj_t*, bool) { board::openUrl(kSignupUrl); }
+
 void LoginFormScreen::onEvent(const Event& e) {
   if (e.type != EvtType::AuthState) return;
   busy_ = false;
@@ -108,6 +113,12 @@ void LoginFormScreen::build(lv_obj_t* root) {
   v_->text_.create(root);
   v_->emailView_.create(root);
   v_->passwordView_.create(root);
+  if (board::canOpenUrl()) {
+    v_->signup_ = lvui::lineLabel(root);
+    lv_obj_set_style_text_decor(v_->signup_, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN);
+    lvui::setText(v_->signup_, std::string(kSignup));
+    lvui::addTap(v_->signup_, &v_->signupTap_);
+  }
   v_->hint_.create(root);
   v_->status_.create(root);
   sync();
@@ -162,6 +173,7 @@ void LoginFormScreen::syncBig() {
   const lv_font_t* font = nullptr;
   int cw = 0, ch = 0, cols = 0;
   std::vector<std::u32string> note, stored;
+  const int signupRows = v_->signup_ ? 2 : 0;  // a gap, then the link
   for (int i = 0; i < kBigFormFonts; ++i) {
     font = bigFormFont(i);
     cw = lv_font_get_glyph_width(font, ' ', 0);
@@ -173,13 +185,13 @@ void LoginFormScreen::syncBig() {
     cols = std::max(cols, 1);
     note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
     stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
-    const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+    const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size()) + signupRows;
     if (rows * ch <= bottom - top || last) break;
   }
 
-  for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj()})
-    if (lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
-  const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+  for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj(), v_->signup_})
+    if (o && lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
+  const int rows = 6 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size()) + signupRows;
   const int x = std::max(0, (w - cols * cw) / 2);
   const int y = top + std::max(0, (bottom - top - rows * ch) / 2);
   lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
@@ -196,6 +208,10 @@ void LoginFormScreen::syncBig() {
   if (!note.empty()) ++r;
   for (const std::u32string& l : stored) v_->text_.line(0, r++, l, t.dim);
   v_->text_.end();
+  if (v_->signup_) {
+    lvui::setTextColor(v_->signup_, t.fg);
+    lvui::place(v_->signup_, x, y + (r + 1) * ch, cols * cw, ch);
+  }
 }
 
 }  // namespace rc

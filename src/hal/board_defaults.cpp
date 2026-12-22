@@ -20,6 +20,9 @@ __attribute__((weak)) void accountChanged(bool) {}
 __attribute__((weak)) bool checkNow() { return false; }
 __attribute__((weak)) bool systemScreen() { return false; }
 __attribute__((weak)) bool bigLoginForm() { return false; }
+__attribute__((weak)) int roomInputRows() { return 1; }
+__attribute__((weak)) bool canOpenUrl() { return false; }
+__attribute__((weak)) void openUrl(const char*) {}
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }
 __attribute__((weak)) bool fixedTextSize(rc::TextSize&) { return false; }
 __attribute__((weak)) bool hasLargeText() { return true; }

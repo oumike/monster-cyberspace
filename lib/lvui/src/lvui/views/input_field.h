@@ -25,6 +25,8 @@ class InputField : public Tappable {
 
   // A full-width row one cell high.
   void create(lv_obj_t* parent);
+  // The row's height in cells (default 1), the text centred in it.
+  void setRows(int rows);
   void sync(const rc::InputLine& m, std::u32string_view prompt = U"> ");
 
   lv_obj_t* obj() const { return row_; }
@@ -48,7 +50,7 @@ class InputField : public Tappable {
   std::u32string text_, promptText_;
   size_t cursorPos_ = 0, anchor_ = 0;
   bool disabled_ = false, emojiOn_ = false, laidOut_ = false;
-  int cols_ = -1;
+  int cols_ = -1, rows_ = 1;
   Cell cell_{0, 0};
   uint16_t fg_ = 0;
   // The text field: its first column, width in columns, and the positions

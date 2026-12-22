@@ -176,6 +176,14 @@ bool systemScreen();
 // large text), centred on the screen: for phones, where the grid's text is
 // small to type an email and password into. Default false.
 bool bigLoginForm();
+// The channel page's input line, in rows (the phone's is taller to type
+// into). Default 1.
+int roomInputRows();
+// Opens url in the system's browser (iPhone, iPad, Mac). The login form
+// offers a link to make a Cyberspace account where canOpenUrl. Defaults:
+// false, and nothing.
+bool canOpenUrl();
+void openUrl(const char* url);
 // An e-paper panel: slow refreshes, and the image stays with the power off.
 // The UI then keeps still (no animation), uses rc::paperTheme only, and the
 // panel's pushRows only marks what changed; the board refreshes it from pollKey.

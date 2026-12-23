@@ -1363,10 +1363,6 @@ shown without moving or opening anything.
   installs and restarts by itself. Off by default.
 - **Back up to SD card** and **Restore from SD card…** (boards with a card
   slot). See Backup and restore.
-- **About.** Who makes Monster (Michael Cojocari, @oumike on Cyberspace), and
-  links to github.com/oumike, monster.sumat.org and every build (the GitHub
-  releases). A link opens full screen with its QR code; the Cyberspace handle
-  opens the profile. Web config has the same in its **About** section.
 - **Log out** (confirm with **Log out**). Signs out of Cyberspace and goes to
   the Setup screen. Wi-Fi and preferences are kept.
 - **Factory reset…** (confirm with **Erase everything**). See below.

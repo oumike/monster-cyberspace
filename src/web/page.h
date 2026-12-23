@@ -1,6 +1,5 @@
 #pragma once
 
-#include "app/about.h"
 #include "feature_flags.h"
 
 // The web config page: inline HTML, CSS and JS with no external requests (the
@@ -316,17 +315,6 @@ static const char kPage[] = R"HTML(<!doctype html>
 <h2>Device</h2>
 <div class="acts"><button type="button" id="restart">Restart</button><button type="button" class="danger" id="freset">Factory reset</button></div>
 <div id="devmsg" class="msg"></div>
-</section>
-
-<section id="about" data-name="About">
-<h2>About</h2>
-<dl>
-<dt>made by</dt><dd>)HTML" RC_ABOUT_AUTHOR R"HTML(</dd>
-<dt>cyberspace</dt><dd>@)HTML" RC_ABOUT_HANDLE R"HTML(</dd>
-<dt>github</dt><dd><a href=")HTML" RC_ABOUT_GITHUB R"HTML(" target="_blank" rel="noopener">github.com/)HTML" RC_ABOUT_HANDLE R"HTML(</a></dd>
-<dt>website</dt><dd><a href=")HTML" RC_ABOUT_WEBSITE R"HTML(" target="_blank" rel="noopener">monster.sumat.org</a></dd>
-<dt>all builds</dt><dd><a href=")HTML" RC_ABOUT_RELEASES R"HTML(" target="_blank" rel="noopener">GitHub releases</a></dd>
-</dl>
 </section>
 </main>
 </div>

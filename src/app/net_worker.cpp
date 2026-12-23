@@ -26,6 +26,7 @@
 #include "chat/room_read.h"
 #include "cs/cs_api.h"
 #include "cs/rtdb.h"
+#include "hal/board.h"
 #include "net/https_client.h"
 #include "net/sse_client.h"
 #include "net/tls_alloc.h"
@@ -674,7 +675,9 @@ class Worker {
       bool open = dm_ && c.id == room_;
       if (c.unread > 0 && c.lastMessageAt > seen && !open) {
         std::string preview = c.lastMessage.size() > 80 ? c.lastMessage.substr(0, 80) : c.lastMessage;
-        post(EvtType::CmailAlert, 0, "C-Mail from @" + c.partner + ": " + preview);
+        Event ev{EvtType::CmailAlert, "C-Mail from @" + c.partner + ": " + preview};
+        ev.at = c.lastMessageAt;
+        postEvent(std::move(ev));
       }
       seen = std::max(seen, c.lastMessageAt);
     }
@@ -1099,7 +1102,8 @@ class Worker {
       if (!dm_ && now >= nextHeartbeat_) sendPresence();
     }
 
-    if (now >= nextWatch_) {
+    // Asked every pass, so the board also learns when its check is done.
+    if (board::checkNow() || now >= nextWatch_) {
       nextWatch_ = now + kWatchMs;
       watch();
     }

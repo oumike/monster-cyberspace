@@ -43,6 +43,7 @@ class EntryScreen : public Screen {
   bool hasOverlay() const override;
   void closeOverlays() override;
   bool acceptsText() const override { return view_ == View::None && !repliesOff(); }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   bool consumesBackspace() const override {
     return view_ == View::None && !input_.text().empty();
   }

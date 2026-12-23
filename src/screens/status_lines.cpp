@@ -3,6 +3,7 @@
 
 #include "app/app_state.h"
 #include "feature_flags.h"
+#include "hal/board.h"
 #if RC_WEB_OPT_IN
 #include "web/web_server.h"
 #endif
@@ -16,8 +17,12 @@ std::vector<StatusField> statusFields(const Theme& t, bool ap, const timesvc::Sn
   auto field = [&](const char* label, const std::string& value, uint16_t fg) {
     f.push_back(StatusField{label, value, fg});
   };
-  field("account", a.user.empty() ? "not signed in" : "@" + a.user, t.fg);
-  field("wi-fi", wifiUp() ? wifiSsid() + "  " + wifiIp() : "not connected", t.fg);
+  // With board::systemStatus the top bar shows the account and the system the rest.
+  const bool system = board::systemStatus();
+  if (!system) {
+    field("account", a.user.empty() ? "not signed in" : "@" + a.user, t.fg);
+    field("wi-fi", wifiUp() ? wifiSsid() + "  " + wifiIp() : "not connected", t.fg);
+  }
 #if RC_WEB_OPT_IN
   field("config", !a.cfg.webConfig ? std::string("off")
                   : wifiUp()       ? "http://" + wifiIp() + ":" + std::to_string(web::kPort)
@@ -26,6 +31,7 @@ std::vector<StatusField> statusFields(const Theme& t, bool ap, const timesvc::Sn
 #elif RC_FEAT_WEB_CONFIG
   field("config", "http://monster-cyberspace.local", t.fg);
 #endif
+  if (system) return f;
   int bat = batteryShown();
   field("battery", bat < 0 ? "unknown" : std::to_string(bat) + "%", t.fg);
   field("setup AP", ap ? "on" : "off", ap ? t.selectBg : t.fg);

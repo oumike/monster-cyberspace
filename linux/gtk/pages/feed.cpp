@@ -54,6 +54,7 @@ class FeedListPage : public Page {
     list_.onEnd = [this] {
       if (more_ && !asked_) requestMore();
     };
+    list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
     status_ = label("", "dim", true);
     gtk_widget_set_margin_start(status_, 8);
@@ -307,6 +308,7 @@ class TopicsPage : public Page {
     gtk_box_pack_start(GTK_BOX(top), button("Refresh", [this] { open(); }), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     list_.onActivate = [](const Row& r) { go(PageId::Topic, r.key); };
+    list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
   }
 

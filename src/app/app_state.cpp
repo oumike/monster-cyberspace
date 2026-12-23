@@ -90,9 +90,13 @@ void syncStatus(lvui::TopBar& bar, std::u32string_view title, int count, bool me
   d.title = std::u32string(title);
   d.count = count;
   d.conn = connMarker();
-  d.wifiBars = wifiBars();
-  d.batteryPct = batteryShown();
-  d.clock = clockText();
+  if (board::systemStatus()) {
+    d.wifiBars = -1;
+  } else {
+    d.wifiBars = wifiBars();
+    d.batteryPct = batteryShown();
+    d.clock = clockText();
+  }
   d.touch = StatusTouch{board::hasTouch(), router::current() != router::Id::Home, menu};
   bar.sync(d);
 }

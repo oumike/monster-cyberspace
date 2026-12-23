@@ -993,7 +993,11 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
     return true;
   });
   if (filtered) seenSocial_.erase(m.id);
-  if (added) post(EvtType::FeedAlert, v.text, buzzer ? 1 : 0);
+  if (added) {
+    Event ev{EvtType::FeedAlert, v.text, buzzer ? 1 : 0};
+    ev.at = m.at;
+    postEvent(std::move(ev));
+  }
 }
 
 void FeedWorker::markNoticeRead(const std::string& id) {

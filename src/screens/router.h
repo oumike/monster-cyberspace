@@ -11,6 +11,9 @@
 
 namespace rc {
 
+class InputLine;
+class TextArea;
+
 class Screen {
  public:
   virtual ~Screen() = default;
@@ -32,6 +35,11 @@ class Screen {
   // What the focused field holds, for a system keyboard's password manager
   // (board::textField): Text while acceptsText, unless the screen knows better.
   virtual TextKind textKind() const { return acceptsText() ? TextKind::Text : TextKind::None; }
+  // The focused field taking typing (while acceptsText), for a board that
+  // edits it as a whole (board::systemTextEdit): one line or many. Null when
+  // none, or one the screen keeps to itself (a password).
+  virtual InputLine* editLine() { return nullptr; }
+  virtual TextArea* editArea() { return nullptr; }
   // True while a focused text input has something to delete. Boards where
   // Backspace doubles as Back (board::backspaceIsBack) treat it as Back
   // otherwise. Only answers a question; onKey is unchanged.
@@ -135,8 +143,13 @@ void setBeforeBuild(void (*hook)());
 // The dedicated buttons (Messages, Home, C-Mail, Feed, Map). True when the
 // key was one of them.
 bool handleGlobal(const KeyEvent&);
-// Where the boot flow lands: Setup with no Wi-Fi or no account, else Home.
+// Where the boot flow lands: Setup with no Wi-Fi, signedOutTarget() with no
+// account, else Home.
 Id bootTarget();
+// Where signing out lands: Setup, or the login form where logging in is all
+// Setup would offer (no Wi-Fi to join, no web config); Back there still
+// reaches Setup and its Restore.
+Id signedOutTarget();
 
 }  // namespace router
 

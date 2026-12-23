@@ -87,6 +87,8 @@ class RowList {
   std::function<void()> onEnd;
   // Placeholder shown while there are no rows ("Loading…", "Nothing here").
   void setEmptyText(const std::string& text);
+  // A thin rule between rows, as the device draws between entries.
+  void setDividers();
   std::string selectedKey() const;
   void focus();
 
@@ -95,6 +97,7 @@ class RowList {
   static gboolean pressed(GtkWidget*, GdkEventButton*, gpointer);
   static gboolean keyed(GtkWidget*, GdkEventKey*, gpointer);
   static void edge(GtkScrolledWindow*, GtkPositionType, gpointer);
+  static void divider(GtkListBoxRow* row, GtkListBoxRow* before, gpointer);
   const Row* rowAt(GtkListBoxRow* r) const;
 
   GtkWidget* scroll_ = nullptr;

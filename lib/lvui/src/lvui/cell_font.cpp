@@ -1,5 +1,7 @@
 #include "lvui/cell_font.h"
 
+#include <algorithm>
+
 #include "cell10x18.h"
 #include "cell12x24.h"
 #include "cell6x12.h"
@@ -124,33 +126,26 @@ const lv_font_t kFonts[] = {
     makeFont(kFaces[16]), makeFont(kFaces[17]), makeFont(kFaces[18]), makeFont(kFaces[19]),
 };
 
-// The kFaces size for a text size, as rc::cellSize and rc::bigCellSize.
-int sizeIndex(rc::TextSize s, bool big) {
-  switch (s) {
-    case rc::TextSize::Compact: return big ? 1 : 0;
-    case rc::TextSize::Large: return big ? 4 : 3;
-    default: return big ? 3 : 2;
-  }
+// The kFonts index of a rung of rc::rungCell's ladder: 6x12 .. 12x24, then
+// 8x14 .. 12x24 at 2x.
+int rungIndex(int rung) {
+  rung = std::clamp(rung, 0, rc::kTextRungs - 1);
+  return rung < 5 ? rung * 2 : kPerScale + (rung - 4) * 2;
 }
 
 }  // namespace
 
-const lv_font_t* font(rc::TextSize s, bool big, bool bold) {
-  if (s == rc::TextSize::Comfortable && !big && !bold) return &lv_font_cell8x16;
-  return &kFonts[sizeIndex(s, big) * 2 + (bold ? 1 : 0)];
+const lv_font_t* rungFont(int rung, bool bold) {
+  if (rungIndex(rung) == 2 * 2 && !bold) return &lv_font_cell8x16;
+  return &kFonts[rungIndex(rung) + (bold ? 1 : 0)];
 }
+
+const lv_font_t* font(rc::TextSize s, bool big, bool bold) { return rungFont(rc::textRung(s, big), bold); }
 
 const lv_font_t* boldOf(const lv_font_t* f) {
   if (f == &lv_font_cell8x16) return &kFonts[2 * 2 + 1];
   for (size_t i = 0; i < sizeof(kFonts) / sizeof(kFonts[0]); ++i)
     if (f == &kFonts[i]) return &kFonts[i | 1];
-  return f;
-}
-
-const lv_font_t* doubled(const lv_font_t* f) {
-  if (f == &lv_font_cell8x16) return &kFonts[kPerScale + 2 * 2];
-  for (int i = 0; i < kPerScale; ++i)
-    if (f == &kFonts[i]) return &kFonts[kPerScale + i];
   return f;
 }
 

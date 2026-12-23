@@ -16,7 +16,9 @@ enum class Action {
   Spell,    // a tap on spell suggestion `index` (ui/widgets/spell_strip.h)
   KbLightStep,  // a keyboard's light key: the next KbLight (ui/kb_light.h)
   OpenRooms, OpenProfile, OpenSettings,  // function keys (input/function_keys.h)
-  KeysHelp     // the function keys' table
+  KeysHelp,    // the function keys' table
+  SetSelection  // a board's system text editing moved the focused field's
+                // cursor (index) and selection anchor (anchor)
 };
 
 // A list a touch Row target belongs to.
@@ -29,6 +31,7 @@ struct KeyEvent {
   int16_t index = -1;           // Activate: the row; Focus: the text position
   uint8_t target = 0;           // Activate: a ListId; Focus: the screen's field id
   Action then = Action::None;   // Activate: sent once the selection has moved
+  int16_t anchor = -1;          // SetSelection: the selection's other end
   bool modifier = false;        // Symbols from a key that is also a modifier
                                 // (the Pager's Sym, the T-Decks' mic):
                                 // ignored outside typing

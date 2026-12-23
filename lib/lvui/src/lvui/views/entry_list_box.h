@@ -12,9 +12,10 @@ namespace lvui {
 
 // rc::EntryList as the grid draws it: the whole two-line entries its window
 // holds (EntryList::window; as many as fit, the first line in the head font
-// when one is set), each in its own colours (FeedRow fg1/fg2). The selected
-// entry is checked and outlined (Role::Focused: today's cursor, which keeps
-// the row's colours) while rc::cursorShown(). The last column holds the
+// when one is set), each in its own colours (FeedRow fg1/fg2), with a blank
+// pixel row and a 1 px rule in the theme's dim colour between two entries.
+// The selected entry is checked and outlined (Role::Focused: today's cursor,
+// which keeps the row's colours) while rc::cursorShown(). The last column holds the
 // scroll bar. Nothing scrolls natively: touch is RowGestures on a wrapping
 // ListId::Main, so a tap emits {Activate, entry, Main, then Select} (a long
 // press, then Palette) and a drag or swipe steps the selection.
@@ -52,6 +53,7 @@ class EntryListBox : public RowGestures::Rows {
     int entry;
   };
   void styleHead(lv_obj_t* line1);
+  static void drawRules(lv_event_t* e);
   lv_obj_t *box_ = nullptr, *lines_ = nullptr;
   ScrollBarView bar_;
   RowGestures touch_;

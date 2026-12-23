@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 #include "input/function_keys.h"
 #include "input/key_event.h"
@@ -144,6 +145,28 @@ void textEntry(bool active);
 bool systemKeyboard();
 void showSystemKeyboard(bool on);
 void textField(rc::TextKind kind);
+// The system edits the focused field as a whole (iPhone, iPad, Mac): the UI
+// says each frame what the field holds (textState: its text, cursor and
+// selection anchor in code points, whether it takes new lines; null text
+// when no field takes typing) and the system moves the cursor and selection
+// with Action::SetSelection, so its cursor drag, selection, cut, copy and
+// paste work. A long press on a field counts in `holds`: the system selects
+// the word there and offers its edit menu, and the screen's menu doesn't
+// open. Default false.
+bool systemTextEdit();
+void textState(const std::u32string* text, size_t cursor, size_t anchor, bool multiline, uint32_t holds);
+// The system's own notifications (iPhone, iPad, Mac). alert: a mention, C-Mail
+// or Feed notice was raised; kind is "mention", "cmail" or "feed", text the
+// banner's ("C-Mail from @name: preview"), at when it happened (epoch ms, 0
+// unknown), so the board can post each one once while the app is out of
+// sight. accountChanged: the account signed in (true) or out (false).
+// checkNow: true asks the network side to look for mentions and mail at once
+// (a background refresh); it is asked on every pass once signed in, so the
+// next call after a true one also says that check is done. Defaults: nothing,
+// and false.
+void alert(const char* kind, const std::string& text, int64_t at);
+void accountChanged(bool signedIn);
+bool checkNow();
 // The system owns the screen (iPhone, iPad, Mac): its brightness, timeout
 // and lock. The UI never dims, locks or shows the screensaver, ignores
 // screen-off keys, and Settings leaves out Brightness, Screen timeout and
@@ -153,6 +176,14 @@ bool systemScreen();
 // large text), centred on the screen: for phones, where the grid's text is
 // small to type an email and password into. Default false.
 bool bigLoginForm();
+// The channel page's input line, in rows (the phone's is taller to type
+// into). Default 1.
+int roomInputRows();
+// Opens url in the system's browser (iPhone, iPad, Mac). Where canOpenUrl,
+// the login form's Sign up opens the signup page instead of its QR screen.
+// Defaults: false, and nothing.
+bool canOpenUrl();
+void openUrl(const char* url);
 // An e-paper panel: slow refreshes, and the image stays with the power off.
 // The UI then keeps still (no animation), uses rc::paperTheme only, and the
 // panel's pushRows only marks what changed; the board refreshes it from pollKey.
@@ -177,6 +208,22 @@ bool tallTouchBar();
 // setup AP, GPS, time, zone) in its middle in the current orientation, and
 // Settings leaves them out; else they stay in Settings. Default false.
 bool homeStatus();
+// The system shows its own status bar and keeps the clock (iPhone, iPad,
+// Mac): the top bar leaves out Wi-Fi, battery and the clock, the status lines
+// leave out the account (the top bar has it), Wi-Fi, battery, setup AP, GPS,
+// time and zone, and Settings leaves out Wi-Fi and Time zone (the system's
+// apply). Default false.
+bool systemStatus();
+// Text sizes one rung bigger (rc::textRung), for a phone held at arm's
+// length: Compact is the usual Large. Default false.
+bool largerText();
+// Home's unread rows (where it shows the status lines) wrap each item over up
+// to this many lines, with a rule between items; 1 keeps one-line rows.
+// Default 1.
+int homeUnreadLines();
+// The Composer shows a Post (or Save) button under its fields, for a phone
+// whose only other way to it is the ⋯ corner. Default false.
+bool postButton();
 // Boards drawn into a resizable desktop window (the CardputerZero's window
 // mode, ui/window_fit.h). canZoom shows the Zoom setting; setZoom (1-3)
 // scales the panel up, and panelWidth/panelHeight follow. panelSizeChanged is

@@ -55,10 +55,12 @@ void TopBar::sync(const TopBarData& d) {
 
   std::u32string right;
   right += d.conn;
-  right += U' ';
-  static const char32_t kBars[] = {U'\u2582', U'\u2584', U'\u2586', U'\u2588'};
-  const int bars = std::clamp(d.wifiBars, 0, 4);
-  for (int i = 0; i < 4; ++i) right += i < bars ? kBars[i] : U'\u00b7';
+  if (d.wifiBars >= 0) {
+    right += U' ';
+    static const char32_t kBars[] = {U'\u2582', U'\u2584', U'\u2586', U'\u2588'};
+    const int bars = std::min(d.wifiBars, 4);
+    for (int i = 0; i < 4; ++i) right += i < bars ? kBars[i] : U'\u00b7';
+  }
   if (d.batteryPct >= 0) right += U" " + rc::utf8ToU32(std::to_string(std::min(d.batteryPct, 100)) + "%");
   if (!d.clock.empty()) right += U" " + rc::utf8ToU32(d.clock);
   const bool menu = d.touch.on && d.touch.menu;

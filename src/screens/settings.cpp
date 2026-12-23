@@ -107,7 +107,7 @@ std::vector<Item> menuItems() {
   if (TextSize only; !board::fixedTextSize(only)) v.push_back(kTextSize);
   v.push_back(kChatStyle);
   if (RC_FEAT_UNREAD && RC_FEAT_ENTRIES) v.push_back(kUnreadFilter);
-  v.push_back(kZone);
+  if (!board::systemStatus()) v.push_back(kZone);
   if (board::canRotate()) v.push_back(kRotation);
   if (board::canZoom()) v.push_back(kZoom);
   if (!board::systemScreen()) {
@@ -136,7 +136,7 @@ std::vector<Item> menuItems() {
     v.push_back(kNotifyTimeout);
   }
   if (RC_FEAT_SPELL) v.push_back(kSpellCheck);
-  v.push_back(kWifi);
+  if (!board::systemStatus()) v.push_back(kWifi);
   if (RC_FEAT_WEB_CONFIG) v.push_back(kWebConfig);
   if (RC_FEAT_WIFI_MGMT) v.push_back(kSetupAp);
   v.push_back(kFirmware);
@@ -188,7 +188,7 @@ std::u32string firmwareValue(const ota::Status& s) {
 #define RC_LOW_MEM 0
 #endif
 
-// The text size slider's stops, in size order.
+// The text sizes offered, in size order.
 constexpr TextSize kSizeOrder[] = {TextSize::Compact, TextSize::Comfortable, TextSize::Large};
 // Low-memory boards (no PSRAM) offer no Compact: its grid does not fit.
 constexpr int kFirstSize = RC_LOW_MEM ? 1 : 0;
@@ -201,7 +201,6 @@ void SettingsScreen::enter(const std::string&) {
   closeVolume();
   closeBrightness();
   closeLedLevel();
-  sizeSlider_.close();
   picking_ = false;
   menu_.setSelected(0);
   pad_.reset();
@@ -299,6 +298,11 @@ void SettingsScreen::applyChoice(Confirm c, int i) {
       app().cfg.theme = themeFromIndex(i);
       settings::saveUiPrefs(app().cfg);
     }
+    return;
+  }
+  if (c == Confirm::TextSize) {
+    const int s = i + kFirstSize;
+    if (s >= kFirstSize && s < lastSize() && kSizeOrder[s] != app().cfg.textSize) ui::setTextSize(kSizeOrder[s]);
     return;
   }
   if (c == Confirm::KbLight) {
@@ -493,19 +497,11 @@ void SettingsScreen::closeBrightness() {
   ui::previewBrightness(-1);
 }
 
-// Set applies the size; Cancel leaves it.
-void SettingsScreen::sizeKey(const KeyEvent& k) {
-  if (sizeSlider_.key(k) != Slider::Result::Picked) return;
-  const int s = sizeSlider_.value() + kFirstSize;
-  if (s >= kFirstSize && s < lastSize() && kSizeOrder[s] != app().cfg.textSize) ui::setTextSize(kSizeOrder[s]);
-}
-
 void SettingsScreen::onKey(const KeyEvent& k) {
   if (picker_.isOpen()) return picker_.onKey(k);
   if (volume_.isOpen()) return volumeKey(k);
   if (brightness_.isOpen()) return brightnessKey(k);
   if (ledLevel_.isOpen()) return ledLevelKey(k);
-  if (sizeSlider_.isOpen()) return sizeKey(k);
   if (buttons_ && (picking_ || confirm_ != Confirm::None)) return choiceKey(k);
   if (picking_) return zoneKey(k);
   if (confirm_ != Confirm::None) return confirmKey(k);
@@ -558,13 +554,17 @@ void SettingsScreen::activate(int item) {
       break;
     }
     case kTextSize: {
-      std::vector<std::u32string> names;
+      std::vector<ListItem> rows;
       int sel = 0;
       for (int i = kFirstSize; i < lastSize(); ++i) {
-        if (kSizeOrder[i] == app().cfg.textSize) sel = i - kFirstSize;
-        names.push_back(textSizeLabel(kSizeOrder[i]));
+        ListItem it{textSizeLabel(kSizeOrder[i]), U""};
+        if (kSizeOrder[i] == app().cfg.textSize) {
+          it.marker = true;
+          sel = i - kFirstSize;
+        }
+        rows.push_back(std::move(it));
       }
-      sizeSlider_.openChoices(U"text size", std::move(names), sel);
+      openChoice(Confirm::TextSize, U"text size", std::move(rows), sel);
       break;
     }
     case kZone:
@@ -931,14 +931,13 @@ bool SettingsScreen::confirmPicks() const {
          confirm_ == Confirm::NotifyLight || confirm_ == Confirm::NotifyMention ||
          confirm_ == Confirm::NotifyFeed || confirm_ == Confirm::NotifyCmail ||
          confirm_ == Confirm::NotifyTimeout ||
-         confirm_ == Confirm::Theme;
+         confirm_ == Confirm::Theme || confirm_ == Confirm::TextSize;
 }
 
 const Slider* SettingsScreen::openSlider() const {
   if (volume_.isOpen()) return &volume_;
   if (ledLevel_.isOpen()) return &ledLevel_;
   if (brightness_.isOpen()) return &brightness_;
-  if (sizeSlider_.isOpen()) return &sizeSlider_;
   return nullptr;
 }
 

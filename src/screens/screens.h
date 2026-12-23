@@ -16,6 +16,7 @@
 #include "lvui/views/slider_box.h"
 #include "lvui/views/text_box.h"
 #include "lvui/views/tile_grid.h"
+#include "lvui/views/wrap_list_box.h"
 #include "lvui/views/top_bar.h"
 #include "net/wifi_list.h"
 #include "programs/programs.h"
@@ -182,6 +183,7 @@ class HomeScreen : public Screen {
     lv_obj_t* page_ = nullptr;  // clips the buttons and unread rows below the status bar
     lvui::TileGrid tilesView_;
     lvui::ListBox unreadView_;
+    lvui::WrapListBox unreadWrap_;  // unreadView_ where board::homeUnreadLines() > 1
     lvui::HintBar hint_;
   };
   lvui::TreeViews<Views> v_;
@@ -196,7 +198,7 @@ class SettingsScreen : public Screen {
   void update(int64_t nowMs) override;
   bool hasOverlay() const override {
     return confirm_ != Confirm::None || picking_ || picker_.isOpen() || volume_.isOpen() ||
-           sizeSlider_.isOpen() || brightness_.isOpen() || ledLevel_.isOpen();
+           brightness_.isOpen() || ledLevel_.isOpen();
   }
   void closeOverlays() override {
     confirm_ = Confirm::None;
@@ -204,7 +206,6 @@ class SettingsScreen : public Screen {
     confirmBox_.close();
     picker_.close();
     closeVolume();
-    sizeSlider_.close();
     closeBrightness();
     closeLedLevel();
   }
@@ -213,7 +214,7 @@ class SettingsScreen : public Screen {
   enum class Confirm {
     None, Logout, Reset, Rotation, Timeout, KbLight, PowerLight, WifiJoined, WifiSetup,
     WifiLooking, NotifyLight, NotifyMention, NotifyFeed, NotifyCmail, NotifyTimeout, Theme,
-    Update
+    Update, TextSize
   };
   void activate(int item);
   void openZones();
@@ -233,7 +234,6 @@ class SettingsScreen : public Screen {
   void ledLevelKey(const KeyEvent&);
   void closeLedLevel();
   void openColour(Confirm c, const char32_t* title, LedColor cur);
-  void sizeKey(const KeyEvent&);
   // The open confirm is a picker (a centred box), not a two-row confirm.
   bool confirmPicks() const;
   // The open slider, if any, in the order sync shows them.
@@ -244,7 +244,6 @@ class SettingsScreen : public Screen {
   Overlay confirmBox_;
   BackupPicker picker_;
   Slider volume_;  // the alert sound, on boards with board::hasVolume
-  Slider sizeSlider_;  // text size, a stop per size
   Slider brightness_;  // the screen's backlight, not on e-paper
   Slider ledLevel_;    // the status LEDs' level, a stop per LedLevel
   Confirm confirm_ = Confirm::None;
@@ -432,6 +431,7 @@ class CmailListScreen : public Screen {
   bool hasOverlay() const override { return editing_; }
   void closeOverlays() override { editing_ = busy_ = false; }
   bool acceptsText() const override { return editing_ && !busy_; }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   bool consumesBackspace() const override {
     return editing_ && !busy_ && !input_.text().empty();
   }
@@ -932,6 +932,7 @@ class ProfileEditScreen : public Screen {
   void update(int64_t nowMs) override;
   void closeOverlays() override { box_.close(); }
   bool acceptsText() const override { return !busy_ && !box_.isOpen(); }
+  InputLine* editLine() override { return acceptsText() ? &fields_[focus_] : nullptr; }
   bool consumesBackspace() const override { return acceptsText(); }
 
  private:
@@ -1041,6 +1042,7 @@ class NoteEditScreen : public Screen {
     box_.close();
   }
   bool acceptsText() const override { return menu_ == Menu::None && !saving_; }
+  TextArea* editArea() override { return acceptsText() ? &body_ : nullptr; }
   bool consumesBackspace() const override { return acceptsText() && body_.length() > 0; }
   std::u32string paletteLabel() const override { return U"save or discard\u2026"; }
 
@@ -1161,6 +1163,7 @@ class SearchScreen : public Screen {
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
   bool acceptsText() const override { return editing_; }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   bool consumesBackspace() const override { return editing_ && !input_.text().empty(); }
   // Opening a hit or More…: the next enter() is a return, keeping the list
   // (false from Home: a fresh query line).

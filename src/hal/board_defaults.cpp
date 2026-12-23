@@ -13,13 +13,25 @@ __attribute__((weak)) void setVolume(uint8_t) {}
 __attribute__((weak)) bool systemKeyboard() { return false; }
 __attribute__((weak)) void showSystemKeyboard(bool) {}
 __attribute__((weak)) void textField(rc::TextKind) {}
+__attribute__((weak)) bool systemTextEdit() { return false; }
+__attribute__((weak)) void textState(const std::u32string*, size_t, size_t, bool, uint32_t) {}
+__attribute__((weak)) void alert(const char*, const std::string&, int64_t) {}
+__attribute__((weak)) void accountChanged(bool) {}
+__attribute__((weak)) bool checkNow() { return false; }
 __attribute__((weak)) bool systemScreen() { return false; }
 __attribute__((weak)) bool bigLoginForm() { return false; }
+__attribute__((weak)) int roomInputRows() { return 1; }
+__attribute__((weak)) bool canOpenUrl() { return false; }
+__attribute__((weak)) void openUrl(const char*) {}
 __attribute__((weak)) bool emojiKeyOpensActions() { return false; }
 __attribute__((weak)) bool fixedTextSize(rc::TextSize&) { return false; }
 __attribute__((weak)) bool hasLargeText() { return true; }
 __attribute__((weak)) bool tallTouchBar() { return false; }
 __attribute__((weak)) bool homeStatus() { return false; }
+__attribute__((weak)) bool systemStatus() { return false; }
+__attribute__((weak)) bool largerText() { return false; }
+__attribute__((weak)) int homeUnreadLines() { return 1; }
+__attribute__((weak)) bool postButton() { return false; }
 __attribute__((weak)) bool canZoom() { return false; }
 __attribute__((weak)) void setZoom(uint8_t) {}
 __attribute__((weak)) bool panelSizeChanged() { return false; }

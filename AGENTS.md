@@ -589,7 +589,14 @@ under 24 cells (Fluffy, `drawMascot`, then fills the middle if it fits), or
 right of the fields and menu in list mode. When the middle holds neither
 (no `homeStatus`, or no room for Fluffy) `rc::widenHomeButtons` stretches the
 side buttons to meet `kHomeGapPx` apart. Settings then leaves them out
-(`homeShowsStatus()`), so they are never in both. Under them a `─` divider
+(`homeShowsStatus()`), so they are never in both. Where `board::systemStatus()` (the
+system's status bar shows the clock, Wi-Fi and battery: iPhone, iPad, Mac)
+`statusFields` keeps only config (if any; Home's divider goes with no lines
+above it), `syncStatus` leaves the
+top bar's Wi-Fi bars (`wifiBars = -1`), battery and clock out, and Settings
+has no Wi-Fi or Time zone. `board::largerText()` moves every text size a rung up
+`rc::textRung`'s ladder (`rc::rungCell`, `lvui::rungFont`): Compact 10x18,
+Comfortable 12x24, Large 16x28 (8x14 drawn 2x2). Under them a `─` divider
 and the Unread rows (`HomeScreen::syncAside`, a `ListBox` with
 `ListId::Aside`; a tap opens the item through `openUnread`, shared with
 `NotificationsScreen`). There `tiles()` and `listItems()` drop Unread, Messages

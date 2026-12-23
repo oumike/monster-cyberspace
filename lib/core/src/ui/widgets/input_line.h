@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -35,6 +36,15 @@ class InputLine {
   // Swaps text_[start, start + len) for `with`; a cursor past the range moves
   // with it. False (and no change) out of range or past kMaxBytes.
   bool replace(size_t start, size_t len, std::u32string_view with);
+  // A selection runs from the anchor to the cursor, either way round; there
+  // is none while they meet. Typing replaces it and Backspace deletes it;
+  // Left and Right go to its start and end; any other edit or move drops it.
+  // Only a board's system text editing sets one (board::systemTextEdit).
+  void select(size_t anchor, size_t cursor);
+  size_t anchor() const { return anchor_; }
+  bool hasSelection() const { return anchor_ != cursor_; }
+  size_t selStart() const { return std::min(anchor_, cursor_); }
+  size_t selEnd() const { return std::max(anchor_, cursor_); }
   // The screen's field id, carried in the tap Field target.
   void setFieldId(uint8_t id) { fieldId_ = id; }
   uint8_t fieldId() const { return fieldId_; }
@@ -48,8 +58,10 @@ class InputLine {
   void render(Grid& g, int row, const Theme& t, std::u32string_view prompt = U"> ") const;
 
  private:
+  void deleteSelection();
+
   std::u32string text_;
-  size_t cursor_ = 0, bytes_ = 0, maxBytes_ = kMaxBytes;
+  size_t cursor_ = 0, anchor_ = 0, bytes_ = 0, maxBytes_ = kMaxBytes;
   bool disabled_ = false;
   bool emojiButton_ = false;
   uint8_t fieldId_ = 0;

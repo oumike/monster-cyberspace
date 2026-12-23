@@ -9,27 +9,44 @@
 
 namespace rc {
 
+void TextArea::deleteSelection() {
+  const size_t s = selStart();
+  text_.erase(s, selEnd() - s);
+  cursor_ = anchor_ = s;
+}
+
 bool TextArea::insert(char32_t c) {
+  if (hasSelection()) deleteSelection();
   if (text_.size() >= max_) return false;
   text_.insert(text_.begin() + cursor_, c);
-  ++cursor_;
+  anchor_ = ++cursor_;
   return true;
 }
 
 void TextArea::backspace() {
+  if (hasSelection()) return deleteSelection();
   if (cursor_ == 0) return;
   text_.erase(--cursor_, 1);
+  anchor_ = cursor_;
 }
 
 bool TextArea::left() {
+  if (hasSelection()) {
+    cursor_ = anchor_ = selStart();
+    return true;
+  }
   if (cursor_ == 0) return false;
-  --cursor_;
+  anchor_ = --cursor_;
   return true;
 }
 
 bool TextArea::right() {
+  if (hasSelection()) {
+    cursor_ = anchor_ = selEnd();
+    return true;
+  }
   if (cursor_ >= text_.size()) return false;
-  ++cursor_;
+  anchor_ = ++cursor_;
   return true;
 }
 
@@ -37,10 +54,15 @@ std::string TextArea::utf8() const { return u32ToUtf8(text_); }
 
 void TextArea::clear() {
   text_.clear();
-  cursor_ = 0;
+  cursor_ = anchor_ = 0;
 }
 
-void TextArea::setCursor(size_t pos) { cursor_ = std::min(pos, text_.size()); }
+void TextArea::setCursor(size_t pos) { cursor_ = anchor_ = std::min(pos, text_.size()); }
+
+void TextArea::select(size_t anchor, size_t cursor) {
+  anchor_ = std::min(anchor, text_.size());
+  cursor_ = std::min(cursor, text_.size());
+}
 
 bool TextArea::replace(size_t start, size_t len, std::u32string_view with) {
   if (start > text_.size() || len > text_.size() - start) return false;
@@ -48,6 +70,7 @@ bool TextArea::replace(size_t start, size_t len, std::u32string_view with) {
   text_.replace(start, len, with);
   if (cursor_ >= start + len) cursor_ = cursor_ - len + with.size();
   else if (cursor_ > start) cursor_ = start + with.size();
+  anchor_ = cursor_;
   return true;
 }
 
@@ -90,7 +113,7 @@ void TextArea::moveTo(const std::vector<Segment>& segs, size_t from, size_t to) 
   size_t maxCol = s.len;
   // The end of a full wrapped segment is the start of the next one.
   if (to + 1 < segs.size() && segs[to + 1].start == s.start + s.len && maxCol > 0) --maxCol;
-  cursor_ = s.start + std::min(col, maxCol);
+  cursor_ = anchor_ = s.start + std::min(col, maxCol);
 }
 
 bool TextArea::up(int width) {
@@ -131,6 +154,12 @@ void TextArea::render(Grid& g, int top, int bottom, const Theme& t, bool focused
       activeTaps()->addCells(0, row, width - 1, row, tt);
     }
     g.putText(0, row, std::u32string_view(text_).substr(s.start, s.len), t.fg, t.inputBg, width);
+    if (hasSelection() && selEnd() > s.start && selStart() < s.start + s.len) {
+      const size_t a = std::max(selStart(), s.start), b = std::min(selEnd(), s.start + s.len);
+      const std::u32string_view all(text_);
+      g.putText(textWidth(all.substr(s.start, a - s.start)), row, all.substr(a, b - a), t.selectFg, t.selectBg,
+                width - textWidth(all.substr(s.start, a - s.start)));
+    }
     if (focused && li == cur) {
       int col = textWidth(std::u32string_view(text_).substr(s.start, cursor_ - s.start));
       char32_t cp = cursor_ < text_.size() && text_[cursor_] != U'\n' ? text_[cursor_] : U' ';

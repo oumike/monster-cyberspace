@@ -47,6 +47,7 @@ class UserListPage : public Page {
     list_.onEnd = [this] {
       if (more_ && !asked_ && !loading_) request(true);
     };
+    list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
   }
 

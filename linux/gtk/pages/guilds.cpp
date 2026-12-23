@@ -63,6 +63,7 @@ class GuildsPage : public Page {
                 nullptr, ev);
     };
     list_.onEnd = [this] { requestMore(); };
+    list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
     more_btn_ = button("Load more guilds", [this] { requestMore(); });
     gtk_widget_set_no_show_all(more_btn_, TRUE);
@@ -216,6 +217,7 @@ class GuildPage : public Page {
                 nullptr, ev);
     };
     list_.onEnd = [this] { requestMore(); };
+    list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
     moreBtn_ = button("Load more threads", [this] { requestMore(); });
     gtk_widget_set_no_show_all(moreBtn_, TRUE);

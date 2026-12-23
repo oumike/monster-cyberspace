@@ -776,7 +776,10 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
   it.
 - **Sym** (on the M9) opens **Post…** and **Discard…**. Post checks the draft, then asks
   "Post entry? (2 per minute, 24 per day)". A posted entry opens at once; a
-  failed one keeps the draft.
+  failed one keeps the draft. On a phone (iPhone, iPad) a **Post** button
+  under the fields does the same.
+- On touch boards a tap on a field's name, or anywhere in the Body under its
+  text, puts the cursor at the end of that field.
 - Back (or Fn under Back) with any text asks "Discard draft?". The draft
   stays in memory until you post or discard it.
 
@@ -973,9 +976,8 @@ without a key press.
 ## Text sizes
 
 (The Cardputer ADV always uses Compact and has no Text size item.) Pick one
-in **Settings** → **Text size** (a wide box with a line and a dot for each size,
-left to right, named underneath: Left/Right or a tap on a dot moves the
-filled dot, Set keeps it, Cancel or Back leaves it), on the web
+in **Settings** → **Text size** (a box listing the sizes with a marker on the
+current one: pick one, or Back to leave it), on the web
 page's Text size slider, or switch in the Feed palette or an entry's menu,
 where each switch steps Compact → Comfortable → Large. The choice is saved. Settings follows it
 too; on a touch screen its buttons drop to fewer columns when two would cut their text.

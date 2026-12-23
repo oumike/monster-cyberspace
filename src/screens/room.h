@@ -50,6 +50,7 @@ class RoomScreen : public Screen {
   bool hasOverlay() const override;
   void closeOverlays() override;
   bool acceptsText() const override { return view_ == View::None; }
+  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
   std::u32string paletteLabel() const override { return U"commands\u2026"; }
   bool paletteTypesSlash() const override { return true; }
   bool consumesBackspace() const override {

@@ -22,8 +22,9 @@
 namespace rc {
 
 // The entry Composer (spec §5): Title, Body, Topics, Public, NSFW and CW.
-// Ctrl opens Post / Discard. The draft lives in RAM across visits until it
-// is posted or discarded.
+// Ctrl opens Post / Discard; board::postButton adds a Post button under the
+// fields. The draft lives in RAM across visits until it is posted or
+// discarded.
 class ComposerScreen : public Screen {
  public:
   void enter(const std::string&) override;
@@ -34,6 +35,8 @@ class ComposerScreen : public Screen {
   bool hasOverlay() const override { return menu_ != Menu::None; }
   void closeOverlays() override { menu_ = Menu::None; box_.close(); }
   bool acceptsText() const override;
+  InputLine* editLine() override { return acceptsText() ? line() : nullptr; }
+  TextArea* editArea() override { return acceptsText() && focus_ == kBody ? &body_ : nullptr; }
   std::u32string paletteLabel() const override;
   bool consumesBackspace() const override;
 
@@ -59,7 +62,8 @@ class ComposerScreen : public Screen {
     int cw, check, topics, title, label, bodyTop, bodyBottom;
     int pad;  // touch boards pad the title with a row above and below
   };
-  static Rows layout(int rows, bool small, bool guild);
+  // button: rows under the fields kept for the Post button.
+  static Rows layout(int rows, bool small, bool guild, int button = 0);
   std::u32string statusTitle(bool guild) const;  // takes the feed lock for a guild
   void hints(bool guild, const char32_t*& hint, const char32_t*& touch) const;
   void sync();
@@ -85,6 +89,11 @@ class ComposerScreen : public Screen {
   };
 
   FieldTap titleTap_, publicField_, nsfwField_;
+  // The Post button: a tap emits {Activate}.
+  struct PostTap final : lvui::Tappable {
+    void tapped(lv_obj_t* obj, bool hold) override;
+  };
+  PostTap postTap_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   // The objects held here go with them: a tree thrown away gives back the
   // old tree's.
@@ -96,6 +105,8 @@ class ComposerScreen : public Screen {
     lv_obj_t* checkFocus_ = nullptr;  // an outlined theme's focused checkbox
     lv_obj_t* publicTap_ = nullptr;
     lv_obj_t* nsfwTap_ = nullptr;
+    lv_obj_t* postButton_ = nullptr;  // board::postButton
+    lv_obj_t* postLabel_ = nullptr;
     SyncGate<3> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;          // the Body label, its count and the checkboxes
@@ -138,6 +149,7 @@ class EventEditScreen : public Screen {
   bool hasOverlay() const override { return box_.isOpen(); }
   void closeOverlays() override { box_.close(); }
   bool acceptsText() const override { return !box_.isOpen() && focus_ < kStarts; }
+  InputLine* editLine() override { return acceptsText() ? &lines_[focus_] : nullptr; }
   bool consumesBackspace() const override { return acceptsText(); }
 
  private:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -32,6 +33,13 @@ class TextArea {
   void clear();
   // Moves the cursor to `pos`, clamped to the text length.
   void setCursor(size_t pos);
+  // A selection, as InputLine's: anchor to cursor, replaced by typing,
+  // deleted by Backspace, dropped by any other edit or move.
+  void select(size_t anchor, size_t cursor);
+  size_t anchor() const { return anchor_; }
+  bool hasSelection() const { return anchor_ != cursor_; }
+  size_t selStart() const { return std::min(anchor_, cursor_); }
+  size_t selEnd() const { return std::max(anchor_, cursor_); }
   // The screen's field id, carried in each tap Field target.
   void setFieldId(uint8_t id) { fieldId_ = id; }
   // Draws rows [top, bottom) across the grid width, keeping the cursor
@@ -52,9 +60,10 @@ class TextArea {
   std::vector<Segment> segments(int width) const;
   static size_t lineOf(const std::vector<Segment>& segs, size_t pos);
   void moveTo(const std::vector<Segment>& segs, size_t from, size_t to);
+  void deleteSelection();
 
   std::u32string text_;
-  size_t cursor_ = 0, max_;
+  size_t cursor_ = 0, anchor_ = 0, max_;
   uint8_t fieldId_ = 0;
 };
 

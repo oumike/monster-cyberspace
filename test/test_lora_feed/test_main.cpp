@@ -145,6 +145,40 @@ void test_room_cap() {
   TEST_ASSERT_EQUAL(1001, int(f.room("general")->oldestTimestamp()));
 }
 
+void test_plan_catchup_zero_sends_nothing() {
+  LoraFeed f;
+  Catchup c;
+  TEST_ASSERT_FALSE(f.planCatchup("general", 0, 0, c));
+}
+
+void test_plan_catchup_first_since_boot_asks_from_start() {
+  LoraFeed f;
+  f.onMsg(msg("a1", 5000), 0);
+  Catchup c;
+  TEST_ASSERT_TRUE(f.planCatchup("general", 10, 0, c));
+  TEST_ASSERT_EQUAL_STRING("general", c.room.c_str());
+  TEST_ASSERT_EQUAL_UINT8(10, c.count);
+  TEST_ASSERT_EQUAL_INT64(0, c.after);
+}
+
+void test_plan_catchup_rate_limited_per_room() {
+  LoraFeed f;
+  Catchup c;
+  TEST_ASSERT_TRUE(f.planCatchup("general", 10, 1000, c));
+  TEST_ASSERT_FALSE(f.planCatchup("general", 10, 30999, c));
+  TEST_ASSERT_TRUE(f.planCatchup("random", 10, 30999, c));
+  f.onMsg(msg("a1", 7000), 0);
+  TEST_ASSERT_TRUE(f.planCatchup("general", 10, 31000, c));
+  TEST_ASSERT_EQUAL_INT64(7000, c.after);
+}
+
+void test_plan_catchup_clamps_amount() {
+  LoraFeed f;
+  Catchup c;
+  TEST_ASSERT_TRUE(f.planCatchup("general", 200, 0, c));
+  TEST_ASSERT_EQUAL_UINT8(kMaxCatchup, c.count);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_msg_adds_to_room);
@@ -157,5 +191,9 @@ int main() {
   RUN_TEST(test_conn_state_ages_out);
   RUN_TEST(test_catchup_for);
   RUN_TEST(test_room_cap);
+  RUN_TEST(test_plan_catchup_zero_sends_nothing);
+  RUN_TEST(test_plan_catchup_first_since_boot_asks_from_start);
+  RUN_TEST(test_plan_catchup_rate_limited_per_room);
+  RUN_TEST(test_plan_catchup_clamps_amount);
   return UNITY_END();
 }

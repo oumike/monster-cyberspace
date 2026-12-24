@@ -41,6 +41,12 @@ class LoraFeed {
   const std::vector<RoomInfo>& rooms() const { return rooms_; }
   const std::string& self() const { return self_; }
   Catchup catchupFor(const std::string& slug, uint8_t amount) const;
+  // The catch-up to send when `slug` opens: false when amount is 0 or the
+  // room asked within kCatchupGapMs. The first ask per room since boot is
+  // from the start (after 0), so a reboot's gap fills; later ones resume
+  // after the newest message held. amount is capped at kMaxCatchup.
+  static constexpr int64_t kCatchupGapMs = 30000;
+  bool planCatchup(const std::string& slug, uint8_t amount, int64_t monoMs, Catchup& out);
   int64_t lastBeaconClockMs() const { return beaconClockMs_; }
 
  private:
@@ -52,6 +58,7 @@ class LoraFeed {
   uint8_t csState_ = 0;
   int64_t beaconMono_ = 0, beaconClockMs_ = 0;
   int lastConn_ = 0;
+  std::map<std::string, int64_t> lastCatchup_;
 };
 
 }  // namespace lora

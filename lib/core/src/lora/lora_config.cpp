@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lora/lora_config.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -10,9 +11,10 @@ namespace rc::lora {
 
 bool keyFromB64(const std::string& b64, Key& out) {
   std::string raw;
-  if (b64.empty() || !base64Decode(b64, raw) || raw.size() != out.size()) return false;
-  std::memcpy(out.data(), raw.data(), out.size());
-  return true;
+  const bool ok = !b64.empty() && base64Decode(b64, raw) && raw.size() == out.size();
+  if (ok) std::memcpy(out.data(), raw.data(), out.size());
+  std::fill(raw.begin(), raw.end(), '\0');
+  return ok;
 }
 
 bool nearBusyPreset(float mhz) {

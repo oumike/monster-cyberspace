@@ -110,5 +110,16 @@ Catchup LoraFeed::catchupFor(const std::string& slug, uint8_t amount) const {
   return c;
 }
 
+bool LoraFeed::planCatchup(const std::string& slug, uint8_t amount, int64_t monoMs, Catchup& out) {
+  if (amount == 0) return false;
+  auto it = lastCatchup_.find(slug);
+  const bool first = it == lastCatchup_.end();
+  if (!first && monoMs - it->second < kCatchupGapMs) return false;
+  lastCatchup_[slug] = monoMs;
+  out = catchupFor(slug, amount < kMaxCatchup ? amount : kMaxCatchup);
+  if (first) out.after = 0;
+  return true;
+}
+
 }  // namespace lora
 }  // namespace rc

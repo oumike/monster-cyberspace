@@ -30,11 +30,11 @@ namespace {
 constexpr const char* kReadOnly = "Read-only over LoRa";
 constexpr const char* kNotHere = "Not available over LoRa";
 constexpr const char* kNoKey = "Set the LoRa key in web config";
+constexpr const char* kNoRadio = "LoRa radio not found";
+constexpr const char* kNoNvs = "LoRa off: couldn't save its counter";
 // The counter is reserved in NVS this many packets ahead, so a reboot never
 // reuses a nonce.
 constexpr uint32_t kCtrStep = 64;
-// One catch-up a room this often, however often it is opened.
-constexpr int64_t kCatchupGapMs = 30000;
 constexpr int64_t kClockUnsetMs = 1700000000000LL;
 
 int64_t mono() { return esp_timer_get_time() / 1000; }
@@ -60,13 +60,13 @@ class LoraChatSource : public ChatSource {
   void fillOpenRoom();
   void sendCatchup(const lora::Catchup& c);
   void setConn(int code);
-  void loadIds();
+  bool loadIds();
+  bool reserve(uint32_t upTo);
 
-  std::mutex mu_;  // feed_, open_, pending_, lastCatchup_
+  std::mutex mu_;  // feed_, open_, pending_
   lora::LoraFeed feed_;
   std::string open_;
   std::vector<lora::Catchup> pending_;
-  std::map<std::string, int64_t> lastCatchup_;
   uint8_t catchup_ = 10;
   std::atomic<bool> up_{false};  // the radio is running
 
@@ -96,26 +96,44 @@ void LoraChatSource::start(const Settings& s) {
   board::LoraParams p{s.lora.mhz, s.lora.bwKhz, s.lora.sf, s.lora.cr, s.lora.txDbm};
   if (!board::loraBegin(p)) {
     setConn(0);
+    banner(kNoRadio);
     return;
   }
-  loadIds();
+  // Without a saved reservation a reboot could reuse a nonce: stay off.
+  if (!loadIds()) {
+    setConn(0);
+    banner(kNoNvs);
+    Serial.println("[lora] counter not saved: radio idle");
+    return;
+  }
   setConn(0);
   up_ = true;
   xTaskCreatePinnedToCore(taskMain, "lora", 8192, this, 3, nullptr, 0);
 }
 
-void LoraChatSource::loadIds() {
+bool LoraChatSource::loadIds() {
   Preferences prefs;
-  prefs.begin("rclora", false);
+  if (!prefs.begin("rclora", false)) return false;
   id_ = prefs.getUInt("id", 0);
+  bool ok = true;
   if (id_ == 0) {
     while (id_ == 0) id_ = esp_random();
-    prefs.putUInt("id", id_);
+    ok = prefs.putUInt("id", id_) == sizeof(uint32_t);
   }
   ctr_ = prefs.getUInt("ctr", 0);
-  reserved_ = ctr_ + kCtrStep;
-  prefs.putUInt("ctr", reserved_);
   prefs.end();
+  return ok && reserve(ctr_ + kCtrStep);
+}
+
+// Saves `upTo` as the first counter the next boot may use; reserved_ moves
+// only once it is on flash.
+bool LoraChatSource::reserve(uint32_t upTo) {
+  Preferences prefs;
+  if (!prefs.begin("rclora", false)) return false;
+  const bool ok = prefs.putUInt("ctr", upTo) == sizeof(uint32_t);
+  prefs.end();
+  if (ok) reserved_ = upTo;
+  return ok;
 }
 
 void LoraChatSource::setConn(int code) {
@@ -263,12 +281,9 @@ void LoraChatSource::fillOpenRoom() {
 }
 
 void LoraChatSource::sendCatchup(const lora::Catchup& c) {
-  if (ctr_ >= reserved_) {
-    reserved_ = ctr_ + kCtrStep;
-    Preferences prefs;
-    prefs.begin("rclora", false);
-    prefs.putUInt("ctr", reserved_);
-    prefs.end();
+  if (ctr_ >= reserved_ && !reserve(ctr_ + kCtrStep)) {
+    Serial.println("[lora] counter not saved: catch-up not sent");
+    return;
   }
   lora::Header h;
   h.type = static_cast<uint8_t>(lora::PktType::Catchup);
@@ -297,14 +312,10 @@ void LoraChatSource::command(const Command& c) {
       });
       fillOpenRoom();
       lockedChat().with([&](ChatState& s) { s.readAt[c.a] = s.store.newestTimestamp(); });
-      if (catchup_ > 0 && up_) {
-        const int64_t now = mono();
+      if (up_) {
         std::lock_guard<std::mutex> g(mu_);
-        auto it = lastCatchup_.find(c.a);
-        if (it == lastCatchup_.end() || now - it->second >= kCatchupGapMs) {
-          lastCatchup_[c.a] = now;
-          pending_.push_back(feed_.catchupFor(c.a, std::min<uint8_t>(catchup_, lora::kMaxCatchup)));
-        }
+        lora::Catchup req;
+        if (feed_.planCatchup(c.a, catchup_, mono(), req)) pending_.push_back(req);
       }
       postEvent(Event{EvtType::RoomChanged});
       postEvent(Event{EvtType::PresenceUpdated});

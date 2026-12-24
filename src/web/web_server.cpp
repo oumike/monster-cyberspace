@@ -66,6 +66,8 @@ constexpr size_t kMaxBody = 1024;
 // /api/settings: prefs, the mascot and security in one body.
 constexpr size_t kMaxSettingsBody = 8192;
 constexpr int kLoginWaitMs = 20000;
+// The LoRa source never signs in: the account stays as it was.
+constexpr const char* kNotOverLora = "Not available over LoRa";
 
 httpd_handle_t server = nullptr;
 #if RC_WEB_OPT_IN
@@ -261,7 +263,8 @@ esp_err_t getStatus(httpd_req_t* req) {
   d["signedIn"] = auth == 1 || auth == 2;
   d["verified"] = auth == 1;
   d["email"] = s.email;
-  d["conn"] = rc::networker::connState();
+  // Over LoRa the net worker is idle; the UI holds the gateway link's state.
+  d["conn"] = rc::loraMode() ? rc::app().conn : rc::networker::connState();
   d["apSsid"] = wifimgr::apSsid();
   const rc::timesvc::Snapshot ts = rc::timesvc::snapshot();
   d["gps"] = ts.gps;
@@ -347,6 +350,10 @@ esp_err_t postLogin(httpd_req_t* req) {
   rc::Command c{rc::CmdType::Login, doc["email"] | "", doc["password"] | ""};
   doc.clear();
   wipe(body);
+  if (rc::loraMode()) {
+    wipe(c.b);
+    return fail(req, "409 Conflict", kNotOverLora);
+  }
   if (c.a.empty() || c.b.empty()) {
     wipe(c.b);
     return fail(req, "400 Bad Request", "Enter your email and password");
@@ -368,12 +375,14 @@ esp_err_t postLogin(httpd_req_t* req) {
 
 esp_err_t postLogout(httpd_req_t* req) {
   if (!authorized(req)) return ESP_OK;
+  if (rc::loraMode()) return fail(req, "409 Conflict", kNotOverLora);
   rc::chatSource().command(rc::Command{rc::CmdType::Logout});
   return okReply(req, "Signed out");
 }
 
 esp_err_t postResend(httpd_req_t* req) {
   if (!authorized(req)) return ESP_OK;
+  if (rc::loraMode()) return fail(req, "409 Conflict", kNotOverLora);
   rc::chatSource().command(rc::Command{rc::CmdType::ResendVerification});
   return okReply(req, "Requested: the device shows the result");
 }
@@ -899,6 +908,7 @@ esp_err_t postSettings(httpd_req_t* req) {
   if (hasMascot && !mascotstore::save(mascot)) {
     wipe(page);
     wipe(ap);
+    wipe(s.lora.keyB64);
     return fail(req, "500 Internal Server Error", "Couldn't write the mascot: nothing was saved");
   }
 #endif

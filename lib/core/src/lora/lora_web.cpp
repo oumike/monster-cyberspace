@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lora/lora_web.h"
 
+#include <algorithm>
+
 #include "lora/lora_config.h"
 
 namespace rc::lora {
@@ -51,13 +53,17 @@ std::string parseLoraJson(JsonVariantConst j, ChatSourceKind& src, LoraSettings&
   n.catchup = integer<uint8_t>(j["catchup"], l.catchup, 0, kMaxCatchup, 255);
   std::string err;
   if (!validRadio(n, err)) return err;
-  const std::string key = j["key"] | "";
+  std::string key = j["key"] | "";
   if (!key.empty()) {
     Key k;
     const bool ok = keyFromB64(key, k);
     k.fill(0);
-    if (!ok) return "LoRa key: 32 bytes in base64, or empty";
-    n.keyB64 = key;
+    if (!ok) {
+      std::fill(key.begin(), key.end(), '\0');
+      return "LoRa key: 32 bytes in base64, or empty";
+    }
+    n.keyB64.swap(key);
+    std::fill(key.begin(), key.end(), '\0');  // now the old key
   }
   changed = s != src || n.mhz != l.mhz || n.bwKhz != l.bwKhz || n.sf != l.sf || n.cr != l.cr ||
             n.txDbm != l.txDbm || n.catchup != l.catchup || n.keyB64 != l.keyB64;

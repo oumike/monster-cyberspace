@@ -218,12 +218,16 @@ Over LoRa:
   minutes (sooner when the rooms change). Until the first one, the room list is empty.
 - A room is read-only: the input line says so and sending does nothing.
 - Opening a room asks the gateway for its last messages (**Catch-up**, 10 by
-  default, 0 to turn it off, up to 50). This is the one thing the device
+  default, 0 to turn it off, up to 50), at most once a room every 30 s. The
+  first time after a restart it asks for the latest ones, so messages missed
+  while the device was off fill in. This is the one thing the device
   transmits.
 - Wi-Fi still runs the web page and the clock, but the device doesn't sign in
-  to Cyberspace, so the Account card does nothing.
+  to Cyberspace: the Account card's buttons answer "Not available over LoRa".
 - A frequency within 0.5 MHz of the Meshtastic or MeshCore US presets gets a
   warning, because those channels are busy.
+- Backups include the LoRa key, so keep backup files private.
+- If the radio doesn't start, a banner says "LoRa radio not found".
 
 ## T-LoRa Pager
 

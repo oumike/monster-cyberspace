@@ -122,6 +122,11 @@ void test_circ_off_drops_messages_and_rooms() {
   TEST_ASSERT_TRUE(homeSpanFirst(items));  // 7: 1 + 3x2
 }
 
+// LoRa mode: only cIRC rooms come over the air.
+void test_lora_features_rooms_only() {
+  expectItems({HomeItem::Messages, HomeItem::Rooms, HomeItem::Settings}, homeItems(loraFeatures()));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_all_features_keeps_todays_order);
@@ -135,5 +140,6 @@ int main(int, char**) {
   RUN_TEST(test_search_before_settings);
   RUN_TEST(test_span_first_with_notes);
   RUN_TEST(test_span_first_only_with_full_rows);
+  RUN_TEST(test_lora_features_rooms_only);
   return UNITY_END();
 }

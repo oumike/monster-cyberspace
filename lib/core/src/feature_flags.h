@@ -103,4 +103,9 @@ constexpr Features kBuiltFeatures{RC_FEAT_CMAIL != 0, RC_FEAT_FEED != 0, RC_FEAT
                                   RC_FEAT_NOTES != 0, RC_FEAT_PROGRAMS != 0,
                                   RC_FEAT_SEARCH != 0};
 
+// LoRa chat source: only cIRC rooms come over the air.
+constexpr Features loraFeatures() {
+  return Features{false, false, false, false, false, true, false, false, false};
+}
+
 }  // namespace rc

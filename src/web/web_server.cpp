@@ -33,6 +33,8 @@
 #include "core_version.h"
 #include "mascot/mascot.h"
 #include "hal/board.h"
+#include "lora/lora_config.h"
+#include "lora/lora_web.h"
 #include "net/wifi_list.h"
 #include "net/wifi_mgr.h"
 #include "store/backup_store.h"
@@ -812,6 +814,34 @@ esp_err_t postSecurity(httpd_req_t* req) {
   return okReply(req, "Saved. The setup-AP password applies the next time setup mode runs.");
 }
 
+// The LoRa card: shown only on a board with a radio. The key never leaves
+// the device; the page learns only whether one is set.
+esp_err_t getLora(httpd_req_t* req) {
+  if (!authorized(req)) return ESP_OK;
+  JsonDocument d;
+  d["has"] = board::hasLora();
+  if (board::hasLora()) {
+    Settings s = current();
+    d["chatSource"] = s.chatSource == rc::ChatSourceKind::Lora ? "lora" : "internet";
+    d["mhz"] = s.lora.mhz;
+    d["bwKhz"] = s.lora.bwKhz;
+    d["sf"] = s.lora.sf;
+    d["cr"] = s.lora.cr;
+    d["txDbm"] = s.lora.txDbm;
+    d["keySet"] = !s.lora.keyB64.empty();
+    d["catchup"] = s.lora.catchup;
+    JsonArray busy = d["busy"].to<JsonArray>();
+    busy.add(rc::lora::kMeshtasticUsMhz);
+    busy.add(rc::lora::kMeshCoreUsMhz);
+    d["busyMargin"] = rc::lora::kBusyMarginMhz;
+    wipe(s.lora.keyB64);
+    wipe(s.pagePassword);
+    wipe(s.apPassword);
+    for (auto& w : s.wifi) wipe(w.password);
+  }
+  return sendJson(req, d);
+}
+
 // The page's one Save: {"prefs":{...},"mascot":{...},
 // "security":{...},"autoUpdate":true}, every part optional and in the shape
 // its own endpoint takes. Every part is checked before any is written, so a
@@ -842,6 +872,11 @@ esp_err_t postSettings(httpd_req_t* req) {
     err = parseSecurity(root["security"], s, page, ap);
     apChanged = ap != s.apPassword;
   }
+  const bool hasLora = root["lora"].is<JsonObjectConst>();
+  bool loraChanged = false;
+  if (err.empty() && hasLora)
+    err = board::hasLora() ? rc::lora::parseLoraJson(root["lora"], s.chatSource, s.lora, loraChanged)
+                           : "No LoRa radio on this device";
 #if RC_FEAT_OTA
   const bool hasAuto = root["autoUpdate"].is<bool>();
   const bool autoUpdate = root["autoUpdate"] | false;
@@ -856,6 +891,7 @@ esp_err_t postSettings(httpd_req_t* req) {
   if (!err.empty()) {
     wipe(page);
     wipe(ap);
+    wipe(s.lora.keyB64);
     return fail(req, "400 Bad Request", err);
   }
 #if RC_FEAT_MASCOT
@@ -876,6 +912,16 @@ esp_err_t postSettings(httpd_req_t* req) {
   }
 #endif
   if (hasPrefs) applyPrefs(prefs, s);
+  if (loraChanged) {
+    // The radio and the chat source are set up once, at start.
+    settings::saveLora(s.lora);
+    settings::saveChatSource(s.chatSource);
+    wipe(s.lora.keyB64);
+    okReply(req, "Saved. Restarting\u2026");
+    rc::restartSoon(1500);
+    return ESP_OK;
+  }
+  wipe(s.lora.keyB64);
   const esp_err_t r =
       okReply(req, apChanged ? "Saved. The setup-AP password applies the next time setup mode runs." : "Saved");
 #if RC_WEB_OPT_IN
@@ -1079,6 +1125,7 @@ void begin() {
       {"/api/zones", HTTP_GET, getZones},
       {"/api/security", HTTP_POST, postSecurity},
       {"/api/settings", HTTP_POST, postSettings},
+      {"/api/lora", HTTP_GET, getLora},
 #if RC_FEAT_MASCOT
       {"/api/mascot", HTTP_GET, getMascot},
       {"/api/mascot", HTTP_POST, postMascot},

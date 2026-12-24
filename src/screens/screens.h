@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include "config/settings_model.h"
 #include "feature_flags.h"
 #include "input/type_filter.h"
 #include "lvui/tree_views.h"
@@ -213,7 +214,7 @@ class SettingsScreen : public Screen {
   enum class Confirm {
     None, Logout, Reset, Rotation, Timeout, KbLight, PowerLight, WifiJoined, WifiSetup,
     WifiLooking, NotifyLight, NotifyMention, NotifyFeed, NotifyCmail, NotifyTimeout, Theme,
-    Update
+    Update, ChatSource, ChatSourceRestart
   };
   void activate(int item);
   void openZones();
@@ -248,6 +249,7 @@ class SettingsScreen : public Screen {
   Slider brightness_;  // the screen's backlight, not on e-paper
   Slider ledLevel_;    // the status LEDs' level, a stop per LedLevel
   Confirm confirm_ = Confirm::None;
+  ChatSourceKind pendingSource_ = ChatSourceKind::Internet;  // asked to restart into
   bool picking_ = false;  // the time zone list is open
   ButtonPad pad_;         // touch boards: the menu as buttons
   bool buttons_ = false;

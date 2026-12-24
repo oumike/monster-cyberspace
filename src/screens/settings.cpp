@@ -82,6 +82,7 @@ enum Item {
   kNotifyCmail,
   kNotifyTimeout,
   kSpellCheck,
+  kChatSource,
   kWifi,
   kWebConfig,
   kSetupAp,
@@ -136,6 +137,7 @@ std::vector<Item> menuItems() {
     v.push_back(kNotifyTimeout);
   }
   if (RC_FEAT_SPELL) v.push_back(kSpellCheck);
+  if (board::hasLora()) v.push_back(kChatSource);
   v.push_back(kWifi);
   if (RC_FEAT_WEB_CONFIG) v.push_back(kWebConfig);
   if (RC_FEAT_WIFI_MGMT) v.push_back(kSetupAp);
@@ -147,7 +149,7 @@ std::vector<Item> menuItems() {
     v.push_back(kBackup);
     v.push_back(kRestore);
   }
-  v.push_back(kLogout);
+  if (!loraMode()) v.push_back(kLogout);  // no account over LoRa
   v.push_back(kReset);
   v.push_back(kAbout);
   return v;
@@ -343,7 +345,21 @@ void SettingsScreen::applyChoice(Confirm c, int i) {
     }
     return;
   }
+  if (c == Confirm::ChatSource) {
+    const ChatSourceKind want = i == 1 ? ChatSourceKind::Lora : ChatSourceKind::Internet;
+    if (i < 0 || i > 1 || want == app().cfg.chatSource) return;
+    pendingSource_ = want;
+    openConfirm(Confirm::ChatSourceRestart, U"Restart to switch?", U"Restart");
+    return;
+  }
   if (i != 1) return;
+  if (c == Confirm::ChatSourceRestart) {
+    app().cfg.chatSource = pendingSource_;
+    settings::saveChatSource(pendingSource_);
+    delay(100);
+    ESP.restart();
+    return;
+  }
 #if RC_FEAT_OTA
   if (c == Confirm::Update) {
     if (!ota::startInstall()) ui::banner("Can't update now: is Wi-Fi up?", true);
@@ -706,6 +722,13 @@ void SettingsScreen::activate(int item) {
       app().cfg.spellCheck = !app().cfg.spellCheck;
       settings::saveSpellCheck(app().cfg.spellCheck);
       break;
+    case kChatSource: {
+      const bool lora = app().cfg.chatSource == ChatSourceKind::Lora;
+      std::vector<ListItem> rows{ListItem{U"Internet", U""}, ListItem{U"LoRa", U""}};
+      rows[lora ? 1 : 0].marker = true;
+      openChoice(Confirm::ChatSource, U"chat source", std::move(rows), lora ? 1 : 0);
+      break;
+    }
     case kWebConfig:
 #if RC_WEB_OPT_IN
       router::go(router::Id::WebConfig);
@@ -868,6 +891,10 @@ std::vector<ListItem> itemRows(const std::vector<Item>& items, bool buttons, boo
                                 a.cfg.webConfig});
 #endif
         break;
+      case kChatSource:
+        rows.push_back(ListItem{U"Chat source",
+                                a.cfg.chatSource == ChatSourceKind::Lora ? U"LoRa" : U"Internet"});
+        break;
       case kWifi:
         rows.push_back(ListItem{U"Wi-Fi", wifiUp() ? utf8ToU32(wifiSsid()) : U"not connected"});
         break;
@@ -931,7 +958,7 @@ bool SettingsScreen::confirmPicks() const {
          confirm_ == Confirm::NotifyLight || confirm_ == Confirm::NotifyMention ||
          confirm_ == Confirm::NotifyFeed || confirm_ == Confirm::NotifyCmail ||
          confirm_ == Confirm::NotifyTimeout ||
-         confirm_ == Confirm::Theme;
+         confirm_ == Confirm::Theme || confirm_ == Confirm::ChatSource;
 }
 
 const Slider* SettingsScreen::openSlider() const {

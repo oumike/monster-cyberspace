@@ -347,9 +347,11 @@ scripts/        build-upload-monitor.sh (adapted from rhino-moshi)
   PlatformIO env. The UI sizes itself from the panel.
 - **More Cyberspace features:** each is a new `cs/` client, `store/` model and
   `screens/` set behind the same queues. C-Mail reuses `net/sse`.
-- **LoRa cIRC gateway (long term):** a separate firmware for PSRAM devices that
-  bridges cIRC to LoRa for devices running this client. The only provision now
-  is `chat/source`, so screens don't depend on the API transport. Before any
-  work starts, it needs explicit permission from the Cyberspace operator,
-  because the current API terms forbid bots and redistribution. Licence-free
-  bands, not amateur bands, apply if traffic is encrypted.
+- **LoRa cIRC gateway:** now an owner-approved personal experiment on the
+  `lora-source` branch (T-Deck Plus only), with the gateway firmware in
+  `/Volumes/T7Shield/Projects/monster/monster-cyberspace-lora`. Traffic is
+  encrypted to the owner's own devices on a licence-free band (925 MHz), the
+  LoRa source is read-only, and nothing writes to Cyberspace automatically.
+  Screens see it through `chat/source`. See
+  [the LoRa design](2026-12-23-cyberspace-lora-design.md) and
+  [its plan](../plans/2026-12-23-cyberspace-lora-source.md).

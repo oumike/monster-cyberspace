@@ -58,7 +58,7 @@ button.go{background:var(--sel);color:var(--selfg);border-color:var(--sel);font-
 button.danger{color:var(--err);border-color:var(--err)}
 button:disabled{opacity:.4;cursor:default}
 .acts{display:flex;flex-wrap:wrap;gap:.5em 1ch;margin:.6em 0}
-.msg{min-height:1.5em;color:var(--soft)}.msg.ok{color:var(--fg)}.msg.err{color:var(--err)}
+.msg{min-height:1.5em;color:var(--soft)}.msg.ok{color:var(--fg)}.msg.err{color:var(--err)}.note.err{color:var(--err)}
 dl{display:grid;grid-template-columns:12ch minmax(0,1fr);gap:.15em 2ch;margin:0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
 ul.list{list-style:none;padding:0;margin:.3em 0 .8em}
 ul.list li{display:flex;flex-wrap:wrap;gap:.4em 1ch;align-items:baseline;padding:.3em 0;border-bottom:1px solid var(--line)}
@@ -260,6 +260,18 @@ static const char kPage[] = R"HTML(<!doctype html>
 <p>The device signs in and forgets your password. It keeps only a sign-in token, shown nowhere; a backup contains it.</p>
 </section>
 
+<section id="lora" data-name="LoRa" hidden>
+<h2>LoRa</h2>
+<p class="dim">Takes chat from a LoRa gateway instead of the internet: rooms only, read-only. Changing any of these restarts the device.</p>
+<div class="row"><label for="lsrc">Chat source</label><select id="lsrc"><option value="internet">Internet</option><option value="lora">LoRa</option></select></div>
+<div class="row"><label for="lmhz">Frequency, MHz</label><input id="lmhz" inputmode="decimal" autocomplete="off" spellcheck="false"><span class="note err" id="lbusy" hidden>Near a busy Meshtastic or MeshCore preset; pick another.</span></div>
+<div class="row"><label for="lbw">Bandwidth</label><select id="lbw"><option value="62.5">62.5 kHz</option><option value="125">125 kHz</option><option value="250">250 kHz</option><option value="500">500 kHz</option></select></div>
+<div class="row"><label for="lsf">Spreading factor</label><select id="lsf"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
+<div class="row"><label for="lcr">Coding rate</label><select id="lcr"><option value="5">4/5</option><option value="6">4/6</option><option value="7">4/7</option><option value="8">4/8</option></select></div>
+<div class="row"><label for="ltx">TX power, dBm</label><input id="ltx" type="number" min="2" max="22"></div>
+<div class="row"><label for="lkey">Key</label><input id="lkey" type="password" autocomplete="off" spellcheck="false" placeholder="base64, from the gateway"><span class="note" id="lkeystate"></span></div>
+<div class="row"><label for="lcatch">Catch-up</label><input id="lcatch" type="number" min="0" max="50"><span class="note">Messages asked for when a room opens; 0 never.</span></div>
+</section>
 <section id="display" data-name="Screen">
 <h2>Screen</h2>
 <div class="row" id="themerow" hidden><label for="theme">Theme</label><select id="theme"></select><span class="note">This page wears it too.</span></div>
@@ -382,10 +394,11 @@ const F=[
   {ids:['kblight'],label:'Keyboard light',put:b=>{P(b).kbLight=$('kblight').value;}},
   {ids:['tzpick','tz'],label:'Time zone',put:b=>{P(b).tzName=$('tzpick').value;P(b).tz=$('tz').value;}},
   {ids:['ntp'],label:'NTP server',put:b=>{P(b).ntpServer=$('ntp').value;}},
+  {ids:['lsrc','lmhz','lbw','lsf','lcr','ltx','lkey','lcatch'],label:'LoRa',put:b=>{b.lora={chatSource:$('lsrc').value,mhz:$('lmhz').value,bwKhz:+$('lbw').value,sf:+$('lsf').value,cr:+$('lcr').value,txDbm:+$('ltx').value,key:$('lkey').value,catchup:+$('lcatch').value};}},
   {ids:['pagepw','pageoff'],label:'Page password',put:b=>{(b.security=b.security||{}).pagePassword=$('pageoff').checked?'':$('pagepw').value;}},
 )JS" RC_AP_PW_FIELD_JS R"JS(  {ids:['webcfg'],label:'Serve this page',put:b=>{P(b).webConfig=$('webcfg').checked;}},
 ];
-const loaders=[()=>loadZones().then(loadPrefs)];
+const loaders=[()=>loadZones().then(loadPrefs),loadLora];
 const val=f=>f.ids.map(id=>{const e=$(id);return !e?'':e.type==='checkbox'?e.checked:e.value;}).join('\u0001');
 // The save bar shows a notice (a save's result) until the next edit.
 let notice=null;
@@ -493,6 +506,16 @@ async function loadPrefs(){const p=await call('GET','/api/prefs');if(p.tz===unde
   $('webcfg').checked=p.webConfig!==false;
   $('tz').value=p.tz;$('tzpick').value=listed(p.tzName)?p.tzName:'';tzCustom();$('ntp').value=p.ntpServer;
 )JS" RC_WIFI_PREFS_JS R"JS(}
+
+// ---- LoRa: the key never comes back, only whether one is set ----
+let loraBusy=[],loraMargin=0;
+function loraBusyShow(){const f=parseFloat($('lmhz').value);$('lbusy').hidden=!(f&&loraBusy.some(m=>Math.abs(f-m)<=loraMargin));}
+$('lmhz').addEventListener('input',loraBusyShow);
+async function loadLora(){const l=await call('GET','/api/lora');$('lora').hidden=!l.has;if(!l.has)return;
+  loraBusy=l.busy||[];loraMargin=l.busyMargin||0;
+  $('lsrc').value=l.chatSource;$('lmhz').value=(+l.mhz).toFixed(3);$('lbw').value=String(+l.bwKhz);
+  $('lsf').value=String(l.sf);$('lcr').value=String(l.cr);$('ltx').value=l.txDbm;$('lcatch').value=l.catchup;
+  $('lkey').value='';$('lkeystate').textContent=l.keySet?'•••• set; type a new one to change it.':'Not set.';loraBusyShow();}
 
 // ---- actions: each its own button, sent at once ----
 )JS" RC_WIFI_ACTIONS_JS R"JS($('signin').onclick=async()=>{$('acctmsg').textContent='Signing in…';$('acctmsg').className='msg';

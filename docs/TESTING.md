@@ -973,3 +973,12 @@ this checklist on the `m9` build with their own account.
 **Unread (live):**
 
 - [ ] A C-Mail, a mention and a Feed reply from a second account all show on Unread in time order; opening each marks it read on the website too
+
+**LoRa source (live, T-Deck Plus on `lora-source`, with the gateway running):**
+
+- [ ] Within one beacon interval of setting Chat source to LoRa, Home lists the gateway's rooms in its order
+- [ ] A message posted on the website in a followed room appears on the device within a few seconds
+- [ ] Opening a room fetches the catch-up: the last N messages (the Catch-up setting) fill in, without duplicates
+- [ ] With a wrong key on the device, nothing appears: no rooms, no messages, no crash
+- [ ] The room's input line is read-only, and Send shows "Read-only over LoRa"
+- [ ] Switching Chat source back to Internet restarts into the normal client, and chat works as before

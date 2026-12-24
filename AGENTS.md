@@ -105,8 +105,15 @@ boards and Cyberspace features come later.
   commits (`git commit -s`), an SPDX header on new source files, exact
   dependency versions. Only the maintainer and GitHub Actions push to `main`
   directly; an agent does so only when told to for that change.
-- **Long-term idea, not to be built yet:** a LoRa gateway that bridges cIRC to
-  other devices. It needs the Cyberspace operator's permission first (spec §12).
+- **LoRa source (branch `lora-source`, T-Deck Plus only):** an owner-approved
+  personal experiment. A separate gateway firmware
+  (`/Volumes/T7Shield/Projects/monster/monster-cyberspace-lora`, Heltec V4)
+  follows cIRC rooms with the owner's account and broadcasts them, encrypted
+  to the owner's own devices, on 925 MHz. Monster takes chat from either the
+  internet or LoRa (Settings → Chat source), never both. Over LoRa it is
+  read-only: no automated writes to Cyberspace. Never log the LoRa key. See
+  [the spec](docs/superpowers/specs/2026-12-23-cyberspace-lora-design.md) and
+  [the plan](docs/superpowers/plans/2026-12-23-cyberspace-lora-source.md).
 
 ## Commands
 

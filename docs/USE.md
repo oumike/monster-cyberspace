@@ -199,6 +199,32 @@ that wakes it does nothing else, so it never types, selects or taps.
 The screen stays landscape (there is no Orientation item). The setup AP is
 **`Monster-Cyberspace-TDeck-Setup`**.
 
+### LoRa source (T-Deck Plus)
+
+On the `lora-source` build, the T-Deck Plus can take chat from a LoRa gateway
+(the `monster-cyberspace-lora` firmware on a Heltec V4) instead of the
+internet. It uses one or the other, never both.
+
+1. On the web page's **LoRa** card, paste the gateway's key (base64, shown on
+   the gateway's own web page) and match its radio settings: frequency
+   (925.000 MHz by default), bandwidth, spreading factor and coding rate. The
+   key is never shown again; the card only says whether one is set.
+2. Set **Chat source** to LoRa, here or in Settings → Chat source. Saving
+   restarts the device.
+
+Over LoRa:
+
+- Home shows rooms only, from the gateway's beacon, which comes every 5
+  minutes (sooner when the rooms change). Until the first one, the room list is empty.
+- A room is read-only: the input line says so and sending does nothing.
+- Opening a room asks the gateway for its last messages (**Catch-up**, 10 by
+  default, 0 to turn it off, up to 50). This is the one thing the device
+  transmits.
+- Wi-Fi still runs the web page and the clock, but the device doesn't sign in
+  to Cyberspace, so the Account card does nothing.
+- A frequency within 0.5 MHz of the Meshtastic or MeshCore US presets gets a
+  warning, because those channels are busy.
+
 ## T-LoRa Pager
 
 The Pager has a keyboard and a scroll wheel on its side, and no touch screen,

@@ -46,6 +46,11 @@ void saveUnreadFilter(rc::UnreadFilter f);
 void saveVibrate(bool tap, bool alert);
 // The device's Settings and web config: serve web config on the joined network.
 void saveWebConfig(bool on);
+// Web config and the device's Settings (board::hasLora): Internet or LoRa.
+// The caller restarts.
+void saveChatSource(rc::ChatSourceKind src);
+// Web config: the radio, the gateway's key and the catch-up amount.
+void saveLora(const rc::LoraSettings& l);
 void saveToken(const std::string& refreshToken);
 void clearToken();
 // Saves the email and refresh token after a login.

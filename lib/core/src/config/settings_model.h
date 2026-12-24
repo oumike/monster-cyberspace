@@ -21,6 +21,19 @@ struct WifiNet {
   std::string ssid, password;
 };
 
+// Where cIRC comes from: the Internet, or only the owner's LoRa gateway
+// (docs/superpowers/specs/2026-12-23-cyberspace-lora-design.md).
+enum class ChatSourceKind : uint8_t { Internet = 0, Lora = 1 };
+
+// Boards with a LoRa radio (board::hasLora). txDbm is the radio chip's output.
+struct LoraSettings {
+  float mhz = 925.0f, bwKhz = 125.0f;
+  uint8_t sf = 9, cr = 5;
+  int8_t txDbm = 20;
+  std::string keyB64;   // the gateway's 32-byte key, base64
+  uint8_t catchup = 10;  // messages asked for when a room opens; 0 never
+};
+
 struct Settings {
   std::vector<WifiNet> wifi;
   std::string email, refreshToken, tz = "UTC0", pagePassword, apPassword;
@@ -69,6 +82,8 @@ struct Settings {
   // Serve web config on the joined network; the setup AP always serves it.
   // Off by default where it is an opt-in (RC_WEB_OPT_IN).
   bool webConfig = !RC_WEB_OPT_IN;
+  ChatSourceKind chatSource = ChatSourceKind::Internet;
+  LoraSettings lora;
 };
 
 constexpr size_t kMaxWifiNets = 5;

@@ -109,6 +109,14 @@ Settings full() {
   s.zoom = 3;
   s.lastRoom = "random";
   s.webConfig = false;
+  s.chatSource = ChatSourceKind::Lora;
+  s.lora.mhz = 923.5f;
+  s.lora.bwKhz = 250.0f;
+  s.lora.sf = 10;
+  s.lora.cr = 6;
+  s.lora.txDbm = 14;
+  s.lora.keyB64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+  s.lora.catchup = 25;
   return s;
 }
 
@@ -160,6 +168,14 @@ void expectSame(const Settings& a, const Settings& b) {
   TEST_ASSERT_EQUAL(a.zoom, b.zoom);
   TEST_ASSERT_EQUAL_STRING(a.lastRoom.c_str(), b.lastRoom.c_str());
   TEST_ASSERT_EQUAL(a.webConfig, b.webConfig);
+  TEST_ASSERT_TRUE(a.chatSource == b.chatSource);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, a.lora.mhz, b.lora.mhz);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, a.lora.bwKhz, b.lora.bwKhz);
+  TEST_ASSERT_EQUAL_UINT8(a.lora.sf, b.lora.sf);
+  TEST_ASSERT_EQUAL_UINT8(a.lora.cr, b.lora.cr);
+  TEST_ASSERT_EQUAL_INT8(a.lora.txDbm, b.lora.txDbm);
+  TEST_ASSERT_EQUAL_STRING(a.lora.keyB64.c_str(), b.lora.keyB64.c_str());
+  TEST_ASSERT_EQUAL_UINT8(a.lora.catchup, b.lora.catchup);
 }
 
 // Fails on y, leaves the settings as they were, and the error is want.
@@ -365,6 +381,29 @@ void test_missing_keys_keep_current() {
   want = full();
   want.buzzer = true;
   expectSame(want, s);
+}
+
+void test_lora_missing_keeps_defaults() {
+  Settings s;
+  std::string err, note;
+  TEST_ASSERT_TRUE_MESSAGE(run(std::string(kHead) + "buzzer: false\n", s, err, note), err.c_str());
+  TEST_ASSERT_TRUE(s.chatSource == ChatSourceKind::Internet);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 925.0f, s.lora.mhz);
+  TEST_ASSERT_EQUAL_UINT8(10, s.lora.catchup);
+  TEST_ASSERT_TRUE_MESSAGE(
+      run(std::string(kHead) + "lora:\n  catchup: 0\n", s, err, note), err.c_str());
+  TEST_ASSERT_EQUAL_UINT8(0, s.lora.catchup);
+  TEST_ASSERT_EQUAL_UINT8(9, s.lora.sf);
+}
+
+void test_lora_bad_values() {
+  expectFail(std::string(kHead) + "chatSource: radio\n", "line 3: chat source: internet or lora");
+  expectFail(std::string(kHead) + "lora:\n  mhz: 935\n", "line 4: LoRa frequency: 902 to 928 MHz");
+  expectFail(std::string(kHead) + "lora:\n  sf: x\n", "line 4: LoRa spreading factor: 7 to 12");
+  expectFail(std::string(kHead) + "lora:\n  catchup: 51\n", "line 4: LoRa catch-up: 0 to 50 messages");
+  expectFail(std::string(kHead) + "lora:\n  key: \"abc\"\n",
+             "line 4: LoRa key: 32 bytes in base64, or empty");
+  expectFail(std::string(kHead) + "lora: 5\n", "line 3: expected \"key: value\"");
 }
 
 void test_empty_wifi_list_clears() {
@@ -623,6 +662,8 @@ int main(int, char**) {
   RUN_TEST(test_unread_filter_round_trip);
   RUN_TEST(test_chat_style_missing_keeps);
   RUN_TEST(test_missing_keys_keep_current);
+  RUN_TEST(test_lora_missing_keeps_defaults);
+  RUN_TEST(test_lora_bad_values);
   RUN_TEST(test_empty_wifi_list_clears);
   RUN_TEST(test_empty_token_replaces_current);
   RUN_TEST(test_unknown_keys_ignored);

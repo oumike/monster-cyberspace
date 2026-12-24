@@ -4,6 +4,7 @@
 
 #include "feature_flags.h"
 #include "hal/board.h"
+#include "lora/lora_config.h"
 #include "tz/zones.h"
 #include "ui/rotation.h"
 #include "ui/screen_timeout.h"
@@ -99,6 +100,20 @@ void load(rc::Settings& s) {
   s.zoom = rc::winfit::zoomSetting(p.getUChar("zoom", rc::winfit::kZoomDefault));
   s.lastRoom = getStr(p, "room", s.lastRoom);
   s.webConfig = p.getBool("webcfg", !RC_WEB_OPT_IN);
+  s.chatSource = p.getUChar("chatsrc", 0) == 1 ? rc::ChatSourceKind::Lora : rc::ChatSourceKind::Internet;
+  // Frequency in kHz and bandwidth in tenths of a kHz: the Linux shim has no floats.
+  s.lora.mhz = p.getUInt("lkhz", uint32_t(s.lora.mhz * 1000 + 0.5f)) / 1000.0f;
+  s.lora.bwKhz = p.getUInt("lbw10", uint32_t(s.lora.bwKhz * 10 + 0.5f)) / 10.0f;
+  s.lora.sf = p.getUChar("lsf", s.lora.sf);
+  s.lora.cr = p.getUChar("lcr", s.lora.cr);
+  s.lora.txDbm = int8_t(p.getUChar("ltx", uint8_t(s.lora.txDbm)));
+  s.lora.keyB64 = getStr(p, "lkey", "");
+  s.lora.catchup = p.getUChar("lcatch", s.lora.catchup);
+  if (std::string err; !rc::lora::validRadio(s.lora, err)) {
+    std::string key = s.lora.keyB64;
+    s.lora = rc::LoraSettings{};
+    s.lora.keyB64 = key;
+  }
   p.end();
 }
 
@@ -273,6 +288,26 @@ void saveToken(const std::string& refreshToken) {
   p.end();
 }
 
+void saveChatSource(rc::ChatSourceKind src) {
+  Preferences p;
+  if (!p.begin(kNs, false)) return;
+  p.putUChar("chatsrc", static_cast<uint8_t>(src));
+  p.end();
+}
+
+void saveLora(const rc::LoraSettings& l) {
+  Preferences p;
+  if (!p.begin(kNs, false)) return;
+  p.putUInt("lkhz", uint32_t(l.mhz * 1000 + 0.5f));
+  p.putUInt("lbw10", uint32_t(l.bwKhz * 10 + 0.5f));
+  p.putUChar("lsf", l.sf);
+  p.putUChar("lcr", l.cr);
+  p.putUChar("ltx", uint8_t(l.txDbm));
+  p.putString("lkey", l.keyB64.c_str());
+  p.putUChar("lcatch", l.catchup);
+  p.end();
+}
+
 void saveAccount(const std::string& email, const std::string& refreshToken) {
   Preferences p;
   if (!p.begin(kNs, false)) return;
@@ -303,6 +338,8 @@ void saveAll(const rc::Settings& s) {
   saveNotifyLights(s);
   saveNotifyTimeout(s.notifyTimeoutSecs);
   saveWebConfig(s.webConfig);
+  saveChatSource(s.chatSource);
+  saveLora(s.lora);
   saveAccount(s.email, s.refreshToken);
   if (s.refreshToken.empty()) clearToken();
 }

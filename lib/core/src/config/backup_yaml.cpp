@@ -1,12 +1,14 @@
 #include "config/backup_yaml.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <ctime>
 #include <set>
 #include <vector>
 
 #include "feature_flags.h"
 #include "config/yaml_scalar.h"
+#include "lora/lora_config.h"
 #include "tz/zones.h"
 #include "ui/rotation.h"
 #include "ui/screen_timeout.h"
@@ -66,6 +68,7 @@ struct Staged {
       rotation, zoom, lastRoom, email, refreshToken, screenOnSecs, kbLight,
       notifyLight, notifyMention, notifyFeed, notifyCmail, notifyTimeout, volume, brightness, powerLight, wifiJoined, wifiSetup, wifiLooking, ledLevel;
   Bool drawerOpen, usersHidden, buzzer, autoRotate, tapVibrate, alertVibrate, autoUpdate, screenSaver, spellCheck, webConfig;
+  Str chatSource, loraMhz, loraBw, loraSf, loraCr, loraTx, loraKey, loraCatchup;
   bool hasWifi = false;
   std::vector<Item> wifi;
 };
@@ -203,6 +206,39 @@ bool parseAccount(const std::vector<Line>& ls, size_t from, size_t to, Staged& s
   return true;
 }
 
+bool parseLora(const std::vector<Line>& ls, size_t from, size_t to, Staged& st, std::string& err) {
+  std::set<std::string> seen;
+  size_t indent = ls[from].indent;
+  for (size_t k = from; k < to; k++) {
+    const Line& l = ls[k];
+    if (l.tab || l.indent != indent) {
+      err = at(l.no, "bad indent");
+      return false;
+    }
+    std::string_view key, rest;
+    if (!splitKey(l.text, key, rest)) {
+      err = at(l.no, "expected \"key: value\"");
+      return false;
+    }
+    if (!seen.insert(std::string(key)).second) {
+      err = at(l.no, "duplicate key \"" + std::string(key) + "\"");
+      return false;
+    }
+    Str ignored;
+    Str* dst = key == "mhz"       ? &st.loraMhz
+               : key == "bwKhz"   ? &st.loraBw
+               : key == "sf"      ? &st.loraSf
+               : key == "cr"      ? &st.loraCr
+               : key == "txDbm"   ? &st.loraTx
+               : key == "key"     ? &st.loraKey
+               : key == "catchup" ? &st.loraCatchup
+                                  : &ignored;
+    bool empty;
+    if (!readValue(rest, l.no, *dst, empty, err)) return false;
+  }
+  return true;
+}
+
 bool parse(std::string_view yaml, Staged& st, std::string& err) {
   if (yaml.size() >= 3 && yaml.substr(0, 3) == "\xEF\xBB\xBF") yaml.remove_prefix(3);
   std::vector<Line> ls;
@@ -271,6 +307,7 @@ bool parse(std::string_view yaml, Staged& st, std::string& err) {
              : key == "wifiSetup"    ? &st.wifiSetup
              : key == "wifiLooking"  ? &st.wifiLooking
              : key == "ledLevel"     ? &st.ledLevel
+             : key == "chatSource"   ? &st.chatSource
                                      : nullptr;
     Str ignored;
     bool isBool = key == "drawerOpen" || key == "usersHidden" || key == "buzzer" || key == "tapVibrate" ||
@@ -326,6 +363,15 @@ bool parse(std::string_view yaml, Staged& st, std::string& err) {
         return false;
       }
       if (e > b && !parseAccount(ls, b, e, st, err)) return false;
+    } else if (key == "lora") {
+      Str v;
+      bool empty;
+      if (!readValue(rest, l.no, v, empty, err)) return false;
+      if (!empty) {
+        err = at(l.no, "expected \"key: value\"");
+        return false;
+      }
+      if (e > b && !parseLora(ls, b, e, st, err)) return false;
     }
   }
   return true;
@@ -417,6 +463,19 @@ std::string backupToYaml(const Settings& s, const BackupMeta& m) {
   o += "lastRoom: " + yamlQuote(s.lastRoom) + "\n";
   o += std::string("webConfig: ") + boolStr(s.webConfig) +
        "  # serve web config on the Wi-Fi network (the setup AP always does)\n";
+  o += std::string("chatSource: ") + (s.chatSource == ChatSourceKind::Lora ? "lora" : "internet") +
+       "  # internet | lora (boards with a LoRa radio)\n";
+  char mhz[16], bw[16];
+  snprintf(mhz, sizeof mhz, "%.3f", double(s.lora.mhz));
+  snprintf(bw, sizeof bw, "%g", double(s.lora.bwKhz));
+  o += "lora:\n";
+  o += std::string("  mhz: ") + mhz + "\n";
+  o += std::string("  bwKhz: ") + bw + "  # 62.5 | 125 | 250 | 500\n";
+  o += "  sf: " + std::to_string(s.lora.sf) + "  # 7 to 12\n";
+  o += "  cr: " + std::to_string(s.lora.cr) + "  # 5 to 8 (4/5 to 4/8)\n";
+  o += "  txDbm: " + std::to_string(s.lora.txDbm) + "  # 2 to 22\n";
+  o += "  key: " + yamlQuote(s.lora.keyB64) + "  # secret: the gateway's key\n";
+  o += "  catchup: " + std::to_string(s.lora.catchup) + "  # messages asked for when a room opens; 0 never\n";
   o += "account:\n";
   o += "  email: " + yamlQuote(s.email) + "\n";
   o += "  refreshToken: " + yamlQuote(s.refreshToken) + "\n";
@@ -541,6 +600,45 @@ bool backupFromYaml(std::string_view yaml, Settings& inOut, std::string& err, st
                                  !printable(st.lastRoom.v))) {
     err = at(st.lastRoom.line, "last room: 1-63 printable characters");
   }
+  ChatSourceKind chatSource = inOut.chatSource;
+  LoraSettings lora = inOut.lora;
+  if (err.empty()) {
+    int n = 0;
+    float f = 0;
+    std::string radioErr;
+    lora::Key key;
+    auto intIn = [&](const Str& v, int lo, int hi) { return plainInt(v, n) && n >= lo && n <= hi; };
+    if (st.chatSource.has) {
+      if (st.chatSource.v == "internet") chatSource = ChatSourceKind::Internet;
+      else if (st.chatSource.v == "lora") chatSource = ChatSourceKind::Lora;
+      else err = at(st.chatSource.line, "chat source: internet or lora");
+    }
+    // Out-of-range numbers are caught by validRadio below, with its message.
+    if (err.empty() && st.loraMhz.has)
+      lora.mhz = lora::parseDecimal(st.loraMhz.v, f) ? f : -1.0f;
+    if (err.empty() && st.loraBw.has)
+      lora.bwKhz = lora::parseDecimal(st.loraBw.v, f) ? f : -1.0f;
+    if (err.empty() && st.loraSf.has) lora.sf = intIn(st.loraSf, 0, 255) ? uint8_t(n) : 0;
+    if (err.empty() && st.loraCr.has) lora.cr = intIn(st.loraCr, 0, 255) ? uint8_t(n) : 0;
+    if (err.empty() && st.loraTx.has) lora.txDbm = intIn(st.loraTx, -128, 127) ? int8_t(n) : 0;
+    if (err.empty() && st.loraCatchup.has)
+      lora.catchup = intIn(st.loraCatchup, 0, 255) ? uint8_t(n) : 255;
+    if (err.empty() && st.loraKey.has) {
+      if (!st.loraKey.v.empty() && !lora::keyFromB64(st.loraKey.v, key))
+        err = at(st.loraKey.line, "LoRa key: 32 bytes in base64, or empty");
+      else
+        lora.keyB64 = st.loraKey.v;
+    }
+    if (err.empty() && !lora::validRadio(lora, radioErr)) {
+      const Str* src = radioErr.find("frequency") != std::string::npos   ? &st.loraMhz
+                       : radioErr.find("bandwidth") != std::string::npos ? &st.loraBw
+                       : radioErr.find("spreading") != std::string::npos ? &st.loraSf
+                       : radioErr.find("coding") != std::string::npos    ? &st.loraCr
+                       : radioErr.find("TX power") != std::string::npos  ? &st.loraTx
+                                                                         : &st.loraCatchup;
+      err = at(src->line, radioErr);
+    }
+  }
   if (!err.empty()) return false;
 
   if (st.hasWifi) {
@@ -591,6 +689,8 @@ bool backupFromYaml(std::string_view yaml, Settings& inOut, std::string& err, st
   if (st.notifyTimeout.has) inOut.notifyTimeoutSecs = uint16_t(notifyTimeout);
   if (st.lastRoom.has) inOut.lastRoom = st.lastRoom.v;
   if (st.webConfig.has) inOut.webConfig = st.webConfig.v;
+  inOut.chatSource = chatSource;
+  inOut.lora = lora;
   if (st.email.has) inOut.email = st.email.v;
   if (st.refreshToken.has) inOut.refreshToken = st.refreshToken.v;
   note = wifiNote;

@@ -1,5 +1,6 @@
 #include "app/app_state.h"
 #include "app/ui_task.h"
+#include "chat/chat_source.h"
 #include "feature_flags.h"
 #include "screens/status_lines.h"
 #include "hal/board.h"
@@ -46,13 +47,16 @@ Item toItem(HomeItem h) {
   return kSettings;
 }
 
+// The features Home offers: over LoRa, only the rooms.
+Features homeFeatures() { return loraMode() ? loraFeatures() : kBuiltFeatures; }
+
 // The buttons (touch boards), from the built features; profile is yours.
 // Where Home lists the unread rows itself (homeShowsStatus) there is no
 // Unread button, so Messages and Rooms take the top row.
 const std::vector<Item>& tiles() {
   static const std::vector<Item> all = [] {
     std::vector<Item> out;
-    for (HomeItem h : homeItems(kBuiltFeatures)) out.push_back(toItem(h));
+    for (HomeItem h : homeItems(homeFeatures())) out.push_back(toItem(h));
     return out;
   }();
   static const std::vector<Item> noUnread = [] {
@@ -68,9 +72,10 @@ const std::vector<Item>& tiles() {
 const std::vector<Item>& listItems() {
   static const std::vector<Item> all = [] {
     std::vector<Item> out;
-    for (HomeItem h : homeItems(kBuiltFeatures))
+    const Features f = homeFeatures();
+    for (HomeItem h : homeItems(f))
       if (h != HomeItem::Unread) out.push_back(toItem(h));
-    if (kBuiltFeatures.unread) out.insert(out.begin() + (kBuiltFeatures.circ ? 1 : 0), kUnread);
+    if (f.unread) out.insert(out.begin() + (f.circ ? 1 : 0), kUnread);
     return out;
   }();
   static const std::vector<Item> noUnread = [] {

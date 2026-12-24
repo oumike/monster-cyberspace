@@ -649,6 +649,7 @@ FakeChatSource& fake() {
 ChatSource& chatSource() { return fake(); }
 
 void startChatSource(const Settings&) { fake().start(); }
+bool loraMode() { return false; }
 
 // What the web page asks the network worker: live and signed in, and a login
 // from the page never finishes (there is no account to sign in to).

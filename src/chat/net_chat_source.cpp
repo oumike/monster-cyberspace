@@ -3,6 +3,8 @@
 #include "app/net_worker.h"
 #include "app/queues.h"
 #include "chat/chat_source.h"
+#include "chat/lora_chat_source.h"
+#include "hal/board.h"
 
 namespace rc {
 
@@ -15,14 +17,31 @@ class NetChatSource : public ChatSource {
   }
 };
 
+bool gLora = false;
+
 }  // namespace
 
 ChatSource& chatSource() {
+#if RC_HAS_LORA
+  if (gLora) return loraChatSource();
+#endif
   static NetChatSource s;
   return s;
 }
 
-void startChatSource(const Settings& s) { networker::start(s); }
+bool loraMode() { return gLora; }
+
+void startChatSource(const Settings& s) {
+#if RC_HAS_LORA
+  if (s.chatSource == ChatSourceKind::Lora && board::hasLora()) {
+    gLora = true;
+    networker::start(s, false);
+    startLoraChatSource(s);
+    return;
+  }
+#endif
+  networker::start(s);
+}
 
 }  // namespace rc
 

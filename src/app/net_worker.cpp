@@ -144,8 +144,9 @@ void finishLogin(const LoginResult& r) {
 
 class Worker {
  public:
-  explicit Worker(const Settings& s)
-      : api_(http_),
+  Worker(const Settings& s, bool cyberspace)
+      : cs_(cyberspace),
+        api_(http_),
 #if RC_FEAT_ENTRIES
         feed_(api_),
 #endif
@@ -153,14 +154,22 @@ class Worker {
         people_(api_),
 #endif
         email_(s.email) {
-    if (!s.refreshToken.empty()) api_.setRefreshToken(s.refreshToken);
+    if (cs_ && !s.refreshToken.empty()) api_.setRefreshToken(s.refreshToken);
   }
 
   void loop() {
     for (;;) {
       Command c;
-      if (nextCommand(c, 200)) handle(c);
-      tick();
+      if (cs_) {
+        if (nextCommand(c, 200)) handle(c);
+        tick();
+      } else {
+        if (nextCommand(c, 200)) handleWifiOnly(c);
+        wifimgr::reconnectWithBackoff();
+#if RC_FEAT_WIFI_MGMT
+        pollJoin();
+#endif
+      }
     }
   }
 
@@ -991,6 +1000,32 @@ class Worker {
     }
   }
 
+  // The LoRa chat source: Wi-Fi only.
+  void handleWifiOnly(Command& c) {
+    switch (c.type) {
+#if RC_FEAT_WIFI_MGMT
+      case CmdType::SetupAp:
+        wifimgr::setSetupAp(c.n != 0);
+        break;
+      case CmdType::WifiScan:
+      case CmdType::WifiJoin:
+      case CmdType::WifiForget:
+        wifiCommand(c);
+        break;
+#endif
+      case CmdType::Login: {
+        // From the web page, which waits for an answer.
+        std::fill(c.b.begin(), c.b.end(), '\0');
+        LoginResult r;
+        r.message = "Not available over LoRa";
+        finishLogin(r);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
   void login(Command& c) {
     LoginResult r;
     if (!online()) {
@@ -1105,6 +1140,7 @@ class Worker {
     }
   }
 
+  const bool cs_;  // false: Wi-Fi only (the LoRa chat source)
   HttpsClient http_;
   CsApi api_;
 #if RC_FEAT_ENTRIES
@@ -1162,13 +1198,13 @@ bool waitLogin(uint32_t ticket, int timeoutMs, LoginResult& out) {
   return done;
 }
 
-void start(const Settings& s) {
+void start(const Settings& s, bool cyberspace) {
   tls::usePsram();
   wifimgr::begin(s);
 #if RC_FEAT_WEB_CONFIG
   web::begin();
 #endif
-  static Worker* w = new Worker(s);
+  static Worker* w = new Worker(s, cyberspace);
   // One core (the X4): below the UI (2), or TLS handshakes and parsing hold
   // off key presses.
 #if RC_LOW_MEM

@@ -16,6 +16,10 @@ class ChatSource {
 // Defined by whichever implementation is linked.
 ChatSource& chatSource();
 // Starts the source's task. The network source also owns Wi-Fi from here on.
+// With Settings::chatSource LoRa on a board with a radio, rooms come from the
+// LoRa gateway instead, and the net worker runs Wi-Fi only.
 void startChatSource(const Settings&);
+// True once startChatSource picked LoRa: rooms only, read-only.
+bool loraMode();
 
 }  // namespace rc

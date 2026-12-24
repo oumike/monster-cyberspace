@@ -196,6 +196,10 @@ void RoomScreen::typingKey(const KeyEvent& k) {
   // from the user list: Enter then sends what was typed instead of opening
   // the selected name's actions (issue #21).
   if (drawerOpen() && (k.action == Action::Char || k.action == Action::Focus)) setDrawer(false);
+  // Over LoRa the room is read-only: nothing to type.
+  if (loraMode() && (k.action == Action::Char || k.action == Action::Backspace ||
+                     k.action == Action::ClearLine))
+    return;
   const bool drawer = drawerOpen();
   switch (k.action) {
     case Action::Char:
@@ -356,6 +360,10 @@ void RoomScreen::pickSlash(int i) {
 }
 
 void RoomScreen::send() {
+  if (loraMode()) {
+    ui::banner("Read-only over LoRa", true);
+    return;
+  }
   if (app().conn == 0) {
     ui::banner("Offline: not sent", true);
     return;
@@ -850,6 +858,9 @@ void RoomScreen::hints(bool drawer, bool docked, bool offline, const char32_t*& 
   } else if (!log_.following()) {
     hint = U"\u25CF actions  \u2193 back to typing";
     touch = U"tap the line to type  tap a message for actions";
+  } else if (loraMode()) {
+    hint = U"Read-only over LoRa";
+    touch = U"Read-only over LoRa";
   } else if (offline) {
     hint = U"offline: reading only";
     touch = U"offline: reading only";
@@ -994,7 +1005,7 @@ void RoomScreen::sync() {
   v_->menuView_.sync(slash_.isOpen() ? slash_ : box_);
 
   const bool offline = app().conn == 0;
-  input_.setDisabled(offline || view_ != View::None);
+  input_.setDisabled(offline || loraMode() || view_ != View::None);
   input_.setEmojiButton(RC_FEAT_EMOJI != 0);
   placeCells(v_->inputView_.obj(), 0, inputRow, cols, inputRow + 1);
   v_->inputView_.sync(input_, reasonMode_ ? U"reason> " : U"> ");

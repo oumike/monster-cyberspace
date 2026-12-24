@@ -296,7 +296,9 @@ Runtime: `chatSource()` picks the implementation at start from the setting.
     fake source does. DELETE marks the message deleted.
   - Opening a room (a key press) sends one CATCHUP for it with the
     catch-up amount and `after` = the newest message held for that room
-    (0 if none). No automatic retry; reopening the room asks again.
+    (0 if none), except the first ask per room since boot, which uses 0 so
+    messages missed while the device was off fill in. At most one a room
+    every 30 s. No automatic retry; reopening the room asks again.
     Catch-up messages merge by id (no duplicates), sort by timestamp, and
     never alert or beep.
   - BEACON fills the rooms list (`RoomsUpdated`), sets `self` to the

@@ -7,6 +7,10 @@
 namespace board {
 
 __attribute__((weak)) bool hasSound() { return true; }
+__attribute__((weak)) bool hasLora() { return false; }
+__attribute__((weak)) bool loraBegin(const LoraParams&) { return false; }
+__attribute__((weak)) bool loraSend(const uint8_t*, size_t) { return false; }
+__attribute__((weak)) size_t loraReceive(uint8_t*, size_t, int16_t*) { return 0; }
 __attribute__((weak)) const char* backupPlaceName() { return "SD card"; }
 __attribute__((weak)) bool hasVolume() { return false; }
 __attribute__((weak)) void setVolume(uint8_t) {}

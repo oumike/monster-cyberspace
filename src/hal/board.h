@@ -216,4 +216,20 @@ void sdUnmount();
 const char* backupPlaceName();
 inline bool backupOnCard() { return std::strcmp(backupPlaceName(), "SD card") == 0; }
 
+// LoRa radio (the T-Deck's SX1262), for the LoRa chat source. Defaults:
+// none. loraBegin leaves the radio receiving; loraSend blocks until sent,
+// then goes back to receiving; loraReceive never blocks and is 0 when no
+// packet is waiting. Not thread-safe: only the LoRa chat source calls these.
+struct LoraParams {
+  float mhz, bwKhz;
+  uint8_t sf, cr;
+  int8_t txDbm;
+  uint8_t syncWord = 0x1A;
+  uint16_t preamble = 16;
+};
+bool hasLora();
+bool loraBegin(const LoraParams& p);
+bool loraSend(const uint8_t* data, size_t n);
+size_t loraReceive(uint8_t* buf, size_t cap, int16_t* rssi);
+
 }  // namespace board

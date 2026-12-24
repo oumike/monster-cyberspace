@@ -14,6 +14,9 @@ constexpr int TFT_CS = 12, TFT_DC = 11, TFT_RST = -1;
 constexpr int TFT_BL = 42;
 constexpr uint32_t TFT_BL_FREQ = 12000;
 constexpr int LORA_CS = 9, SD_CS = 39;
+// SX1262: DIO2 drives the RF switch, DIO3 a 1.6 V TCXO.
+constexpr int LORA_DIO1 = 45, LORA_RST = 17, LORA_BUSY = 13;
+constexpr float LORA_TCXO_V = 1.6f;
 constexpr uint32_t SD_SPI_HZ = 20000000;
 
 // MADCTL MX|MV: LovyanGFX rotation 1, camillia's landscape for this board.

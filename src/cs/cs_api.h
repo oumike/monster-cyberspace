@@ -38,8 +38,9 @@ class CsApi {
   const ApiError& lastRefreshError() const { return refreshErr_; }
 
   // The signed-in username (GET /v1/users/me), and the usernames I blocked
-  // on the website when `blocked` is set.
-  ApiError me(std::string& username, std::vector<std::string>* blocked = nullptr);
+  // on the website and my pinned entry ("" for none) when those are set.
+  ApiError me(std::string& username, std::vector<std::string>* blocked = nullptr,
+              std::string* pinned = nullptr);
 
   // cIRC.
   ApiError rooms(std::vector<RoomInfo>&);

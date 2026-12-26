@@ -72,6 +72,18 @@ void test_profile_bio_cut() {
   TEST_ASSERT_EQUAL(int(kProfileBioBytes), int(p.bio.size()));
 }
 
+void test_pinned_entry() {
+  Profile p;
+  TEST_ASSERT_TRUE(parseProfile("{\"data\":{\"username\":\"x\",\"pinnedPostId\":\"p9\"}}", p));
+  TEST_ASSERT_EQUAL_STRING("p9", p.pinnedPostId.c_str());
+  TEST_ASSERT_TRUE(parseProfile("{\"data\":{\"username\":\"x\",\"pinnedPostId\":null}}", p));
+  TEST_ASSERT_EQUAL_STRING("", p.pinnedPostId.c_str());
+  TEST_ASSERT_TRUE(parseProfile("{\"data\":{\"username\":\"x\"}}", p));
+  TEST_ASSERT_EQUAL_STRING("", p.pinnedPostId.c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"pinnedPostId\":\"p9\"}", pinJson("p9").c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"pinnedPostId\":null}", pinJson("").c_str());
+}
+
 // A 640-emoji bio (the server's limit) loads whole and can be edited whole.
 void test_profile_bio_keeps_640_emoji() {
   std::string bio;
@@ -358,6 +370,7 @@ int main(int, char**) {
   RUN_TEST(test_profile_full);
   RUN_TEST(test_profile_missing_fields);
   RUN_TEST(test_profile_bio_cut);
+  RUN_TEST(test_pinned_entry);
   RUN_TEST(test_blocked_users);
   RUN_TEST(test_follow_page);
   RUN_TEST(test_follow_id);

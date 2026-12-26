@@ -35,6 +35,7 @@
 #include "store/settings.h"
 #if RC_FEAT_ENTRIES
 #include "store/locked_feed.h"
+#include "store/locked_people.h"
 #endif
 #include "web/web_server.h"
 
@@ -214,7 +215,8 @@ class Worker {
       return;
     }
     std::string name;
-    ApiError e = api_.me(name);
+    std::string pinned;
+    ApiError e = api_.me(name, nullptr, &pinned);
     if (!e.ok()) {
       checkAuthError(e);
       nextBootstrap_ = mono() + (e.code == "EMAIL_NOT_VERIFIED" ? 60000 : 10000);
@@ -222,6 +224,9 @@ class Worker {
     }
     self_ = name;
     lockedChat().with([&](ChatState& s) { s.self = name; });
+#if RC_FEAT_PEOPLE
+    lockedPeople().with([&](PeopleState& s) { s.pinned = pinned; });
+#endif
     loadReadMarks();
     ready_ = true;
     post(EvtType::AuthState, auth_ = 1, name);

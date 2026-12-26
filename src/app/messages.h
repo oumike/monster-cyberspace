@@ -78,6 +78,7 @@ enum class CmdType {
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
+  PinEntry,              // a = the entry to pin to my profile, "" to unpin; b = my username
   // Notes (RC_FEAT_NOTES).
   OpenNotes,             // n = 1 to append the next page
   OpenNote,              // a = id; n = revision, 0 the latest

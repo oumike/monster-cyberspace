@@ -22,7 +22,7 @@ namespace {
 constexpr int64_t kAgeRefreshMs = 60000;  // re-lay so "active 3m ago" keeps up
 
 enum class Act { Follow, Unfollow, Message, Poke, Entries, Replies, Bookmarks, Edit, Guilds, Guild,
-                 Website, Refresh };
+                 Website, Refresh, Pinned };
 
 std::string lower(std::string s) {
   for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -74,6 +74,7 @@ std::vector<Button> linksFor(const View& v) {
   std::vector<Button> out;
   if (v.loaded) {
     out.push_back({Act::Entries, "Entries"});
+    if (!v.p.pinnedPostId.empty()) out.push_back({Act::Pinned, "Pinned"});
     out.push_back({Act::Replies, "Replies"});
     if (isSelf(v.p.username)) {
       out.push_back({Act::Bookmarks, "Bookmarks"});
@@ -341,6 +342,9 @@ class ProfilePage : public Page {
         break;
       case Act::Bookmarks:
         go(PageId::Bookmarks);
+        break;
+      case Act::Pinned:
+        if (!v.p.pinnedPostId.empty()) go(PageId::Entry, v.p.pinnedPostId);
         break;
       case Act::Edit:
         go(PageId::ProfileEdit);

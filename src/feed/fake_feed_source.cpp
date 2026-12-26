@@ -545,6 +545,14 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
+    case CmdType::PinEntry:
+      lockedPeople().with([&](PeopleState& s) {
+        s.pinned = c.a;
+        if (s.loaded && s.profile.username == c.b) s.profile.pinnedPostId = c.a;
+      });
+      banner(c.a.empty() ? "Unpinned" : "Pinned to your profile", true);
+      post(EvtType::ProfileUpdated);
+      break;
     case CmdType::SaveProfile: post(EvtType::ProfileSaved, "Not in the demo", 0, false); break;
     case CmdType::OpenNotes: post(EvtType::NotesUpdated); break;  // no notes in the demo
     case CmdType::OpenNote: post(EvtType::NoteUpdated, "", 0, false); break;
@@ -1365,6 +1373,7 @@ void FakeFeedSource::openProfile(const std::string& username) {
   p.followers = int(h % 60) + (following ? 1 : 0);
   lockedPeople().with([&](PeopleState& s) {
     s.wanted = username;
+    if (username == kSelf) p.pinnedPostId = s.pinned;
     s.profile = std::move(p);
     s.loaded = true;
     s.loading = false;

@@ -11,6 +11,7 @@ struct Profile {
   std::string userId, username, displayName, bio;
   std::string guildSlug, guildIcon, guildName;  // the badge: the guild they're a member of
   std::string locationName, websiteUrl, websiteName;
+  std::string pinnedPostId;  // "" when nothing is pinned
   int serial = -1;
   int followers = -1, following = -1, publicPosts = -1;
   int64_t createdMs = -1, lastActiveMs = -1;

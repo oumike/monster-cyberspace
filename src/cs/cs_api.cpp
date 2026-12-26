@@ -178,7 +178,7 @@ bool CsApi::ensureFresh(int64_t nowMono, int64_t epochSec) {
   return refresh(t).ok();
 }
 
-ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked) {
+ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked, std::string* pinned) {
   HttpResult r;
   ApiError e = call("GET", "/v1/users/me", "", r);
   if (!e.ok()) return e;
@@ -189,6 +189,7 @@ ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked) {
   if (!u.is<const char*>()) return badBody(r.status);
   username = u.as<const char*>();
   if (blocked && !parseBlockedUsers(r.body, *blocked)) blocked->clear();
+  if (pinned) *pinned = d["data"]["pinnedPostId"] | "";
   return e;
 }
 

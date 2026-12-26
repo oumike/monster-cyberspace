@@ -14,6 +14,7 @@
 #include "feed_pages.h"
 #include "gapp.h"
 #include "store/locked_feed.h"
+#include "store/locked_people.h"
 #include "ui/feed_layout.h"
 #include "ui/widgets/input_line.h"
 #include "util/utf8.h"
@@ -408,6 +409,7 @@ class EntryPage : public Page {
       found = true;
       e.author = p->author;
       e.slug = p->slug;
+      e.guildSlug = p->guildSlug;
       e.body = p->body;
       e.deleted = p->deleted;
       e.repliesDisabled = p->repliesDisabled;
@@ -442,6 +444,13 @@ class EntryPage : public Page {
       items.push_back({"Attendees (" + std::to_string(attendance.count) + ")", [this] {
                          attendeesAsked_ = true;
                          feedSource().command(Command{CmdType::OpenAttendees, postId_});
+                       }});
+    }
+    if (isSelf(e.author) && !e.deleted && e.guildSlug.empty()) {
+      const bool pinned = lockedPeople().with([&](PeopleState& s) { return s.pinned == postId_; });
+      items.push_back({pinned ? "Unpin from profile" : "Pin to profile", [this, pinned] {
+                         feedSource().command(
+                             Command{CmdType::PinEntry, pinned ? std::string() : postId_, app().user});
                        }});
     }
     items.push_back({"Show link", [url] { openLinkAsk(url); }});

@@ -81,6 +81,7 @@ FeedListScreen followingPosts{FeedListScreen::Kind::Following};
 #endif
 #if RC_FEAT_UNREAD
 NotificationsScreen notifications;
+NoticeScreen notice;
 #endif
 
 lvui::ScreenHost host;
@@ -165,6 +166,7 @@ Screen* lookup(Id id) {
 #endif
 #if RC_FEAT_UNREAD
     case Id::Notifications: return &notifications;
+    case Id::Notice: return &notice;
 #endif
     default: break;  // a screen not built: nothing goes there
   }

@@ -985,7 +985,7 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
   }
   NoticeView v = describeNotice(m, kPreviewCodePoints);
   if (v.open == NoticeOpen::None) return;
-  if (!social && m.type != "guild_new_thread" && !isEventNotice(m.type) && m.targetId == openPostId()) {
+  if (v.open == NoticeOpen::Entry && !social && m.type != "guild_new_thread" && !isEventNotice(m.type) && m.targetId == openPostId()) {
     // The entry is on screen: refresh its replies instead of alerting.
     api_.markNotificationRead(m.id);
     fetchNewReplies(m.targetId);
@@ -1002,6 +1002,7 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
       if (n.id == m.id) return false;
     FeedNotice n{m.id, v.open == NoticeOpen::Entry ? m.targetId : std::string(), v.text, m.at};
     n.user = v.user;
+    n.account = v.open == NoticeOpen::Text;
     n.social = social;
     s.notices.push_back(std::move(n));
     if (s.notices.size() > kMaxNotices) s.notices.erase(s.notices.begin());
@@ -1009,7 +1010,9 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
   });
   if (filtered) seenSocial_.erase(m.id);
   if (added) {
-    Event ev{EvtType::FeedAlert, v.text, buzzer ? 1 : 0};
+    std::string text = v.text;
+    if (v.open == NoticeOpen::Text) truncateCodePoints(text, kPreviewCodePoints);
+    Event ev{EvtType::FeedAlert, text, buzzer ? 1 : 0};
     ev.at = m.at;
     postEvent(std::move(ev));
   }

@@ -83,6 +83,7 @@ enum class Id {
   Profile,
   UserPosts,
   Notifications,  // the Unread screen
+  Notice,         // Unread: a notice about your account; arg = its text
   Topics,         // every topic, from the Feed's commands
   Topic,          // a topic's entries; arg = its name
   Jukebox,        // entries with a song, from the Feed's commands; arg = genre, "" for all

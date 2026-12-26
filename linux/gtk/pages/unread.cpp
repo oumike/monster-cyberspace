@@ -28,6 +28,7 @@ const char* kindName(UnreadKind k) {
     case UnreadKind::Mention: return "Mention";
     case UnreadKind::Feed: return "Feed";
     case UnreadKind::People: return "People";
+    case UnreadKind::Account: return "Account";
   }
   return "";
 }
@@ -49,7 +50,9 @@ std::vector<UnreadItem> gather() {
 #if RC_FEAT_ENTRIES
   lockedFeed().with([&](FeedState& s) {
     for (auto it = s.notices.rbegin(); it != s.notices.rend(); ++it)
-      if (!it->user.empty())
+      if (it->account)
+        feed.push_back(UnreadItem{UnreadKind::Account, it->id, it->text, it->at, 1});
+      else if (!it->user.empty())
         feed.push_back(UnreadItem{UnreadKind::People, it->user + '\n' + it->id, it->text, it->at, 1});
       else
         feed.push_back(UnreadItem{UnreadKind::Feed, it->postId + '\n' + it->id, it->text, it->at, 1});
@@ -84,6 +87,12 @@ void openItem(const UnreadItem& it) {
       go(PageId::Entry, it.target.substr(0, nl), nl == std::string::npos ? "" : it.target.substr(nl + 1));
       break;
     }
+    case UnreadKind::Account:
+#if RC_FEAT_ENTRIES
+      feedSource().command(Command{CmdType::MarkNoticeRead, it.target});
+#endif
+      info("Notice", it.text);
+      break;
     case UnreadKind::People: {
       // Read once opened, as an entry's notice is when Entry opens it.
       const size_t nl = it.target.find('\n');

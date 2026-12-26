@@ -1306,11 +1306,13 @@ void FakeFeedSource::notice() {
   };
   const std::string postId = "p01";
   std::string who, text, noticeId;
+  bool first = false;
   {
     std::lock_guard<std::mutex> g(mu_);
     Entry* e = findEntry(postId);
     if (!e || e->deleted) return;
     int k = noticeN_++;
+    first = k == 0;
     who = kNicks[(k * 4 + 1) % 11];
     text = lines[k % 4];
     Reply r;
@@ -1332,6 +1334,11 @@ void FakeFeedSource::notice() {
   std::string alert = "@" + who + " replied: " + preview;
   lockedFeed().with([&](FeedState& s) {
     s.notices.push_back(FeedNotice{noticeId, postId, alert, epochMs()});
+    if (first) {
+      FeedNotice gift{noticeId + "-you", "", "You're a supporter now: thanks for keeping the lights on", epochMs()};
+      gift.account = true;
+      s.notices.push_back(std::move(gift));
+    }
     if (s.notices.size() > kMaxNotices) s.notices.erase(s.notices.begin());
   });
   // The UI decides on the beep with its buzzer setting.

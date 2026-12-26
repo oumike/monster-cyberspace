@@ -826,6 +826,26 @@ class NotificationsScreen : public Screen {
   };
   lvui::TreeViews<Views> v_;
 };
+
+// Unread → a notice about your account: its whole text.
+class NoticeScreen : public Screen {
+ public:
+  void enter(const std::string& text) override { text_ = text; }
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+
+ private:
+  void sync();
+  std::string text_;
+  struct Views {
+    SyncGate<> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
 #endif
 
 // Settings → About: who made Monster, and the website with its QR code

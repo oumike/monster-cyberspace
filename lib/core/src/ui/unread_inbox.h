@@ -9,12 +9,13 @@
 namespace rc {
 
 // One row of the Unread screen: an unread C-Mail conversation, cIRC mention,
-// Feed/guild notice, or a follower or poke (People, which opens the profile).
-enum class UnreadKind : uint8_t { Cmail, Mention, Feed, People };
+// Feed/guild notice, a follower or poke (People, which opens the profile), or a
+// notice about your account (Account, which shows its text).
+enum class UnreadKind : uint8_t { Cmail, Mention, Feed, People, Account };
 
 struct UnreadItem {
   UnreadKind kind = UnreadKind::Cmail;
-  std::string target;  // conversation id | room slug | "postId\nnoticeId" | "user\nnoticeId"
+  std::string target;  // conversation id | room slug | "postId\nnoticeId" | "user\nnoticeId" | the notice id
   std::string text;    // the display line
   int64_t at = 0;      // epoch ms; 0 = unknown
   int count = 1;       // C-Mail: the conversation's unread messages (shown on its row)

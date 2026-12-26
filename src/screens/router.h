@@ -83,8 +83,10 @@ enum class Id {
   Profile,
   UserPosts,
   Notifications,  // the Unread screen
+  Notice,         // Unread: a notice about your account; arg = its text
   Topics,         // every topic, from the Feed's commands
   Topic,          // a topic's entries; arg = its name
+  Jukebox,        // entries with a song, from the Feed's commands; arg = genre, "" for all
   Following,      // entries by people I follow (Home)
   UserReplies,    // a user's replies; arg = username
   UserGuilds,     // the guilds a user is in; arg = username
@@ -98,6 +100,7 @@ enum class Id {
   Search,         // search people, entries and replies (Home)
   SearchList,     // one group of the last search, paged; arg = its type
   WebConfig,      // web config's switch and page password (RC_WEB_OPT_IN)
+  Account,        // Settings → Account
   About,          // Settings → About
   Signup,         // Log in → No account? Sign up
 };

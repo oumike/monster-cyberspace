@@ -239,6 +239,7 @@ class FakeFeedSource : public FeedSource {
   void openFollowingPosts();
   void openTopics();
   void openTopic(const std::string& name);
+  void openJukebox(const std::string& genre);
 #if RC_FEAT_PROGRAMS
   void openPrograms();
   void openProgram(const std::string& id, int release);
@@ -334,6 +335,11 @@ void FakeFeedSource::seed() {
     if (n == 3) e.contentWarning = "spiders";
     if (n == 5) e.nsfw = true;
     if (n == 4) e.attachments = {"[img]", "[song] Boards of Canada \xE2\x80\x93 Roygbiv"};
+    if (n == 4) e.song = Song{"Boards of Canada", "Roygbiv", "ambient", "https://youtu.be/demo-one"};
+    if (n == 6) {
+      e.attachments = {"[song] Kraftwerk \xE2\x80\x93 Computer World"};
+      e.song = Song{"Kraftwerk", "Computer World", "electronic", "https://youtu.be/demo-two"};
+    }
     if (n == 7) {
       e.title = "a week on a handheld";
       e.body = longMarkdown();
@@ -542,9 +548,23 @@ void FakeFeedSource::command(const Command& c) {
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openUserPosts(c.a);
       break;
+    case CmdType::OpenJukebox:
+      if (c.n == 1) post(EvtType::SideListUpdated);  // one page
+      else openJukebox(c.a);
+      break;
     case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
+    case CmdType::OpenAccount: post(EvtType::AccountLoaded); break;  // everything on
+    case CmdType::SaveAccount: post(EvtType::AccountSaved, "Not in the demo", 0, false); break;
+    case CmdType::PinEntry:
+      lockedPeople().with([&](PeopleState& s) {
+        s.pinned = c.a;
+        if (s.loaded && s.profile.username == c.b) s.profile.pinnedPostId = c.a;
+      });
+      banner(c.a.empty() ? "Unpinned" : "Pinned to your profile", true);
+      post(EvtType::ProfileUpdated);
+      break;
     case CmdType::SaveProfile: post(EvtType::ProfileSaved, "Not in the demo", 0, false); break;
     case CmdType::OpenNotes: post(EvtType::NotesUpdated); break;  // no notes in the demo
     case CmdType::OpenNote: post(EvtType::NoteUpdated, "", 0, false); break;
@@ -672,6 +692,7 @@ void FakeFeedSource::postEntry(const Command& c) {
     d.cw = doc["contentWarning"] | "";
     d.isPublic = doc["isPublic"] | false;
     d.nsfw = doc["isNSFW"] | false;
+    d.noReplies = doc["repliesDisabled"] | false;
     for (JsonVariantConst t : doc["topics"].as<JsonArrayConst>()) {
       if (!d.topics.empty()) d.topics += ",";
       d.topics += t.as<const char*>() ? t.as<const char*>() : "";
@@ -699,6 +720,7 @@ void FakeFeedSource::postEntry(const Command& c) {
     e.topics = splitTopics(d.topics);
     e.isPublic = d.isPublic;
     e.nsfw = d.nsfw;
+    e.repliesDisabled = d.noReplies;
     e.createdMs = epochMs();
     if (doc["event"].is<JsonObjectConst>()) {
       why = applyEvent(doc["event"], e, e.createdMs);
@@ -1284,11 +1306,13 @@ void FakeFeedSource::notice() {
   };
   const std::string postId = "p01";
   std::string who, text, noticeId;
+  bool first = false;
   {
     std::lock_guard<std::mutex> g(mu_);
     Entry* e = findEntry(postId);
     if (!e || e->deleted) return;
     int k = noticeN_++;
+    first = k == 0;
     who = kNicks[(k * 4 + 1) % 11];
     text = lines[k % 4];
     Reply r;
@@ -1310,6 +1334,11 @@ void FakeFeedSource::notice() {
   std::string alert = "@" + who + " replied: " + preview;
   lockedFeed().with([&](FeedState& s) {
     s.notices.push_back(FeedNotice{noticeId, postId, alert, epochMs()});
+    if (first) {
+      FeedNotice gift{noticeId + "-you", "", "You're a supporter now: thanks for keeping the lights on", epochMs()};
+      gift.account = true;
+      s.notices.push_back(std::move(gift));
+    }
     if (s.notices.size() > kMaxNotices) s.notices.erase(s.notices.begin());
   });
   // The UI decides on the beep with its buzzer setting.
@@ -1363,6 +1392,7 @@ void FakeFeedSource::openProfile(const std::string& username) {
   p.followers = int(h % 60) + (following ? 1 : 0);
   lockedPeople().with([&](PeopleState& s) {
     s.wanted = username;
+    if (username == kSelf) p.pinnedPostId = s.pinned;
     s.profile = std::move(p);
     s.loaded = true;
     s.loading = false;
@@ -1460,6 +1490,20 @@ void FakeFeedSource::openTopics() {
     s.topicsLoaded = true;
   });
   post(EvtType::TopicsUpdated);
+}
+
+void FakeFeedSource::openJukebox(const std::string& genre) {
+  std::vector<Entry> entries;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const Entry& e : entries_)
+      if (!e.song.src.empty() && (genre.empty() || e.song.genre == genre)) entries.push_back(e);
+  }
+  lockedFeed().with([&](FeedState& s) {
+    s.store.setSideList(std::move(entries), "", false);
+    s.loading = false;
+  });
+  post(EvtType::SideListUpdated);
 }
 
 void FakeFeedSource::openTopic(const std::string& name) {

@@ -28,7 +28,7 @@ constexpr int64_t kAgeRefreshMs = 60000;  // re-lay so "active 3m ago" keeps up
 
 enum ProfileAct {
   kFollow, kUnfollow, kMessage, kPoke, kEntries, kBookmarks, kGuild, kWebsite, kRefresh,
-  kReplies, kGuilds, kEdit
+  kReplies, kGuilds, kEdit, kPinned
 };
 
 std::string lower(std::string s) {
@@ -204,6 +204,7 @@ void ProfileScreen::buildLinks() {
   if (v.loaded) {
     add(kEntries, U"Entries");
 #if RC_FEAT_ENTRIES
+    if (!v.p.pinnedPostId.empty()) add(kPinned, U"Pinned");
     add(kReplies, U"Replies");
 #endif
     if (isSelf(v.p.username)) {
@@ -336,6 +337,9 @@ void ProfileScreen::doAct(int act) {
       break;
     case kGuilds:
       router::go(router::Id::UserGuilds, user_);
+      break;
+    case kPinned:
+      if (!v.p.pinnedPostId.empty()) router::go(router::Id::Entry, v.p.pinnedPostId);
       break;
     case kEdit:
       router::go(router::Id::ProfileEdit);

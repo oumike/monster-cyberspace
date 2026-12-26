@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <unity.h>
 
+#include <algorithm>
 #include <cstdlib>
+#include <set>
 #include <string>
 
 #include "cs/api_parse.h"
@@ -83,7 +85,7 @@ void test_nothing_to_open_is_dropped() {
   // No sender, or the system: no profile to open.
   TEST_ASSERT_TRUE(describeNotice(notice("new_follower", "", ""), 80).open == NoticeOpen::None);
   TEST_ASSERT_TRUE(describeNotice(notice("poke", "system", ""), 80).open == NoticeOpen::None);
-  TEST_ASSERT_TRUE(describeNotice(notice("system_ban", "", ""), 80).open == NoticeOpen::None);
+  TEST_ASSERT_TRUE(describeNotice(notice("unfollowed", "", ""), 80).open == NoticeOpen::None);
 }
 
 void test_event_notices_open_the_entry() {
@@ -124,13 +126,48 @@ void test_social_types() {
 void test_filter_picks_the_types_asked_for() {
   const std::string mentions = noticeTypes(UnreadFilter::Mentions);
   const std::string all = noticeTypes(UnreadFilter::All);
+  const std::string account =
+      "rate_limit_warning,system_ban,system_ban_lifted,gift_received,supporter_granted,supporter_removed,"
+      "moderator_granted,moderator_removed,edit_access_granted,edit_access_removed,api_access_granted,"
+      "api_access_removed,image_permission_granted,image_permission_removed";
   TEST_ASSERT_EQUAL_STRING(
-      "chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread,"
-      "event_starting,event_rescheduled,event_cancelled",
+      ("chat_mention,reply,thread_reply,post_mention,reply_mention,post_cooldown,guild_new_thread,"
+       "event_starting,event_rescheduled,event_cancelled," + account).c_str(),
       mentions.c_str());
   TEST_ASSERT_EQUAL_STRING(
       (mentions + ",new_follower,poke,bookmark,new_post_following,new_post_friend,event_attending").c_str(),
-                           all.c_str());
+      all.c_str());
+  // The API takes at most 30 distinct types in one filter.
+  std::set<std::string> types;
+  for (size_t i = 0; i <= all.size();) {
+    const size_t c = std::min(all.find(',', i), all.size());
+    TEST_ASSERT_TRUE(types.insert(all.substr(i, c - i)).second);
+    i = c + 1;
+  }
+  TEST_ASSERT_EQUAL(30, int(types.size()));
+}
+
+void test_account_notices_show_their_text() {
+  for (const char* t :
+       {"rate_limit_warning", "system_ban", "system_ban_lifted", "supporter_granted", "supporter_removed",
+        "moderator_granted", "moderator_removed", "edit_access_granted", "edit_access_removed",
+        "api_access_granted", "api_access_removed", "image_permission_granted", "image_permission_removed"}) {
+    TEST_ASSERT_TRUE(isAccountNotice(t));
+    TEST_ASSERT_FALSE(isSocialNotice(t));
+    Mention m = notice(t, "", "");
+    NoticeView v = describeNotice(m, 10);
+    TEST_ASSERT_TRUE_MESSAGE(v.open == NoticeOpen::Text, t);
+    TEST_ASSERT_TRUE_MESSAGE(v.text.size() > 10, t);
+    TEST_ASSERT_TRUE(v.user.empty());
+    m.preview = "a longer reason\nthan ten";  // whole, on one line
+    TEST_ASSERT_EQUAL_STRING((v.text + ": a longer reason than ten").c_str(), describeNotice(m, 10).text.c_str());
+  }
+  NoticeView v = describeNotice(notice("gift_received", "rain", ""), 80);
+  TEST_ASSERT_TRUE(v.open == NoticeOpen::Text);
+  TEST_ASSERT_EQUAL_STRING("@rain sent you a gift", v.text.c_str());
+  TEST_ASSERT_EQUAL_STRING("You got a gift", describeNotice(notice("gift_received", "", ""), 80).text.c_str());
+  TEST_ASSERT_FALSE(isAccountNotice("reply"));
+  TEST_ASSERT_TRUE(describeNotice(notice("hacker_granted", "x", ""), 80).open == NoticeOpen::None);
 }
 
 void test_filter_names() {
@@ -160,6 +197,7 @@ int main(int, char**) {
   RUN_TEST(test_event_notices_open_the_entry);
   RUN_TEST(test_social_types);
   RUN_TEST(test_filter_picks_the_types_asked_for);
+  RUN_TEST(test_account_notices_show_their_text);
   RUN_TEST(test_filter_names);
   return UNITY_END();
 }

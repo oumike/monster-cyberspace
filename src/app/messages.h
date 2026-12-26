@@ -58,6 +58,7 @@ enum class CmdType {
   OpenBookmarks,         // n = 1 to append the next page
   OpenTopics,            // every topic, most entries first
   OpenTopic,             // a = topic name; n = 1 to append the next page
+  OpenJukebox,           // entries with a song; a = genre, "" for all; n = 1 to append the next page
   // Guilds.
   OpenGuilds,            // n = 1 to append the next page
   OpenGuild,             // a = slug; loads the guild and its first threads
@@ -78,6 +79,9 @@ enum class CmdType {
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
+  OpenAccount,           // the account's switches (GET /v1/settings)
+  SaveAccount,           // a = PATCH JSON (accountPatchJson)
+  PinEntry,              // a = the entry to pin to my profile, "" to unpin; b = my username
   // Notes (RC_FEAT_NOTES).
   OpenNotes,             // n = 1 to append the next page
   OpenNote,              // a = id; n = revision, 0 the latest
@@ -149,6 +153,8 @@ enum class EvtType {
   UserRepliesUpdated,   // ok=false on a failed load
   UserGuildsUpdated,    // ok=false on a failed load
   ProfileSaved,         // ok; text = error when !ok
+  AccountLoaded,        // ok=false on a failed load
+  AccountSaved,         // ok; text = error when !ok
   // Notes.
   NotesUpdated,         // ok=false on a failed load
   NoteUpdated,          // ok=false on a failed load

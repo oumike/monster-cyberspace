@@ -64,6 +64,19 @@ void test_parse_entry_attachments_and_edit() {
   TEST_ASSERT_EQUAL_STRING("[img]", e.attachments[1].c_str());
 }
 
+void test_parse_song() {
+  Entry e;
+  TEST_ASSERT_TRUE(parseEntry("{\"data\":{\"postId\":\"p1\",\"attachments\":[{\"type\":\"image\",\"src\":\"i\"},"
+                              "{\"type\":\"audio\",\"src\":\"https://youtu.be/x\",\"artist\":\"A\",\"title\":\"T\","
+                              "\"genre\":\"ambient\"}]}}", e));
+  TEST_ASSERT_EQUAL_STRING("A", e.song.artist.c_str());
+  TEST_ASSERT_EQUAL_STRING("T", e.song.title.c_str());
+  TEST_ASSERT_EQUAL_STRING("ambient", e.song.genre.c_str());
+  TEST_ASSERT_EQUAL_STRING("https://youtu.be/x", e.song.src.c_str());
+  TEST_ASSERT_TRUE(parseEntry(fx::kEntrySparse, e));  // a reused Entry starts over
+  TEST_ASSERT_EQUAL_STRING("", e.song.src.c_str());
+}
+
 void test_parse_sparse_and_deleted() {
   Entry e;
   TEST_ASSERT_TRUE(parseEntry(fx::kEntrySparse, e));
@@ -214,6 +227,7 @@ int main(int, char**) {
   RUN_TEST(test_iso_ms);
   RUN_TEST(test_parse_feed_page);
   RUN_TEST(test_parse_entry_attachments_and_edit);
+  RUN_TEST(test_parse_song);
   RUN_TEST(test_parse_sparse_and_deleted);
   RUN_TEST(test_parse_replies_threading);
   RUN_TEST(test_parse_created_ids);

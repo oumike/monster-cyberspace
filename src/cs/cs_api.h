@@ -13,6 +13,7 @@
 #include "notes/notes.h"
 #include "programs/programs.h"
 #include "search/search.h"
+#include "people/account_settings.h"
 #include "people/profile.h"
 #include "ui/notice_text.h"
 
@@ -38,8 +39,9 @@ class CsApi {
   const ApiError& lastRefreshError() const { return refreshErr_; }
 
   // The signed-in username (GET /v1/users/me), and the usernames I blocked
-  // on the website when `blocked` is set.
-  ApiError me(std::string& username, std::vector<std::string>* blocked = nullptr);
+  // on the website and my pinned entry ("" for none) when those are set.
+  ApiError me(std::string& username, std::vector<std::string>* blocked = nullptr,
+              std::string* pinned = nullptr);
 
   // cIRC.
   ApiError rooms(std::vector<RoomInfo>&);
@@ -60,6 +62,7 @@ class CsApi {
   ApiError cmailHistory(const std::string& id, int64_t before, std::vector<CircMessage>&,
                         int64_t& cursor, int limit = 50);
   // reply: the server's answer to a command that posts nothing (/help).
+  ApiError cmailDelete(const std::string& id, const std::string& messageId);
   ApiError cmailSend(const std::string& id, const std::string& utf8, std::string& messageId,
                      std::string& reply);
   ApiError cmailRead(const std::string& id);
@@ -111,6 +114,9 @@ class CsApi {
   // Topics: GET /v1/topics (no cursor documented; at most `cap` kept) and a
   // topic's entries, by its name.
   ApiError topics(std::vector<Topic>&, size_t cap);
+  // Entries with a song, all or one genre's ("" = all).
+  ApiError jukebox(const std::string& genre, const std::string& cursor, int limit,
+                   std::vector<Entry>&, std::string& next);
   ApiError topicPosts(const std::string& name, const std::string& cursor, int limit,
                       std::vector<Entry>&, std::string& next);
 
@@ -145,6 +151,9 @@ class CsApi {
   ApiError userGuilds(const std::string& username, std::vector<UserGuild>&);
   // PATCH /v1/users/me with a profilePatchJson body.
   ApiError updateProfile(const std::string& json);
+  ApiError accountSettings(AccountSettings& out);
+  // PATCH /v1/settings with an accountPatchJson body.
+  ApiError updateSettings(const std::string& json);
 
 #if RC_FEAT_NOTES
   // Notes (private, with revisions). revision 0 = the latest.
@@ -194,9 +203,9 @@ class CsApi {
   int64_t refreshDue_ = 0;
   ApiError refreshErr_{200, "", ""};
   RateLimiter sendL_, presenceL_, deleteL_, flagL_, readL_, resendL_;
-  RateLimiter cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
+  RateLimiter cmailDeleteL_, cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
   RateLimiter entryL_, replyL_, bookmarkL_, watchL_, attendL_, membershipL_;
-  RateLimiter followL_, unfollowL_, pokeL_, profileL_, editL_;
+  RateLimiter followL_, unfollowL_, pokeL_, profileL_, settingsL_, editL_;
 #if RC_FEAT_NOTES
   RateLimiter noteL_;
 #endif

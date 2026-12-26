@@ -56,6 +56,7 @@ CsApi::CsApi(HttpsClient& h)
       flagL_(makeFlagLimiter()),
       readL_(makeMarkReadLimiter()),
       resendL_({{1, 60000}, {5, 3600000}}),
+      cmailDeleteL_(makeDeleteLimiter()),
       cmailSendL_(makeCmailSendLimiter()),
       startL_(makeStartConversationLimiter()),
       cmailReadL_(makeMarkReadLimiter()),
@@ -71,6 +72,7 @@ CsApi::CsApi(HttpsClient& h)
       unfollowL_(makeFollowLimiter()),
       pokeL_(makePokeLimiter()),
       profileL_(makeProfileLimiter()),
+      settingsL_(makeSettingsLimiter()),
       editL_(makeEditLimiter())
 #if RC_FEAT_NOTES
       ,
@@ -177,7 +179,7 @@ bool CsApi::ensureFresh(int64_t nowMono, int64_t epochSec) {
   return refresh(t).ok();
 }
 
-ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked) {
+ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked, std::string* pinned) {
   HttpResult r;
   ApiError e = call("GET", "/v1/users/me", "", r);
   if (!e.ok()) return e;
@@ -188,6 +190,7 @@ ApiError CsApi::me(std::string& username, std::vector<std::string>* blocked) {
   if (!u.is<const char*>()) return badBody(r.status);
   username = u.as<const char*>();
   if (blocked && !parseBlockedUsers(r.body, *blocked)) blocked->clear();
+  if (pinned) *pinned = d["data"]["pinnedPostId"] | "";
   return e;
 }
 
@@ -312,6 +315,13 @@ ApiError CsApi::cmailSend(const std::string& id, const std::string& utf8, std::s
   ApiError e = call("POST", "/v1/cmail/" + enc(id), json(d), r);
   if (e.ok()) parseSendResult(r.body, messageId, reply);
   return e;
+}
+
+ApiError CsApi::cmailDelete(const std::string& id, const std::string& messageId) {
+  ApiError l = limited(cmailDeleteL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call("DELETE", "/v1/cmail/" + enc(id) + "/messages/" + enc(messageId), "", r);
 }
 
 ApiError CsApi::cmailRead(const std::string& id) {
@@ -555,6 +565,16 @@ ApiError CsApi::topics(std::vector<Topic>& out, size_t cap) {
   return e;
 }
 
+ApiError CsApi::jukebox(const std::string& genre, const std::string& cursor, int limit,
+                        std::vector<Entry>& out, std::string& next) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/posts" + pageQuery(limit, cursor) +
+                               (genre.empty() ? std::string("&audio=1") : "&genre=" + enc(genre)),
+                    "", r);
+  if (e.ok() && !parseFeedPage(r.body, out, next)) return badBody(r.status);
+  return e;
+}
+
 ApiError CsApi::topicPosts(const std::string& name, const std::string& cursor, int limit,
                            std::vector<Entry>& out, std::string& next) {
   HttpResult r;
@@ -727,6 +747,20 @@ ApiError CsApi::updateProfile(const std::string& json) {
   if (!l.ok()) return l;
   HttpResult r;
   return call("PATCH", "/v1/users/me", json, r);
+}
+
+ApiError CsApi::accountSettings(AccountSettings& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/settings", "", r);
+  if (e.ok() && !parseAccountSettings(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::updateSettings(const std::string& json) {
+  ApiError l = limited(settingsL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call("PATCH", "/v1/settings", json, r);
 }
 
 #if RC_FEAT_NOTES

@@ -11,8 +11,11 @@
 
 #include "app/queues.h"
 #include "feed/markdown_text.h"
+#include "people/people_parse.h"
+#include "people/profile_edit.h"
 #include "store/locked_feed.h"
 #include "store/locked_people.h"
+#include "ui/nick_color.h"
 
 namespace rc {
 
@@ -60,6 +63,9 @@ bool PeopleWorker::isPeopleCommand(CmdType t) {
     case CmdType::OpenUserReplies:
     case CmdType::OpenUserGuilds:
     case CmdType::SaveProfile:
+    case CmdType::PinEntry:
+    case CmdType::OpenAccount:
+    case CmdType::SaveAccount:
       return true;
     default:
       return false;
@@ -77,6 +83,9 @@ void PeopleWorker::handle(const Command& c) {
     case CmdType::OpenUserReplies: openUserReplies(c.a, c.n == 1); break;
     case CmdType::OpenUserGuilds: openUserGuilds(c.a); break;
     case CmdType::SaveProfile: saveProfile(c); break;
+    case CmdType::PinEntry: pinEntry(c); break;
+    case CmdType::OpenAccount: openAccount(); break;
+    case CmdType::SaveAccount: saveAccount(c); break;
     default: break;
   }
 }
@@ -102,12 +111,16 @@ void PeopleWorker::openProfile(const std::string& username) {
   // Blocks change on the website; read them again with each profile.
   std::string self;
   std::vector<std::string> blocked;
-  bool haveBlocked = api_.me(self, &blocked).ok();
+  std::string pinned;
+  bool haveBlocked = api_.me(self, &blocked, &pinned).ok();
   bool needFollows = lockedPeople().with(
       [](PeopleState& s) { return !s.follows.loaded() || !s.follows.cursor().empty(); });
   if (needFollows) loadFollowing();
   lockedPeople().with([&](PeopleState& s) {
-    if (haveBlocked) s.blocked = std::move(blocked);
+    if (haveBlocked) {
+      s.blocked = std::move(blocked);
+      s.pinned = pinned;
+    }
     if (s.wanted == username) {
       s.profile = std::move(p);
       s.loaded = true;
@@ -362,6 +375,44 @@ void PeopleWorker::saveProfile(const Command& c) {
   }
   post(EvtType::ProfileSaved);
   openProfile(c.b);
+}
+
+void PeopleWorker::openAccount() {
+  AccountSettings got;
+  ApiError e = api_.accountSettings(got);
+  if (!e.ok()) {
+    banner(errorText(e));
+    post(EvtType::AccountLoaded, "", 0, false);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) { s.account = std::move(got); });
+  post(EvtType::AccountLoaded);
+}
+
+void PeopleWorker::saveAccount(const Command& c) {
+  ApiError e = api_.updateSettings(c.a);
+  if (e.ok()) return post(EvtType::AccountSaved);
+  post(EvtType::AccountSaved,
+       e.http == 429 && e.code != "LOCAL_RATE_LIMIT"
+           ? std::string("Settings can be saved 2 times a minute, 15 a day")
+           : errorText(e),
+       e.http, false);
+}
+
+void PeopleWorker::pinEntry(const Command& c) {
+  ApiError e = api_.updateProfile(pinJson(c.a));
+  if (!e.ok()) {
+    banner(e.http == 429 && e.code != "LOCAL_RATE_LIMIT"
+               ? std::string("Profile can be saved 2 times a minute, 15 a day")
+               : errorText(e));
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) {
+    s.pinned = c.a;
+    if (s.loaded && sameUsername(s.profile.username, c.b)) s.profile.pinnedPostId = c.a;
+  });
+  post(EvtType::Banner, c.a.empty() ? "Unpinned" : "Pinned to your profile");
+  post(EvtType::ProfileUpdated);
 }
 
 }  // namespace rc

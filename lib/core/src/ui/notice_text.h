@@ -11,7 +11,7 @@
 namespace rc {
 
 // What Select does with a Feed notice on the Unread screen.
-enum class NoticeOpen : uint8_t { None, Entry, Profile };
+enum class NoticeOpen : uint8_t { None, Entry, Profile, Text };
 
 struct NoticeView {
   NoticeOpen open = NoticeOpen::None;  // None: nothing to list
@@ -33,10 +33,15 @@ bool isSocialNotice(std::string_view type);
 // an entry's event, not its replies.
 bool isEventNotice(std::string_view type);
 
+// About your own account (a restriction, a gift, a role or permission): the
+// row shows its whole text on a screen of its own, whichever the filter.
+bool isAccountNotice(std::string_view type);
+
 // Which notifications the Unread screen, Home count and light take.
 enum class UnreadFilter : uint8_t { All = 0, Mentions = 1 };
 // GET /v1/notifications?type=: replies, mentions, guild threads and the
-// events you attend, plus the social types for All.
+// events you attend and your account, plus the social types for All. The API
+// takes at most 30 types; All has 30.
 const char* noticeTypes(UnreadFilter f);
 UnreadFilter nextUnreadFilter(UnreadFilter f);      // wraps round
 UnreadFilter unreadFilterFromIndex(int i);          // out of range is All

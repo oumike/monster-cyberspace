@@ -26,6 +26,7 @@ const char* tag(UnreadKind k) {
     case UnreadKind::Mention: return "irc   ";
     case UnreadKind::Feed: return "feed  ";
     case UnreadKind::People: return "people";
+    case UnreadKind::Account: return "you   ";
   }
   return "";
 }
@@ -36,6 +37,7 @@ const char* kindName(UnreadKind k) {
     case UnreadKind::Mention: return "Mention";
     case UnreadKind::Feed: return "Feed";
     case UnreadKind::People: return "People";
+    case UnreadKind::Account: return "Account";
   }
   return "";
 }
@@ -58,7 +60,9 @@ std::vector<UnreadItem> gatherUnread() {
     mentions.push_back(UnreadItem{UnreadKind::Mention, it->slug, it->text, it->at, 1});
   lockedFeed().with([&](FeedState& s) {
     for (auto it = s.notices.rbegin(); it != s.notices.rend(); ++it)
-      if (!it->user.empty())
+      if (it->account)
+        feed.push_back(UnreadItem{UnreadKind::Account, it->id, it->text, it->at, 1});
+      else if (!it->user.empty())
         feed.push_back(UnreadItem{UnreadKind::People, it->user + '\n' + it->id, it->text, it->at, 1});
       else
         feed.push_back(UnreadItem{UnreadKind::Feed, it->postId + '\n' + it->id, it->text, it->at, 1});
@@ -104,6 +108,10 @@ void openUnread(const UnreadItem& it, router::Id from) {
     }
     case UnreadKind::Feed:
       router::goFrom(from, Id::Entry, it.target);
+      break;
+    case UnreadKind::Account:
+      feedSource().command(Command{CmdType::MarkNoticeRead, it.target});
+      router::goFrom(from, Id::Notice, it.text);
       break;
     case UnreadKind::People: {
       // Read once opened, as an entry's notice is when Entry opens it.

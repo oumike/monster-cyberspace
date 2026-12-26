@@ -39,6 +39,7 @@
 #include "ui/widgets/slider.h"
 #include "ui/widgets/text_view.h"
 #if RC_FEAT_PEOPLE
+#include "people/account_settings.h"
 #include "people/profile_edit.h"
 #endif
 #if RC_FEAT_NOTES
@@ -470,7 +471,7 @@ class CmailListScreen : public Screen {
 // and the entries of people I follow (Home's Following).
 class FeedListScreen : public Screen {
  public:
-  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following };
+  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox };
   explicit FeedListScreen(Kind kind) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override;
@@ -511,10 +512,11 @@ class FeedListScreen : public Screen {
   bool confirm_ = false;       // box_ holds a membership confirm
   CmdType pending_ = CmdType::OpenGuilds;  // the command that confirm sends
   std::vector<int> acts_;      // the palette's items, as PaletteItem values
-  std::string slug_;           // Guild: the open guild; User: the username; Topic: its name
+  std::string slug_;           // Guild: the open guild; User: the username; Topic: its name; Jukebox: the genre or ""
   GuildInfoView info_;
   std::vector<std::string> ids_;
   std::vector<std::string> replyIds_;  // Bookmarks: the bookmarked reply per row, or ""
+  std::vector<std::string> genres_;    // Jukebox: the song's genre per row, or ""
   std::string selId_;      // the selected entry, kept across updates
   bool empty_ = true;      // the feed holds no entries (its New entry row aside)
   bool composeRow_ = false;  // the first row composes (Feed: New entry; Guild: New thread)
@@ -824,6 +826,26 @@ class NotificationsScreen : public Screen {
   };
   lvui::TreeViews<Views> v_;
 };
+
+// Unread → a notice about your account: its whole text.
+class NoticeScreen : public Screen {
+ public:
+  void enter(const std::string& text) override { text_ = text; }
+  void onKey(const KeyEvent&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+
+ private:
+  void sync();
+  std::string text_;
+  struct Views {
+    SyncGate<> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
 #endif
 
 // Settings → About: who made Monster, and the website with its QR code
@@ -951,6 +973,42 @@ class ProfileEditScreen : public Screen {
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::InputField fieldViews_[kFields];
+    lvui::MenuOverlay menuView_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
+#endif
+
+#if RC_FEAT_PEOPLE
+// Settings → Account: the account's switches on cyberspace.online. Loaded on
+// opening; changes stay here until Save sends them.
+class AccountScreen : public Screen {
+ public:
+  void enter(const std::string&) override;
+  void onKey(const KeyEvent&) override;
+  void onEvent(const Event&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+  void closeOverlays() override { box_.close(); }
+
+ private:
+  void load();
+  void rebuild();
+  void save();
+  void cancel();  // not leave(): that is the router's hook
+  bool changed() const { return !accountPatchJson(before_, now_).empty(); }
+  void sync();
+  AccountSettings before_, now_;
+  ListView list_;
+  Overlay box_;  // "Discard changes?"
+  bool loaded_ = false, failed_ = false, busy_ = false;
+  struct Views {
+    SyncGate<1> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::ListBox listView_;
+    SideNavHost navView_;
     lvui::MenuOverlay menuView_;
     lvui::HintBar hint_;
   };

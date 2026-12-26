@@ -108,6 +108,26 @@ FeedRow layoutFeedRow(const Entry& e, bool bookmarked, int64_t nowMs, int cols, 
   return r;
 }
 
+FeedRow layoutSongRow(const Entry& e, int64_t nowMs, int cols, const Theme& t, int headCols) {
+  if (e.song.src.empty() && !e.deleted) return layoutFeedRow(e, false, nowMs, cols, t, headCols);
+  FeedRow r;
+  r.line2 = utf8ToU32(e.author) + kSep + utf8ToU32(relativeAge(e.createdMs, nowMs)) + kSep + U"\u21a9" +
+            utf8ToU32(std::to_string(e.replies));
+  if (e.deleted) {
+    r.line1 = U"[deleted]";
+  } else if (hiddenByWarning(e)) {
+    r.line1 = warningText(e);
+  } else {
+    r.line1 = utf8ToU32(e.song.artist) + U" \u2013 " + utf8ToU32(e.song.title);
+    if (!e.song.genre.empty()) r.line2 = utf8ToU32(e.song.genre) + kSep + r.line2;
+  }
+  r.line1 = cut(r.line1, headCols < 0 ? cols : headCols);
+  r.line2 = cut(r.line2, cols);
+  r.fg1 = t.fg;
+  r.fg2 = t.dim;
+  return r;
+}
+
 std::vector<DisplayLine> layoutEntry(const Entry& e, const std::deque<Reply>& replies,
                                      const EntryLayoutOptions& o) {
   const Theme& th = o.theme ? *o.theme : defaultTheme();

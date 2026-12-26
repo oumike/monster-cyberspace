@@ -35,6 +35,7 @@
 #include "store/settings.h"
 #if RC_FEAT_ENTRIES
 #include "store/locked_feed.h"
+#include "store/locked_people.h"
 #endif
 #include "web/web_server.h"
 
@@ -214,7 +215,8 @@ class Worker {
       return;
     }
     std::string name;
-    ApiError e = api_.me(name);
+    std::string pinned;
+    ApiError e = api_.me(name, nullptr, &pinned);
     if (!e.ok()) {
       checkAuthError(e);
       nextBootstrap_ = mono() + (e.code == "EMAIL_NOT_VERIFIED" ? 60000 : 10000);
@@ -222,6 +224,9 @@ class Worker {
     }
     self_ = name;
     lockedChat().with([&](ChatState& s) { s.self = name; });
+#if RC_FEAT_PEOPLE
+    lockedPeople().with([&](PeopleState& s) { s.pinned = pinned; });
+#endif
     loadReadMarks();
     ready_ = true;
     post(EvtType::AuthState, auth_ = 1, name);
@@ -807,7 +812,8 @@ class Worker {
       post(EvtType::FeedUpdated);
     if (c.type == CmdType::OpenTopics) post(EvtType::TopicsUpdated, 0, "", false);
     if (c.type == CmdType::OpenWatched || c.type == CmdType::OpenBookmarks ||
-        c.type == CmdType::OpenTopic || c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
+        c.type == CmdType::OpenTopic || c.type == CmdType::OpenJukebox ||
+        c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenGuilds) post(EvtType::GuildsUpdated, 0, "", false);
     if (c.type == CmdType::OpenMembers) post(EvtType::MembersUpdated, 0, "", false);
@@ -826,6 +832,8 @@ class Worker {
     if (c.type == CmdType::OpenUserReplies) post(EvtType::UserRepliesUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserGuilds) post(EvtType::UserGuildsUpdated, 0, "", false);
     if (c.type == CmdType::SaveProfile) post(EvtType::ProfileSaved, 0, why, false);
+    if (c.type == CmdType::OpenAccount) post(EvtType::AccountLoaded, 0, "", false);
+    if (c.type == CmdType::SaveAccount) post(EvtType::AccountSaved, 0, why, false);
     if (c.type == CmdType::OpenNotes) post(EvtType::NotesUpdated, 0, "", false);
     if (c.type == CmdType::OpenNote) post(EvtType::NoteUpdated, 0, "", false);
     if (c.type == CmdType::OpenNoteHistory) post(EvtType::NoteHistoryUpdated, 0, "", false);
@@ -948,13 +956,12 @@ class Worker {
         loadOlder();
         break;
       case CmdType::Delete: {
-        if (dm_) break;  // C-Mail has no delete
-        ApiError e = api_.deleteMessage(roomKey(room_), c.a);
+        ApiError e = dm_ ? api_.cmailDelete(room_, c.a) : api_.deleteMessage(roomKey(room_), c.a);
         if (!e.ok()) banner(e.message, false);
         break;
       }
       case CmdType::Flag: {
-        if (dm_) break;  // nor report
+        if (dm_) break;  // C-Mail has no report
         ApiError e = api_.flag(roomKey(room_), c.a, c.b);
         banner(e.ok() ? "Reported" : e.message, e.ok());
         break;

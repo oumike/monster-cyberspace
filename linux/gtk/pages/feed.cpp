@@ -23,12 +23,12 @@ constexpr int64_t kAgeRefreshMs = 30000;  // re-lay rows so "3m" keeps up
 constexpr int kRowCols = 120;             // RowList wraps; this only cuts the preview line
 const char* const kNewKey = "\x01new";
 
-enum class Kind { Feed, Watched, Bookmarks, User, Topic, Following };
+enum class Kind { Feed, Watched, Bookmarks, User, Topic, Following, Jukebox };
 
 class FeedListPage : public Page {
  public:
   FeedListPage(Kind kind, const std::string& arg) : kind_(kind) {
-    if (kind_ == Kind::User || kind_ == Kind::Topic) slug_ = arg;
+    if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Jukebox) slug_ = arg;
     root_ = vbox(4);
     GtkWidget* top = flowBar();
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
@@ -47,7 +47,9 @@ class FeedListPage : public Page {
       add("Watched", [] { go(PageId::Watched); });
       add("Bookmarks", [] { go(PageId::Bookmarks); });
       add("Topics", [] { go(PageId::Topics); });
+      add("Jukebox", [] { go(PageId::Jukebox); });
     }
+    if (kind_ == Kind::Jukebox && !slug_.empty()) add("All genres", [] { go(PageId::Jukebox); });
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     list_.onActivate = [this](const Row& r) { openRow(r); };
     list_.onMenu = [this](const Row& r, const GdkEvent* ev) { rowMenu(r, ev); };
@@ -72,6 +74,7 @@ class FeedListPage : public Page {
       case Kind::User: return "Entries \u00b7 @" + slug_;
       case Kind::Topic: return "#" + slug_;
       case Kind::Following: return "Following";
+      case Kind::Jukebox: return slug_.empty() ? "Jukebox" : "Jukebox \u00b7 " + slug_;
     }
     return "Feed";
   }
@@ -136,6 +139,7 @@ class FeedListPage : public Page {
       case Kind::Bookmarks: feedSource().command(Command{CmdType::OpenBookmarks}); break;
       case Kind::User: feedSource().command(Command{CmdType::OpenUserPosts, slug_}); break;
       case Kind::Topic: feedSource().command(Command{CmdType::OpenTopic, slug_}); break;
+      case Kind::Jukebox: feedSource().command(Command{CmdType::OpenJukebox, slug_}); break;
       case Kind::Following: feedSource().command(Command{CmdType::OpenFollowingPosts}); break;
     }
   }
@@ -155,6 +159,7 @@ class FeedListPage : public Page {
       case Kind::Bookmarks: c = Command{CmdType::OpenBookmarks}; c.n = 1; break;
       case Kind::User: c = Command{CmdType::OpenUserPosts, slug_}; c.n = 1; break;
       case Kind::Topic: c = Command{CmdType::OpenTopic, slug_}; c.n = 1; break;
+      case Kind::Jukebox: c = Command{CmdType::OpenJukebox, slug_}; c.n = 1; break;
       case Kind::Following: c = Command{CmdType::OpenFollowingPosts}; c.n = 1; break;
     }
     feedSource().command(c);
@@ -181,6 +186,9 @@ class FeedListPage : public Page {
     auto it = authors_.find(r.key);
     if (it != authors_.end() && !it->second.empty())
       items.push_back({"Author's profile", [a = it->second] { go(PageId::Profile, a); }});
+    auto genre = genres_.find(r.key);
+    if (slug_.empty() && genre != genres_.end() && !genre->second.empty())
+      items.push_back({"More " + genre->second, [g = genre->second] { go(PageId::Jukebox, g); }});
     items.push_back({"Refresh", [this] { refreshCmd(); }});
     popupMenu(items, nullptr, ev);
   }
@@ -211,6 +219,7 @@ class FeedListPage : public Page {
     const Theme& t = currentTheme();
     std::vector<Row> rows;
     authors_.clear();
+    genres_.clear();
     if (kind_ == Kind::Feed) {
       Row r;
       r.key = kNewKey;
@@ -221,7 +230,9 @@ class FeedListPage : public Page {
     }
     empty_ = entries.empty();
     for (size_t i = 0; i < entries.size(); ++i) {
-      const FeedRow fr = layoutFeedRow(entries[i], marked[i], now, kRowCols, t, kRowCols);
+      const FeedRow fr = kind_ == Kind::Jukebox
+                             ? layoutSongRow(entries[i], now, kRowCols, t, kRowCols)
+                             : layoutFeedRow(entries[i], marked[i], now, kRowCols, t, kRowCols);
       Row r;
       r.key = entries[i].id;
       if (i < replyIds.size() && !replyIds[i].empty()) r.key += "\n" + replyIds[i];
@@ -230,6 +241,7 @@ class FeedListPage : public Page {
       r.dim = entries[i].deleted;
       if (i < replyIds.size() && !replyIds[i].empty()) r.badge = "reply";
       authors_[r.key] = entries[i].author;
+      if (kind_ == Kind::Jukebox) genres_[r.key] = entries[i].song.genre;
       rows.push_back(std::move(r));
     }
     if (loaded_) shown_ = true;
@@ -248,6 +260,7 @@ class FeedListPage : public Page {
       case Kind::Watched: return "No watched threads";
       case Kind::User: return self ? "No entries yet" : "No public entries";
       case Kind::Topic: return "No entries";
+      case Kind::Jukebox: return "No songs";
       case Kind::Following:
         return more_ ? "None in recent entries: Load older" : "Nothing from people you follow";
       case Kind::Bookmarks: return "No bookmarks";
@@ -279,7 +292,7 @@ class FeedListPage : public Page {
   GtkWidget* status_;
   GtkWidget* older_ = nullptr;
   RowList list_;
-  std::map<std::string, std::string> authors_;
+  std::map<std::string, std::string> authors_, genres_;
   bool loaded_ = false, failed_ = false, asked_ = false, more_ = false, empty_ = true;
   bool dirty_ = true, shown_ = false;
   int64_t builtAt_ = 0, statusAt_ = 0;
@@ -297,6 +310,7 @@ FEED_KIND_PAGE(BookmarksPage, Bookmarks);
 FEED_KIND_PAGE(UserPostsPage, User);
 FEED_KIND_PAGE(TopicPage, Topic);
 FEED_KIND_PAGE(FollowingPage, Following);
+FEED_KIND_PAGE(JukeboxPage, Jukebox);
 #undef FEED_KIND_PAGE
 
 class TopicsPage : public Page {
@@ -376,6 +390,7 @@ GAPP_PAGE(PageId::Bookmarks, BookmarksPage);
 GAPP_PAGE(PageId::UserPosts, UserPostsPage);
 GAPP_PAGE(PageId::Topic, TopicPage);
 GAPP_PAGE(PageId::Following, FollowingPage);
+GAPP_PAGE(PageId::Jukebox, JukeboxPage);
 GAPP_PAGE(PageId::Topics, TopicsPage);
 
 }  // namespace gapp

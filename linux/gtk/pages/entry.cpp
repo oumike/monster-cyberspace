@@ -14,6 +14,7 @@
 #include "feed_pages.h"
 #include "gapp.h"
 #include "store/locked_feed.h"
+#include "store/locked_people.h"
 #include "ui/feed_layout.h"
 #include "ui/widgets/input_line.h"
 #include "util/utf8.h"
@@ -408,6 +409,8 @@ class EntryPage : public Page {
       found = true;
       e.author = p->author;
       e.slug = p->slug;
+      e.guildSlug = p->guildSlug;
+      e.song.src = p->song.src;
       e.body = p->body;
       e.deleted = p->deleted;
       e.repliesDisabled = p->repliesDisabled;
@@ -444,8 +447,17 @@ class EntryPage : public Page {
                          feedSource().command(Command{CmdType::OpenAttendees, postId_});
                        }});
     }
+    if (isSelf(e.author) && !e.deleted && e.guildSlug.empty()) {
+      const bool pinned = lockedPeople().with([&](PeopleState& s) { return s.pinned == postId_; });
+      items.push_back({pinned ? "Unpin from profile" : "Pin to profile", [this, pinned] {
+                         feedSource().command(
+                             Command{CmdType::PinEntry, pinned ? std::string() : postId_, app().user});
+                       }});
+    }
     items.push_back({"Show link", [url] { openLinkAsk(url); }});
     items.push_back({"Copy link", [url] { copyText(url); }});
+    if (!e.deleted && !e.song.src.empty() && !(hidden_ && !revealed_))
+      items.push_back({"Show song link", [src = e.song.src] { openLinkAsk(src); }});
     if (!e.deleted) items.push_back({"Copy text", [b = e.body] { copyText(u32ToUtf8(markdownToText(b))); }});
     if (RC_FEAT_PEOPLE && !e.author.empty())
       items.push_back({"Author's profile", [a = e.author] { go(PageId::Profile, a); }});

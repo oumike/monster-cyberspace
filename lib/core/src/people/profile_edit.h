@@ -17,6 +17,9 @@ ProfileFields profileFields(const Profile& p);
 // trimming spaces is sent as null (cleared). "" when nothing changed.
 std::string profilePatchJson(const ProfileFields& before, const ProfileFields& after);
 
+// The PATCH body that pins an entry of yours to your profile; "" unpins.
+std::string pinJson(const std::string& postId);
+
 // The first field over its limit (counted in characters), or a website
 // without http(s)://; nullptr when all are fine.
 const char* profileFieldError(const ProfileFields& f);

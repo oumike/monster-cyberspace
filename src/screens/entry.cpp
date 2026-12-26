@@ -17,6 +17,7 @@
 #endif
 #include "screens/people_nav.h"
 #include "store/locked_feed.h"
+#include "store/locked_people.h"
 #include "ui/feed_layout.h"
 
 namespace rc {
@@ -135,8 +136,9 @@ void EntryScreen::leaveToList() {
   if (router::backToOrigin()) return;
   const router::Place base = router::lastBase();
   if (base.id == router::Id::Guild || base.id == router::Id::UserPosts ||
-      base.id == router::Id::Topic || base.id == router::Id::Following ||
-      base.id == router::Id::UserReplies)
+      base.id == router::Id::Topic || base.id == router::Id::Jukebox ||
+      base.id == router::Id::Following ||
+      base.id == router::Id::UserReplies || base.id == router::Id::Profile)
     router::go(base.id, base.arg);
   else router::go(router::Id::FeedList);
 }
@@ -346,6 +348,8 @@ void EntryScreen::openEntryMenu() {
     found = true;
     e.author = p->author;
     e.slug = p->slug;
+    e.guildSlug = p->guildSlug;
+    e.song.src = p->song.src;
     e.deleted = p->deleted;
     e.repliesDisabled = p->repliesDisabled;
     editable = entryEditable(*p);
@@ -379,7 +383,15 @@ void EntryScreen::openEntryMenu() {
     items.push_back(ListItem{U"Attendees (" + utf8ToU32(std::to_string(attendance.count)) + U")", U""});
     menuKeys_.push_back("attendees");
   }
+#if RC_FEAT_PEOPLE
+  if (isSelf(e.author) && !e.deleted && e.guildSlug.empty()) {
+    const bool pinned = lockedPeople().with([&](PeopleState& s) { return s.pinned == postId_; });
+    add(pinned ? U"Unpin from profile" : U"Pin to profile", pinned ? "unpin" : "pin");
+  }
+#endif
   add(U"Show link", "link");
+  song_ = e.deleted || (hidden_ && !revealed_) ? std::string() : e.song.src;
+  if (!song_.empty()) add(U"Show song link", "song");
   if (RC_FEAT_PEOPLE && !e.author.empty()) add(U"Author's profile", "author");
   if (!e.deleted) {
     if (isSelf(e.author)) add(U"Delete\u2026", "delete", ItemTone::Error);
@@ -512,10 +524,15 @@ void EntryScreen::pickMenu() {
         attendeesRow_ = 0;
         feedSource().command(Command{CmdType::OpenAttendees, postId_});
 #if RC_FEAT_PEOPLE
+      } else if (key == "pin" || key == "unpin") {
+        feedSource().command(Command{CmdType::PinEntry, key == "pin" ? postId_ : std::string(), app().user});
       } else if (key == "author") {
         people::openProfile(author_);
         return;
 #endif
+      } else if (key == "song") {
+        link_.open(song_);
+        view_ = View::Link;
       } else if (key == "link") {
         link_.open(url_);
         view_ = View::Link;

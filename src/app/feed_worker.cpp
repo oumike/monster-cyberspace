@@ -116,6 +116,7 @@ bool FeedWorker::isFeedCommand(CmdType t) {
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopics:
     case CmdType::OpenTopic:
+    case CmdType::OpenJukebox:
     case CmdType::OpenGuilds:
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
@@ -182,6 +183,7 @@ void FeedWorker::handle(const Command& c) {
     case CmdType::OpenBookmarks: openBookmarks(c.n == 1); break;
     case CmdType::OpenTopics: openTopics(); break;
     case CmdType::OpenTopic: openTopic(c.a, c.n == 1); break;
+    case CmdType::OpenJukebox: openJukebox(c.a, c.n == 1); break;
     case CmdType::OpenGuilds: openGuilds(c.n == 1); break;
     case CmdType::OpenGuild: openGuild(c.a); break;
     case CmdType::GuildThreadsMore: guildThreadsMore(c.a); break;
@@ -714,7 +716,8 @@ void FeedWorker::openTopics() {
   post(EvtType::TopicsUpdated);
 }
 
-void FeedWorker::openTopic(const std::string& name, bool append) {
+template <class F>
+void FeedWorker::openPaged(bool append, F fetch) {
   std::string cursor;
   if (append) {
     cursor = lockedFeed().with([](FeedState& s) { return s.store.sideCursor(); });
@@ -730,7 +733,7 @@ void FeedWorker::openTopic(const std::string& name, bool append) {
   std::string next;
   ApiError e = fetchList(kSideLimit, [&](int limit) {
     entries.clear();
-    return api_.topicPosts(name, cursor, limit, entries, next);
+    return fetch(cursor, limit, entries, next);
   });
   if (!e.ok()) {
     setLoading(false);
@@ -743,6 +746,18 @@ void FeedWorker::openTopic(const std::string& name, bool append) {
     s.loading = false;
   });
   post(EvtType::SideListUpdated);
+}
+
+void FeedWorker::openTopic(const std::string& name, bool append) {
+  openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
+    return api_.topicPosts(name, cursor, limit, out, next);
+  });
+}
+
+void FeedWorker::openJukebox(const std::string& genre, bool append) {
+  openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
+    return api_.jukebox(genre, cursor, limit, out, next);
+  });
 }
 
 // ---- guilds ----
@@ -970,7 +985,7 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
   }
   NoticeView v = describeNotice(m, kPreviewCodePoints);
   if (v.open == NoticeOpen::None) return;
-  if (!social && m.type != "guild_new_thread" && !isEventNotice(m.type) && m.targetId == openPostId()) {
+  if (v.open == NoticeOpen::Entry && !social && m.type != "guild_new_thread" && !isEventNotice(m.type) && m.targetId == openPostId()) {
     // The entry is on screen: refresh its replies instead of alerting.
     api_.markNotificationRead(m.id);
     fetchNewReplies(m.targetId);
@@ -987,6 +1002,7 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
       if (n.id == m.id) return false;
     FeedNotice n{m.id, v.open == NoticeOpen::Entry ? m.targetId : std::string(), v.text, m.at};
     n.user = v.user;
+    n.account = v.open == NoticeOpen::Text;
     n.social = social;
     s.notices.push_back(std::move(n));
     if (s.notices.size() > kMaxNotices) s.notices.erase(s.notices.begin());
@@ -994,7 +1010,9 @@ void FeedWorker::onNotice(const Mention& m, bool buzzer) {
   });
   if (filtered) seenSocial_.erase(m.id);
   if (added) {
-    Event ev{EvtType::FeedAlert, v.text, buzzer ? 1 : 0};
+    std::string text = v.text;
+    if (v.open == NoticeOpen::Text) truncateCodePoints(text, kPreviewCodePoints);
+    Event ev{EvtType::FeedAlert, text, buzzer ? 1 : 0};
     ev.at = m.at;
     postEvent(std::move(ev));
   }

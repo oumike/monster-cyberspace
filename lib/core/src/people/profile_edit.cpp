@@ -51,6 +51,15 @@ std::string profilePatchJson(const ProfileFields& b, const ProfileFields& a) {
   return out;
 }
 
+std::string pinJson(const std::string& postId) {
+  JsonDocument doc;
+  if (postId.empty()) doc["pinnedPostId"] = nullptr;
+  else doc["pinnedPostId"] = postId;
+  std::string out;
+  serializeJson(doc, out);
+  return out;
+}
+
 const char* profileFieldError(const ProfileFields& f) {
   if (chars(f.displayName) > 64) return "Display name: 64 characters at most";
   if (chars(f.bio) > 640) return "Bio: 640 characters at most";

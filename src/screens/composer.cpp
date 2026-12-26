@@ -44,7 +44,7 @@ bool sameEvent(const EntryEvent& a, const EntryEvent& b) {
 
 bool sameDraft(const EntryDraft& a, const EntryDraft& b) {
   return a.title == b.title && a.body == b.body && a.topics == b.topics && a.cw == b.cw &&
-         a.isPublic == b.isPublic && a.nsfw == b.nsfw && a.hasEvent == b.hasEvent &&
+         a.isPublic == b.isPublic && a.nsfw == b.nsfw && a.noReplies == b.noReplies && a.hasEvent == b.hasEvent &&
          (!a.hasEvent || sameEvent(a.event, b.event));
 }
 
@@ -240,11 +240,11 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
     case Action::Up:
       // In Body, Up moves by line first; form fields don't wrap.
       if (focus_ == kBody && body_.up(cols_)) break;
-      if (focus_ > kTitle) --focus_;
+      step(-1);
       break;
     case Action::Down:
       if (focus_ == kBody && body_.down(cols_)) break;
-      if (focus_ < (gGuildSlug.empty() ? kCw : kTopics)) ++focus_;
+      step(1);
       break;
     case Action::Select:
       if (focus_ == kBody) {
@@ -254,8 +254,10 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
         D().isPublic = !D().isPublic;
       } else if (focus_ == kNsfw) {
         D().nsfw = !D().nsfw;
-      } else if (focus_ < (gGuildSlug.empty() ? kCw : kTopics)) {
-        ++focus_;
+      } else if (focus_ == kNoReplies) {
+        D().noReplies = !D().noReplies;
+      } else {
+        step(1);
       }
       break;
     case Action::Palette:
@@ -273,6 +275,10 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
       } else if (k.target == kNsfw) {
         focus_ = kNsfw;
         D().nsfw = !D().nsfw;
+      } else if (k.target == kNoReplies) {
+        if (gEditing) break;
+        focus_ = kNoReplies;
+        D().noReplies = !D().noReplies;
       } else if (k.target < kFieldCount) {
         focus_ = k.target;
         if (InputLine* f = line()) f->setCursor(k.index);
@@ -282,6 +288,12 @@ void ComposerScreen::fieldKey(const KeyEvent& k) {
     default:
       break;
   }
+}
+
+void ComposerScreen::step(int d) {
+  int f = focus_ + d;
+  if (f == kNoReplies && gEditing) f += d;  // fixed once published
+  if (f >= kTitle && f <= (gGuildSlug.empty() ? kCw : kTopics)) focus_ = f;
 }
 
 void ComposerScreen::goBack() {
@@ -446,13 +458,14 @@ void ComposerScreen::onEvent(const Event& e) {
 
 // ---- drawing ----
 
-ComposerScreen::Rows ComposerScreen::layout(int rows, bool small, bool guild, int button) {
+ComposerScreen::Rows ComposerScreen::layout(int rows, bool small, bool guild, int button, bool wrapChecks) {
   // Rows: title, the body label, the body, topics, the checkboxes, CW, the
   // Post button, hint (a guild thread has only title, body and topics).
   Rows r;
   const int hintRows = (small ? 1 : 0) + button;
   r.cw = guild ? rows : rows - 1 - hintRows;
-  r.check = guild ? rows : r.cw - 1;
+  r.check2 = guild ? rows : r.cw - 1;
+  r.check = guild ? rows : r.check2 - (wrapChecks ? 1 : 0);
   r.topics = guild ? rows - 1 - hintRows : r.check - 1;
   // Touch boards pad the title with a row above and below, so it's easier
   // to hit; a tap on the padding puts the cursor at the end.
@@ -488,7 +501,7 @@ void ComposerScreen::hints(bool guild, const char32_t*& hint, const char32_t*& t
     if (focus_ == kBody) {
       hint = U"\u25CF new line  \u2191\u2193 lines  ctrl save  back: entry";
       touch = U"\u25CF new line  \u2191\u2193 lines  \u22ef save  \u2039 entry";
-    } else if (focus_ == kPublic || focus_ == kNsfw) {
+    } else if (focus_ == kPublic || focus_ == kNsfw || focus_ == kNoReplies) {
       hint = U"\u25CF toggle  \u2191\u2193 fields  ctrl save  back: entry";
       touch = U"tap to toggle  \u22ef save  \u2039 entry";
     } else {
@@ -500,7 +513,7 @@ void ComposerScreen::hints(bool guild, const char32_t*& hint, const char32_t*& t
                  : U"\u25CF new line  \u2191\u2193 lines  ctrl post  back: feed";
     touch = guild ? U"\u25CF new line  \u2191\u2193 lines  \u22ef post  \u2039 guild"
                   : U"\u25CF new line  \u2191\u2193 lines  \u22ef post  \u2039 feed";
-  } else if (focus_ == kPublic || focus_ == kNsfw) {
+  } else if (focus_ == kPublic || focus_ == kNsfw || focus_ == kNoReplies) {
     hint = U"\u25CF toggle  \u2191\u2193 fields  ctrl post  back: feed";
     touch = U"tap to toggle  \u22ef post  \u2039 feed";
   } else {
@@ -543,6 +556,7 @@ void ComposerScreen::build(lv_obj_t* root) {
   titleTap_.field = kTitle;
   publicField_.field = kPublic;
   nsfwField_.field = kNsfw;
+  noRepliesField_.field = kNoReplies;
   v_->text_.create(root);
   v_->padAbove_ = tapBox(root, &titleTap_);
   lvui::addStyle(v_->padAbove_, lvui::Role::Input);
@@ -557,6 +571,7 @@ void ComposerScreen::build(lv_obj_t* root) {
   lvui::addStyle(v_->checkFocus_, lvui::Role::Focused);
   v_->publicTap_ = tapBox(root, &publicField_);
   v_->nsfwTap_ = tapBox(root, &nsfwField_);
+  v_->noRepliesTap_ = tapBox(root, &noRepliesField_);
   if (board::postButton()) {
     v_->postButton_ = tapBox(root, &postTap_);
     lvui::addStyle(v_->postButton_, lvui::Role::Selected);
@@ -586,7 +601,9 @@ void ComposerScreen::sync() {
   syncStatus(v_->status_, statusTitle(guild), -1, true);
   // The Post button: two rows, a margin above.
   const int button = v_->postButton_ ? 3 : 0;
-  const Rows r = layout(rows, small, guild, button);
+  // "[ ] Public  [ ] NSFW  [ ] No replies"
+  const bool wrapChecks = !guild && !gEditing && cols < 36;
+  const Rows r = layout(rows, small, guild, button, wrapChecks);
   if (button) {
     const int top = rows - (small ? 1 : 0) - button + 1;
     placeCells(v_->postButton_, 0, top, cols, top + 2);
@@ -630,22 +647,28 @@ void ComposerScreen::sync() {
   bool outline = false;
   lvui::setHidden(v_->publicTap_, guild);
   lvui::setHidden(v_->nsfwTap_, guild);
+  lvui::setHidden(v_->noRepliesTap_, guild || gEditing);
   if (!guild) {
-    auto box = [&](int col, bool on, const char32_t* label, bool focused) {
+    auto box = [&](int col, int row, bool on, const char32_t* label, bool focused) {
       std::u32string s = std::u32string(on ? U"[x] " : U"[ ] ") + label;
-      const int w = focused && !t.outlined ? v_->text_.filled(col, r.check, s, t.selectFg, t.selectBg)
-                                           : v_->text_.line(col, r.check, s, t.fg, cols - col);
+      const int w = focused && !t.outlined ? v_->text_.filled(col, row, s, t.selectFg, t.selectBg)
+                                           : v_->text_.line(col, row, s, t.fg, cols - col);
       if (focused && t.outlined && w > 0) {
-        placeCells(v_->checkFocus_, col, r.check, w, r.check + 1);
+        placeCells(v_->checkFocus_, col, row, w, row + 1);
         outline = true;
       }
       return col + w;
     };
-    const int col = box(0, D().isPublic, U"Public", focus_ == kPublic);
+    const int col = box(0, r.check, D().isPublic, U"Public", focus_ == kPublic);
     const int nsfwStart = col + 2;
-    const int nsfwEnd = box(nsfwStart, D().nsfw, U"NSFW", focus_ == kNsfw);
+    const int nsfwEnd = box(nsfwStart, r.check, D().nsfw, U"NSFW", focus_ == kNsfw);
     placeCells(v_->publicTap_, 0, r.check, std::max(1, col), r.check + 1);
     placeCells(v_->nsfwTap_, nsfwStart, r.check, std::max(1, nsfwEnd - nsfwStart), r.check + 1);
+    if (!gEditing) {
+      const int start = wrapChecks ? 0 : nsfwEnd + 2;
+      const int end = box(start, r.check2, D().noReplies, U"No replies", focus_ == kNoReplies);
+      placeCells(v_->noRepliesTap_, start, r.check2, std::max(1, end - start), r.check2 + 1);
+    }
   }
   v_->text_.end();
   lvui::setHidden(v_->checkFocus_, !outline);

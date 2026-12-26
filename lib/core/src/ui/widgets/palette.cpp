@@ -26,7 +26,7 @@ constexpr Cmd kCmds[] = {
     {U"tarot", U"pull a card, or ask it something", false},
     {U"gif", U"a GIF by https link", false},
     {U"song", U"YouTube link | artist | title (supporters)", false},
-    {U"art", U"ASCII art on the lines after", true},
+    {U"art", U"ASCII art on the lines after", false},
     {U"spoiler", U"hidden until clicked", false},
     {U"blink", U"text style; chain with +", false},
     {U"l33t", U"text style; chain with +", false},

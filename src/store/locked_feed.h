@@ -17,6 +17,7 @@ struct FeedNotice {
   std::string id, postId, text;
   int64_t at = 0;  // epoch ms; 0 unknown
   std::string user;
+  bool account = false;  // about your account: text is all there is
   bool social = false;  // ui/notice_text isSocialNotice
 };
 

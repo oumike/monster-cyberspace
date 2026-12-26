@@ -48,6 +48,7 @@ bool parseProfile(std::string_view body, Profile& out) {
   p.locationName = str(d["locationName"]);
   p.websiteUrl = str(d["websiteUrl"]);
   p.websiteName = str(d["websiteName"]);
+  p.pinnedPostId = str(d["pinnedPostId"]);
   p.serial = count(d["serialNumber"]);
   p.followers = count(d["followersCount"]);
   p.following = count(d["followingCount"]);

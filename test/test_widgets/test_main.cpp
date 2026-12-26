@@ -468,13 +468,13 @@ void test_palette_cmail_drops_circ_only() {
     localtime |= s == "/localtime ";
     me |= s == "/me ";
   }
-  TEST_ASSERT_FALSE(art);
+  TEST_ASSERT_TRUE(art);
   TEST_ASSERT_FALSE(muted);
   TEST_ASSERT_FALSE(localtime);
   TEST_ASSERT_TRUE(me);
   TEST_ASSERT_TRUE(spin);
   TEST_ASSERT_TRUE(tarot);
-  TEST_ASSERT_EQUAL(int(paletteEntries().size()) - 6, int(p.size()));
+  TEST_ASSERT_EQUAL(int(paletteEntries().size()) - 5, int(p.size()));
 }
 
 void test_palette_matches_prefix() {

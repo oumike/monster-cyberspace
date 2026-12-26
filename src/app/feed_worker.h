@@ -51,7 +51,11 @@ class FeedWorker {
   void openAttendees(const std::string& postId, bool append);
   void openBookmarks(bool append);
   void openTopics();
+  // A side list's first or next page; fetch(cursor, limit, entries, next).
+  template <class F>
+  void openPaged(bool append, F fetch);
   void openTopic(const std::string& name, bool append);
+  void openJukebox(const std::string& genre, bool append);
   // replyIds: parallel to postIds (Bookmarks only), the bookmarked reply or "".
   bool resolveSide(const std::vector<std::string>& postIds, const std::string& next, bool append,
                    const std::vector<std::string>& replyIds = {});

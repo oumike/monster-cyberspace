@@ -40,6 +40,7 @@ FeedListScreen watched{FeedListScreen::Kind::Watched};
 FeedListScreen bookmarks{FeedListScreen::Kind::Bookmarks};
 TopicsScreen topics;
 FeedListScreen topic{FeedListScreen::Kind::Topic};
+FeedListScreen jukebox{FeedListScreen::Kind::Jukebox};
 #endif
 #if RC_FEAT_ENTRIES
 EntryScreen entry;
@@ -59,6 +60,7 @@ FeedListScreen userPosts{FeedListScreen::Kind::User};
 UserListScreen userReplies{false};
 UserListScreen userGuilds{true};
 ProfileEditScreen profileEdit;
+AccountScreen account;
 #endif
 #if RC_FEAT_NOTES
 NoteListScreen notes{false};
@@ -79,6 +81,7 @@ FeedListScreen followingPosts{FeedListScreen::Kind::Following};
 #endif
 #if RC_FEAT_UNREAD
 NotificationsScreen notifications;
+NoticeScreen notice;
 #endif
 
 lvui::ScreenHost host;
@@ -122,6 +125,7 @@ Screen* lookup(Id id) {
     case Id::Bookmarks: return &bookmarks;
     case Id::Topics: return &topics;
     case Id::Topic: return &topic;
+    case Id::Jukebox: return &jukebox;
 #endif
 #if RC_FEAT_ENTRIES
     case Id::Entry: return &entry;
@@ -141,6 +145,7 @@ Screen* lookup(Id id) {
     case Id::UserReplies: return &userReplies;
     case Id::UserGuilds: return &userGuilds;
     case Id::ProfileEdit: return &profileEdit;
+    case Id::Account: return &account;
 #endif
 #if RC_FEAT_NOTES
     case Id::Notes: return &notes;
@@ -161,6 +166,7 @@ Screen* lookup(Id id) {
 #endif
 #if RC_FEAT_UNREAD
     case Id::Notifications: return &notifications;
+    case Id::Notice: return &notice;
 #endif
     default: break;  // a screen not built: nothing goes there
   }

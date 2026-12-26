@@ -69,6 +69,7 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenWatched:
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopic:
+    case CmdType::OpenJukebox:
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
     case CmdType::OpenUserPosts:
@@ -105,6 +106,12 @@ void refuseCommand(const Command& c) {
       return;
     case CmdType::SaveProfile:
       postEvent(Event{EvtType::ProfileSaved, busy, 0, false});
+      return;
+    case CmdType::OpenAccount:
+      postEvent(Event{EvtType::AccountLoaded, "", 0, false});
+      break;
+    case CmdType::SaveAccount:
+      postEvent(Event{EvtType::AccountSaved, busy, 0, false});
       return;
     case CmdType::OpenUserReplies:
       postEvent(Event{EvtType::UserRepliesUpdated, "", 0, false});

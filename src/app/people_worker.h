@@ -36,6 +36,8 @@ class PeopleWorker {
   void openUserReplies(const std::string& username, bool append);
   void openUserGuilds(const std::string& username);
   void saveProfile(const Command& c);
+  void openAccount();
+  void saveAccount(const Command& c);
   void pinEntry(const Command& c);
 
   CsApi& api_;

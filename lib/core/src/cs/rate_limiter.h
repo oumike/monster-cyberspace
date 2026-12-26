@@ -48,6 +48,7 @@ RateLimiter makeMembershipLimiter();
 RateLimiter makeFollowLimiter();
 // Profile saves: 2 a minute, 15 a day.
 RateLimiter makeProfileLimiter();
+RateLimiter makeSettingsLimiter();  // account settings: 2 a minute, 15 a day
 // Note creates: 3 a minute, 30 a day.
 RateLimiter makeNoteLimiter();
 RateLimiter makeEditLimiter();  // entry and reply edits: 5 a minute, 30 a day

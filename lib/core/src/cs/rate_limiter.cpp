@@ -57,6 +57,7 @@ RateLimiter makeAttendLimiter() { return RateLimiter({{10, 60000}, {100, 8640000
 RateLimiter makeMembershipLimiter() { return RateLimiter({{3, 60000}, {15, 86400000}}); }
 RateLimiter makeFollowLimiter() { return RateLimiter({{3, 60000}, {15, 86400000}}); }
 RateLimiter makeProfileLimiter() { return RateLimiter({{2, 60000}, {15, 86400000}}); }
+RateLimiter makeSettingsLimiter() { return RateLimiter({{2, 60000}, {15, 86400000}}); }
 RateLimiter makeNoteLimiter() { return RateLimiter({{3, 60000}, {30, 86400000}}); }
 RateLimiter makeEditLimiter() { return RateLimiter({{5, 60000}, {30, 86400000}}); }
 RateLimiter makePokeLimiter() { return RateLimiter({{1, 3600000}, {8, 86400000}}); }

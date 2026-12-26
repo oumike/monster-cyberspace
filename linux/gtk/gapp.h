@@ -51,6 +51,7 @@ enum class PageId {
   SearchList,     // arg = type: "users", "posts" or "replies"
   Unread,
   Settings,
+  Account,
 };
 
 class Page {

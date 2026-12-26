@@ -78,6 +78,8 @@ enum class CmdType {
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
+  OpenAccount,           // the account's switches (GET /v1/settings)
+  SaveAccount,           // a = PATCH JSON (accountPatchJson)
   PinEntry,              // a = the entry to pin to my profile, "" to unpin; b = my username
   // Notes (RC_FEAT_NOTES).
   OpenNotes,             // n = 1 to append the next page
@@ -150,6 +152,8 @@ enum class EvtType {
   UserRepliesUpdated,   // ok=false on a failed load
   UserGuildsUpdated,    // ok=false on a failed load
   ProfileSaved,         // ok; text = error when !ok
+  AccountLoaded,        // ok=false on a failed load
+  AccountSaved,         // ok; text = error when !ok
   // Notes.
   NotesUpdated,         // ok=false on a failed load
   NoteUpdated,          // ok=false on a failed load

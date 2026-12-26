@@ -64,6 +64,8 @@ bool PeopleWorker::isPeopleCommand(CmdType t) {
     case CmdType::OpenUserGuilds:
     case CmdType::SaveProfile:
     case CmdType::PinEntry:
+    case CmdType::OpenAccount:
+    case CmdType::SaveAccount:
       return true;
     default:
       return false;
@@ -82,6 +84,8 @@ void PeopleWorker::handle(const Command& c) {
     case CmdType::OpenUserGuilds: openUserGuilds(c.a); break;
     case CmdType::SaveProfile: saveProfile(c); break;
     case CmdType::PinEntry: pinEntry(c); break;
+    case CmdType::OpenAccount: openAccount(); break;
+    case CmdType::SaveAccount: saveAccount(c); break;
     default: break;
   }
 }
@@ -371,6 +375,28 @@ void PeopleWorker::saveProfile(const Command& c) {
   }
   post(EvtType::ProfileSaved);
   openProfile(c.b);
+}
+
+void PeopleWorker::openAccount() {
+  AccountSettings got;
+  ApiError e = api_.accountSettings(got);
+  if (!e.ok()) {
+    banner(errorText(e));
+    post(EvtType::AccountLoaded, "", 0, false);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) { s.account = std::move(got); });
+  post(EvtType::AccountLoaded);
+}
+
+void PeopleWorker::saveAccount(const Command& c) {
+  ApiError e = api_.updateSettings(c.a);
+  if (e.ok()) return post(EvtType::AccountSaved);
+  post(EvtType::AccountSaved,
+       e.http == 429 && e.code != "LOCAL_RATE_LIMIT"
+           ? std::string("Settings can be saved 2 times a minute, 15 a day")
+           : errorText(e),
+       e.http, false);
 }
 
 void PeopleWorker::pinEntry(const Command& c) {

@@ -59,6 +59,7 @@ FeedListScreen userPosts{FeedListScreen::Kind::User};
 UserListScreen userReplies{false};
 UserListScreen userGuilds{true};
 ProfileEditScreen profileEdit;
+AccountScreen account;
 #endif
 #if RC_FEAT_NOTES
 NoteListScreen notes{false};
@@ -141,6 +142,7 @@ Screen* lookup(Id id) {
     case Id::UserReplies: return &userReplies;
     case Id::UserGuilds: return &userGuilds;
     case Id::ProfileEdit: return &profileEdit;
+    case Id::Account: return &account;
 #endif
 #if RC_FEAT_NOTES
     case Id::Notes: return &notes;

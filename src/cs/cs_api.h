@@ -13,6 +13,7 @@
 #include "notes/notes.h"
 #include "programs/programs.h"
 #include "search/search.h"
+#include "people/account_settings.h"
 #include "people/profile.h"
 #include "ui/notice_text.h"
 
@@ -147,6 +148,9 @@ class CsApi {
   ApiError userGuilds(const std::string& username, std::vector<UserGuild>&);
   // PATCH /v1/users/me with a profilePatchJson body.
   ApiError updateProfile(const std::string& json);
+  ApiError accountSettings(AccountSettings& out);
+  // PATCH /v1/settings with an accountPatchJson body.
+  ApiError updateSettings(const std::string& json);
 
 #if RC_FEAT_NOTES
   // Notes (private, with revisions). revision 0 = the latest.
@@ -198,7 +202,7 @@ class CsApi {
   RateLimiter sendL_, presenceL_, deleteL_, flagL_, readL_, resendL_;
   RateLimiter cmailDeleteL_, cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
   RateLimiter entryL_, replyL_, bookmarkL_, watchL_, attendL_, membershipL_;
-  RateLimiter followL_, unfollowL_, pokeL_, profileL_, editL_;
+  RateLimiter followL_, unfollowL_, pokeL_, profileL_, settingsL_, editL_;
 #if RC_FEAT_NOTES
   RateLimiter noteL_;
 #endif

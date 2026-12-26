@@ -39,6 +39,7 @@
 #include "ui/widgets/slider.h"
 #include "ui/widgets/text_view.h"
 #if RC_FEAT_PEOPLE
+#include "people/account_settings.h"
 #include "people/profile_edit.h"
 #endif
 #if RC_FEAT_NOTES
@@ -951,6 +952,42 @@ class ProfileEditScreen : public Screen {
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::InputField fieldViews_[kFields];
+    lvui::MenuOverlay menuView_;
+    lvui::HintBar hint_;
+  };
+  lvui::TreeViews<Views> v_;
+};
+#endif
+
+#if RC_FEAT_PEOPLE
+// Settings → Account: the account's switches on cyberspace.online. Loaded on
+// opening; changes stay here until Save sends them.
+class AccountScreen : public Screen {
+ public:
+  void enter(const std::string&) override;
+  void onKey(const KeyEvent&) override;
+  void onEvent(const Event&) override;
+  void build(lv_obj_t* root) override;
+  void update(int64_t nowMs) override;
+  void closeOverlays() override { box_.close(); }
+
+ private:
+  void load();
+  void rebuild();
+  void save();
+  void cancel();  // not leave(): that is the router's hook
+  bool changed() const { return !accountPatchJson(before_, now_).empty(); }
+  void sync();
+  AccountSettings before_, now_;
+  ListView list_;
+  Overlay box_;  // "Discard changes?"
+  bool loaded_ = false, failed_ = false, busy_ = false;
+  struct Views {
+    SyncGate<1> gate_;
+    lvui::TopBar status_;
+    lvui::CellText text_;
+    lvui::ListBox listView_;
+    SideNavHost navView_;
     lvui::MenuOverlay menuView_;
     lvui::HintBar hint_;
   };

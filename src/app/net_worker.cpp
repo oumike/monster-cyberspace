@@ -831,6 +831,8 @@ class Worker {
     if (c.type == CmdType::OpenUserReplies) post(EvtType::UserRepliesUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserGuilds) post(EvtType::UserGuildsUpdated, 0, "", false);
     if (c.type == CmdType::SaveProfile) post(EvtType::ProfileSaved, 0, why, false);
+    if (c.type == CmdType::OpenAccount) post(EvtType::AccountLoaded, 0, "", false);
+    if (c.type == CmdType::SaveAccount) post(EvtType::AccountSaved, 0, why, false);
     if (c.type == CmdType::OpenNotes) post(EvtType::NotesUpdated, 0, "", false);
     if (c.type == CmdType::OpenNote) post(EvtType::NoteUpdated, 0, "", false);
     if (c.type == CmdType::OpenNoteHistory) post(EvtType::NoteHistoryUpdated, 0, "", false);

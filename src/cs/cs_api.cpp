@@ -72,6 +72,7 @@ CsApi::CsApi(HttpsClient& h)
       unfollowL_(makeFollowLimiter()),
       pokeL_(makePokeLimiter()),
       profileL_(makeProfileLimiter()),
+      settingsL_(makeSettingsLimiter()),
       editL_(makeEditLimiter())
 #if RC_FEAT_NOTES
       ,
@@ -736,6 +737,20 @@ ApiError CsApi::updateProfile(const std::string& json) {
   if (!l.ok()) return l;
   HttpResult r;
   return call("PATCH", "/v1/users/me", json, r);
+}
+
+ApiError CsApi::accountSettings(AccountSettings& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/settings", "", r);
+  if (e.ok() && !parseAccountSettings(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::updateSettings(const std::string& json) {
+  ApiError l = limited(settingsL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call("PATCH", "/v1/settings", json, r);
 }
 
 #if RC_FEAT_NOTES

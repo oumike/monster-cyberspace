@@ -313,6 +313,7 @@ class SettingsPage : public Page {
     pack(label("Account", "mc-heading", false));
     {
       GtkWidget* row = flowBar();
+      flowAdd(row, button("Account settings\u2026", [] { go(PageId::Account); }));
       flowAdd(row, button("Log out", [] {
                 if (confirm("Log out of Cyberspace?", "Log out")) chatSource().command(Command{CmdType::Logout});
               }));

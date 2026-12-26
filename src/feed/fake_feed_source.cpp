@@ -545,6 +545,8 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
+    case CmdType::OpenAccount: post(EvtType::AccountLoaded); break;  // everything on
+    case CmdType::SaveAccount: post(EvtType::AccountSaved, "Not in the demo", 0, false); break;
     case CmdType::PinEntry:
       lockedPeople().with([&](PeopleState& s) {
         s.pinned = c.a;

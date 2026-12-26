@@ -471,7 +471,7 @@ class CmailListScreen : public Screen {
 // and the entries of people I follow (Home's Following).
 class FeedListScreen : public Screen {
  public:
-  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following };
+  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox };
   explicit FeedListScreen(Kind kind) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override;
@@ -512,10 +512,11 @@ class FeedListScreen : public Screen {
   bool confirm_ = false;       // box_ holds a membership confirm
   CmdType pending_ = CmdType::OpenGuilds;  // the command that confirm sends
   std::vector<int> acts_;      // the palette's items, as PaletteItem values
-  std::string slug_;           // Guild: the open guild; User: the username; Topic: its name
+  std::string slug_;           // Guild: the open guild; User: the username; Topic: its name; Jukebox: the genre or ""
   GuildInfoView info_;
   std::vector<std::string> ids_;
   std::vector<std::string> replyIds_;  // Bookmarks: the bookmarked reply per row, or ""
+  std::vector<std::string> genres_;    // Jukebox: the song's genre per row, or ""
   std::string selId_;      // the selected entry, kept across updates
   bool empty_ = true;      // the feed holds no entries (its New entry row aside)
   bool composeRow_ = false;  // the first row composes (Feed: New entry; Guild: New thread)

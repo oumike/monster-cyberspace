@@ -136,7 +136,8 @@ void EntryScreen::leaveToList() {
   if (router::backToOrigin()) return;
   const router::Place base = router::lastBase();
   if (base.id == router::Id::Guild || base.id == router::Id::UserPosts ||
-      base.id == router::Id::Topic || base.id == router::Id::Following ||
+      base.id == router::Id::Topic || base.id == router::Id::Jukebox ||
+      base.id == router::Id::Following ||
       base.id == router::Id::UserReplies || base.id == router::Id::Profile)
     router::go(base.id, base.arg);
   else router::go(router::Id::FeedList);
@@ -348,6 +349,7 @@ void EntryScreen::openEntryMenu() {
     e.author = p->author;
     e.slug = p->slug;
     e.guildSlug = p->guildSlug;
+    e.song.src = p->song.src;
     e.deleted = p->deleted;
     e.repliesDisabled = p->repliesDisabled;
     editable = entryEditable(*p);
@@ -388,6 +390,8 @@ void EntryScreen::openEntryMenu() {
   }
 #endif
   add(U"Show link", "link");
+  song_ = e.deleted || (hidden_ && !revealed_) ? std::string() : e.song.src;
+  if (!song_.empty()) add(U"Show song link", "song");
   if (RC_FEAT_PEOPLE && !e.author.empty()) add(U"Author's profile", "author");
   if (!e.deleted) {
     if (isSelf(e.author)) add(U"Delete\u2026", "delete", ItemTone::Error);
@@ -526,6 +530,9 @@ void EntryScreen::pickMenu() {
         people::openProfile(author_);
         return;
 #endif
+      } else if (key == "song") {
+        link_.open(song_);
+        view_ = View::Link;
       } else if (key == "link") {
         link_.open(url_);
         view_ = View::Link;

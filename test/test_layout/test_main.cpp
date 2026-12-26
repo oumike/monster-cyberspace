@@ -612,6 +612,24 @@ void test_feed_row() {
   TEST_ASSERT_TRUE(r.line2 == U"[deleted]");
 }
 
+void test_song_row() {
+  Entry e = feedEntry();
+  e.song = Song{"Boards", "Roygbiv", "ambient", "https://youtu.be/x"};
+  const Theme& t = defaultTheme();
+  FeedRow r = layoutSongRow(e, kTs, 40, t);
+  TEST_ASSERT_TRUE(r.line1 == U"Boards \u2013 Roygbiv");
+  TEST_ASSERT_TRUE(r.line2 == U"ambient \u00b7 tardibyte \u00b7 3h \u00b7 \u21a95");
+  TEST_ASSERT_TRUE(layoutSongRow(e, kTs, 40, t, 5).line1 == U"Board");
+  e.contentWarning = "loud";
+  r = layoutSongRow(e, kTs, 40, t);
+  TEST_ASSERT_TRUE(r.line1 == U"CW: loud");
+  TEST_ASSERT_TRUE(r.line2 == U"tardibyte \u00b7 3h \u00b7 \u21a95");
+  e.deleted = true;
+  TEST_ASSERT_TRUE(layoutSongRow(e, kTs, 40, t).line1 == U"[deleted]");
+  e = feedEntry();  // no song: the Feed's row
+  TEST_ASSERT_TRUE(layoutSongRow(e, kTs, 40, t).line2 == layoutFeedRow(e, false, kTs, 40, t).line2);
+}
+
 void test_self_gold_ignores_case() {
   std::deque<CircMessage> d{msg("m1", "OuMike", "me")};
   auto lines = body(layoutRoom(d, opts(TextSize::Compact, 53)));
@@ -1507,6 +1525,7 @@ int main() {
   RUN_TEST(test_image_only_no_double_url);
   RUN_TEST(test_mention_tint);
   RUN_TEST(test_self_gold);
+  RUN_TEST(test_song_row);
   RUN_TEST(test_self_gold_ignores_case);
   RUN_TEST(test_muted_skipped);
   RUN_TEST(test_long_no_space_message);

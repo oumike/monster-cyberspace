@@ -22,7 +22,7 @@ constexpr int64_t kAgeRefreshMs = 30000;  // re-lay rows so "3m" keeps up
 
 enum PaletteItem {
   kNew, kRefresh, kWatched, kBookmarks, kTopics, kTextSize,
-  kInfo, kMembers, kJoin, kLeave, kMakeMine, kProfile, kOlder,
+  kInfo, kMembers, kJoin, kLeave, kMakeMine, kProfile, kOlder, kJukebox, kGenre, kAllGenres,
 };
 
 bool compact() { return app().cfg.textSize == TextSize::Compact; }
@@ -36,7 +36,9 @@ void FeedListScreen::enter(const std::string& arg) {
   palette_ = confirm_ = false;
   box_.close();
   info_.close();
-  if (kind_ == Kind::Guild || kind_ == Kind::User || kind_ == Kind::Topic) slug_ = arg;
+  if (kind_ == Kind::Guild || kind_ == Kind::User || kind_ == Kind::Topic ||
+      kind_ == Kind::Jukebox)
+    slug_ = arg;
   asked_ = false;
   dirty_ = true;
   // The feed shows what it holds at once; a side list waits for its own
@@ -74,6 +76,7 @@ void FeedListScreen::open() {
     case Kind::Guild: feedSource().command(Command{CmdType::OpenGuild, slug_}); break;
     case Kind::User: feedSource().command(Command{CmdType::OpenUserPosts, slug_}); break;
     case Kind::Topic: feedSource().command(Command{CmdType::OpenTopic, slug_}); break;
+    case Kind::Jukebox: feedSource().command(Command{CmdType::OpenJukebox, slug_}); break;
     case Kind::Following: feedSource().command(Command{CmdType::OpenFollowingPosts}); break;
   }
 }
@@ -86,8 +89,11 @@ void FeedListScreen::requestMore() {
     c.n = 1;
     return feedSource().command(c);
   }
-  if (kind_ == Kind::User || kind_ == Kind::Topic) {
-    Command c{kind_ == Kind::User ? CmdType::OpenUserPosts : CmdType::OpenTopic, slug_};
+  if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Jukebox) {
+    Command c{kind_ == Kind::User    ? CmdType::OpenUserPosts
+              : kind_ == Kind::Topic ? CmdType::OpenTopic
+                                     : CmdType::OpenJukebox,
+              slug_};
     c.n = 1;
     return feedSource().command(c);
   }
@@ -161,6 +167,10 @@ void FeedListScreen::onKey(const KeyEvent& k) {
         router::go(router::Id::Topics);
         break;
       }
+      if (kind_ == Kind::Jukebox && !slug_.empty()) {
+        router::go(router::Id::Jukebox);  // from a genre to all of them
+        break;
+      }
       router::go(kind_ == Kind::Feed || kind_ == Kind::Following ? router::Id::Home
                  : kind_ == Kind::Guild ? router::Id::GuildList
                                         : router::Id::FeedList);
@@ -202,7 +212,15 @@ void FeedListScreen::openPalette() {
     add(kRefresh, U"Refresh");
     acts_.push_back(kTextSize);
     items.push_back(ListItem{ui::textSizeItem(), U""});
-  } else if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Following) {
+  } else if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Following || kind_ == Kind::Jukebox) {
+    if (kind_ == Kind::Jukebox) {
+      const int i = list_.selected();
+      if (i >= 0 && i < int(genres_.size()) && !genres_[i].empty() && slug_.empty()) {
+        acts_.push_back(kGenre);
+        items.push_back(ListItem{U"More " + utf8ToU32(genres_[i]), U""});
+      }
+      if (!slug_.empty()) add(kAllGenres, U"All genres");
+    }
     if (kind_ == Kind::User) add(kProfile, U"Profile");
     // Following finds few entries a scan; touch has no Down to page on.
     if (kind_ == Kind::Following && more_ && !asked_) add(kOlder, U"Load older");
@@ -215,6 +233,7 @@ void FeedListScreen::openPalette() {
     add(kWatched, U"Watched threads");
     add(kBookmarks, U"Bookmarks");
     add(kTopics, U"Topics");
+    add(kJukebox, U"Jukebox");
     acts_.push_back(kTextSize);
     items.push_back(ListItem{ui::textSizeItem(), U""});
   }
@@ -311,6 +330,14 @@ void FeedListScreen::paletteKey(const KeyEvent& k) {
         case kBookmarks:
           router::go(router::Id::Bookmarks);
           break;
+        case kJukebox:
+        case kAllGenres:
+          router::go(router::Id::Jukebox);
+          break;
+        case kGenre:
+          if (const int i = list_.selected(); i >= 0 && i < int(genres_.size()))
+            router::go(router::Id::Jukebox, std::string(genres_[i]));
+          break;
         case kTopics:
           router::go(router::Id::Topics);
           break;
@@ -382,6 +409,7 @@ void FeedListScreen::rebuild(int cols, const Theme& t) {
   std::vector<FeedRow> rows;
   rows.reserve(entries.size() + 1);
   ids_.clear();
+  genres_.clear();
   replyIds_ = std::move(replyIds);
   // The Feed's first row composes: one Select opens the Composer, with no menu
   // in the way, so a d-pad and Select alone can write a post. A guild's does
@@ -403,7 +431,13 @@ void FeedListScreen::rebuild(int cols, const Theme& t) {
   empty_ = entries.empty();
   for (size_t i = 0; i < entries.size(); ++i) {
     // With the side strip, the head lines stay in the plain font.
-    rows.push_back(layoutFeedRow(entries[i], marked[i], now, cols, t, board::sideNav() ? cols : headCols() - EntryList::kBarCols));
+    const int head = board::sideNav() ? cols : headCols() - EntryList::kBarCols;
+    if (kind_ == Kind::Jukebox) {
+      rows.push_back(layoutSongRow(entries[i], now, cols, t, head));
+      genres_.push_back(entries[i].song.genre);
+    } else {
+      rows.push_back(layoutFeedRow(entries[i], marked[i], now, cols, t, head));
+    }
     ids_.push_back(entries[i].id);
     if (side && sel < 0 && entries[i].id == selId_) sel = int(i);
   }
@@ -436,6 +470,7 @@ std::u32string FeedListScreen::title() const {
   if (kind_ == Kind::Guild) return guildTitle();
   if (kind_ == Kind::User) return U"entries \u00b7 @" + utf8ToU32(slug_);
   if (kind_ == Kind::Topic) return U"#" + utf8ToU32(slug_);
+  if (kind_ == Kind::Jukebox) return slug_.empty() ? U"Jukebox" : U"Jukebox \u00b7 " + utf8ToU32(slug_);
   return kind_ == Kind::Feed        ? U"Feed \u21BB 2m"
          : kind_ == Kind::Watched   ? U"Watched"
          : kind_ == Kind::Following ? U"Following"
@@ -455,6 +490,7 @@ const char* FeedListScreen::emptyText(bool loading) const {
          : kind_ == Kind::Guild   ? "no threads yet"
          : kind_ == Kind::User    ? (self ? "no entries yet" : "no public entries")
          : kind_ == Kind::Topic   ? "no entries"
+         : kind_ == Kind::Jukebox ? "no songs"
          : kind_ == Kind::Following ? (more_ ? (board::hasTouch() ? "none in recent entries: \u22ef, Load older"
                                                                  : "none in recent entries: \u2193 for older")
                                              : "nothing from people you follow")
@@ -472,6 +508,8 @@ void FeedListScreen::hints(const char32_t*& keys, const char32_t*& touch) const 
                                   ? U"\u2191\u2193 pick  \u25CF open  \u2190 home  ctrl cmds"
            : kind_ == Kind::Guild ? U"\u2191\u2193 pick  \u25CF open  \u2190 guilds  ctrl cmds"
            : kind_ == Kind::User  ? U"\u2191\u2193 pick  \u25CF open  \u2190 profile  ctrl cmds"
+           : kind_ == Kind::Jukebox && !slug_.empty()
+               ? U"\u2191\u2193 pick  \u25CF open  \u2190 all genres  ctrl cmds"
            : kind_ == Kind::Topic ? U"\u2191\u2193 pick  \u25CF open  \u2190 topics  ctrl cmds"
                                   : U"\u2191\u2193 pick  \u25CF open  \u2190 feed  ctrl cmds";
     touch = U"tap to open  hold: menu";

@@ -99,6 +99,7 @@ class EntryScreen : public Screen {
   std::string target_;        // the entry or reply a menu acts on
   bool targetReply_ = false;  // target_ is a reply
   std::string url_;           // the target's link, for Show link
+  std::string song_;          // the target's song, for Show song link
   std::string author_;        // the target's author, for Author's profile
   bool attendeesAsked_ = false;  // Attendees picked: open the list when it arrives
   int attendeesRow_ = 0;         // the row to select then (More… keeps its place)

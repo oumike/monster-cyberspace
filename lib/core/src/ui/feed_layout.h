@@ -27,6 +27,11 @@ struct FeedRow {
 FeedRow layoutFeedRow(const Entry& e, bool bookmarked, int64_t nowMs, int cols, const Theme& t,
                       int headCols = -1);
 
+// A Jukebox row. line1: "artist – title", or the content warning or
+// "[deleted]"; line2 dim: "genre · nick · 3h · ↩5". An entry without a song
+// gets its Feed row.
+FeedRow layoutSongRow(const Entry& e, int64_t nowMs, int cols, const Theme& t, int headCols = -1);
+
 // line1: "#name", cut to headCols (cols when negative); line2 dim: "42 entries".
 FeedRow layoutTopicRow(const Topic& topic, int cols, const Theme& t, int headCols = -1);
 

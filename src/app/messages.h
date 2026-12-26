@@ -58,6 +58,7 @@ enum class CmdType {
   OpenBookmarks,         // n = 1 to append the next page
   OpenTopics,            // every topic, most entries first
   OpenTopic,             // a = topic name; n = 1 to append the next page
+  OpenJukebox,           // entries with a song; a = genre, "" for all; n = 1 to append the next page
   // Guilds.
   OpenGuilds,            // n = 1 to append the next page
   OpenGuild,             // a = slug; loads the guild and its first threads

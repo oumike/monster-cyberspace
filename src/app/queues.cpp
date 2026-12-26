@@ -69,6 +69,7 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenWatched:
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopic:
+    case CmdType::OpenJukebox:
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
     case CmdType::OpenUserPosts:

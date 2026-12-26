@@ -85,6 +85,7 @@ enum class Id {
   Notifications,  // the Unread screen
   Topics,         // every topic, from the Feed's commands
   Topic,          // a topic's entries; arg = its name
+  Jukebox,        // entries with a song, from the Feed's commands; arg = genre, "" for all
   Following,      // entries by people I follow (Home)
   UserReplies,    // a user's replies; arg = username
   UserGuilds,     // the guilds a user is in; arg = username

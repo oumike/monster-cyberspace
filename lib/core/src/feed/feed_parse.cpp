@@ -74,6 +74,11 @@ void fillEntry(JsonVariantConst d, Entry& e) {
     }
   }
   attachments(d["attachments"], e.attachments);
+  for (JsonVariantConst a : d["attachments"].as<JsonArrayConst>()) {
+    if (str(a["type"]) != "audio" || str(a["src"]).empty()) continue;
+    e.song = Song{str(a["artist"]), str(a["title"]), str(a["genre"]), str(a["src"])};
+    break;
+  }
   e.createdMs = parseIsoMs(str(d["createdAt"]));
   e.replies = d["repliesCount"].as<int>();
   e.isPublic = d["isPublic"].as<bool>();

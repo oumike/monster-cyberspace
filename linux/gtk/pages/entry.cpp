@@ -410,6 +410,7 @@ class EntryPage : public Page {
       e.author = p->author;
       e.slug = p->slug;
       e.guildSlug = p->guildSlug;
+      e.song.src = p->song.src;
       e.body = p->body;
       e.deleted = p->deleted;
       e.repliesDisabled = p->repliesDisabled;
@@ -455,6 +456,8 @@ class EntryPage : public Page {
     }
     items.push_back({"Show link", [url] { openLinkAsk(url); }});
     items.push_back({"Copy link", [url] { copyText(url); }});
+    if (!e.deleted && !e.song.src.empty() && !(hidden_ && !revealed_))
+      items.push_back({"Show song link", [src = e.song.src] { openLinkAsk(src); }});
     if (!e.deleted) items.push_back({"Copy text", [b = e.body] { copyText(u32ToUtf8(markdownToText(b))); }});
     if (RC_FEAT_PEOPLE && !e.author.empty())
       items.push_back({"Author's profile", [a = e.author] { go(PageId::Profile, a); }});

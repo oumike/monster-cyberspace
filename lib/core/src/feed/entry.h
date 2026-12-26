@@ -14,6 +14,11 @@ struct EntryEvent {
   int utcOffsetMin = 0;
 };
 
+// An entry's song (its first audio attachment with a link).
+struct Song {
+  std::string artist, title, genre, src;  // src "": no song
+};
+
 struct Entry {
   std::string id, author, authorId, title, slug, contentWarning, body, guildSlug;
   std::vector<std::string> topics, attachments;  // attachments as display text
@@ -23,6 +28,7 @@ struct Entry {
   bool repliesDisabled = false;  // nobody can reply, the author included
   bool hasEvent = false;         // event holds a title and a start
   EntryEvent event;
+  Song song;
 };
 
 // GET /v1/posts/:id/attend. known is false until it has loaded.

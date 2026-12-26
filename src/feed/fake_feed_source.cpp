@@ -239,6 +239,7 @@ class FakeFeedSource : public FeedSource {
   void openFollowingPosts();
   void openTopics();
   void openTopic(const std::string& name);
+  void openJukebox(const std::string& genre);
 #if RC_FEAT_PROGRAMS
   void openPrograms();
   void openProgram(const std::string& id, int release);
@@ -334,6 +335,11 @@ void FakeFeedSource::seed() {
     if (n == 3) e.contentWarning = "spiders";
     if (n == 5) e.nsfw = true;
     if (n == 4) e.attachments = {"[img]", "[song] Boards of Canada \xE2\x80\x93 Roygbiv"};
+    if (n == 4) e.song = Song{"Boards of Canada", "Roygbiv", "ambient", "https://youtu.be/demo-one"};
+    if (n == 6) {
+      e.attachments = {"[song] Kraftwerk \xE2\x80\x93 Computer World"};
+      e.song = Song{"Kraftwerk", "Computer World", "electronic", "https://youtu.be/demo-two"};
+    }
     if (n == 7) {
       e.title = "a week on a handheld";
       e.body = longMarkdown();
@@ -541,6 +547,10 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::OpenUserPosts:
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openUserPosts(c.a);
+      break;
+    case CmdType::OpenJukebox:
+      if (c.n == 1) post(EvtType::SideListUpdated);  // one page
+      else openJukebox(c.a);
       break;
     case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
@@ -1473,6 +1483,20 @@ void FakeFeedSource::openTopics() {
     s.topicsLoaded = true;
   });
   post(EvtType::TopicsUpdated);
+}
+
+void FakeFeedSource::openJukebox(const std::string& genre) {
+  std::vector<Entry> entries;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const Entry& e : entries_)
+      if (!e.song.src.empty() && (genre.empty() || e.song.genre == genre)) entries.push_back(e);
+  }
+  lockedFeed().with([&](FeedState& s) {
+    s.store.setSideList(std::move(entries), "", false);
+    s.loading = false;
+  });
+  post(EvtType::SideListUpdated);
 }
 
 void FakeFeedSource::openTopic(const std::string& name) {

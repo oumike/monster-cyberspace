@@ -32,6 +32,7 @@ enum class PageId {
   Topics,
   Topic,          // arg = topic name
   Following,
+  Jukebox,        // arg = genre, "" for all
   Guilds,
   Guild,          // arg = slug
   Members,        // arg = slug

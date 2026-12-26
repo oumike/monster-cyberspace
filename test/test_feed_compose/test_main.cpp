@@ -165,6 +165,19 @@ void test_guild_thread_json_ignores_flags() {
   TEST_ASSERT_EQUAL_STRING("{\"content\":\"hi\"}", guildThreadJson(d).c_str());
 }
 
+void test_no_replies_only_in_a_new_entry() {
+  EntryDraft d;
+  d.body = "hi";
+  d.noReplies = true;
+  TEST_ASSERT_EQUAL_STRING("{\"content\":\"hi\",\"repliesDisabled\":true}", entryJson(d).c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"content\":\"hi\"}", guildThreadJson(d).c_str());
+  JsonDocument doc;  // fixed once published: the API answers 400
+  deserializeJson(doc, entryPatchJson(d, false));
+  TEST_ASSERT_TRUE(doc["repliesDisabled"].isUnbound());
+  deserializeJson(doc, entryPatchJson(d, true));
+  TEST_ASSERT_TRUE(doc["repliesDisabled"].isUnbound());
+}
+
 void test_entry_patch_json_sends_everything() {
   EntryDraft d;
   d.body = "new body";
@@ -390,6 +403,7 @@ int main() {
   RUN_TEST(test_guild_thread_json_minimal);
   RUN_TEST(test_guild_thread_json_full);
   RUN_TEST(test_guild_thread_json_ignores_flags);
+  RUN_TEST(test_no_replies_only_in_a_new_entry);
   RUN_TEST(test_entry_patch_json_sends_everything);
   RUN_TEST(test_entry_patch_json_full);
   RUN_TEST(test_entry_patch_json_guild_thread);

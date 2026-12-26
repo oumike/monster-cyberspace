@@ -90,6 +90,7 @@ std::string entryJson(const EntryDraft& d) {
   }
   if (d.isPublic) doc["isPublic"] = true;
   if (d.nsfw) doc["isNSFW"] = true;
+  if (d.noReplies) doc["repliesDisabled"] = true;
   if (!cw.empty()) doc["contentWarning"] = std::string(cw);
   if (d.hasEvent) addEvent(doc, d.event);
   return serialize(doc);

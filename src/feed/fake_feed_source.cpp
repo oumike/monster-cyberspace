@@ -672,6 +672,7 @@ void FakeFeedSource::postEntry(const Command& c) {
     d.cw = doc["contentWarning"] | "";
     d.isPublic = doc["isPublic"] | false;
     d.nsfw = doc["isNSFW"] | false;
+    d.noReplies = doc["repliesDisabled"] | false;
     for (JsonVariantConst t : doc["topics"].as<JsonArrayConst>()) {
       if (!d.topics.empty()) d.topics += ",";
       d.topics += t.as<const char*>() ? t.as<const char*>() : "";
@@ -699,6 +700,7 @@ void FakeFeedSource::postEntry(const Command& c) {
     e.topics = splitTopics(d.topics);
     e.isPublic = d.isPublic;
     e.nsfw = d.nsfw;
+    e.repliesDisabled = d.noReplies;
     e.createdMs = epochMs();
     if (doc["event"].is<JsonObjectConst>()) {
       why = applyEvent(doc["event"], e, e.createdMs);

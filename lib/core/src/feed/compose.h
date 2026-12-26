@@ -13,6 +13,7 @@ namespace rc {
 struct EntryDraft {
   std::string title, body, topics, cw;  // topics: comma-separated as typed
   bool isPublic = false, nsfw = false;
+  bool noReplies = false;  // a new Feed entry only: fixed once published
   // The entry's event (API 0.9.6). hadEvent: the edited entry had one, so
   // its removal is sent.
   bool hasEvent = false, hadEvent = false;
@@ -28,7 +29,7 @@ std::vector<std::string> splitTopics(std::string_view s);
 std::string validateDraft(const EntryDraft& d);
 // Trims the title and cw. Leaves out an empty (or whitespace-only) title,
 // empty topics and an empty cw; leaves out
-// isPublic and isNSFW when false. The event when the draft has one.
+// isPublic, isNSFW and repliesDisabled when false. The event when the draft has one.
 std::string entryJson(const EntryDraft& d);
 // For guild threads; the caller validates with validateDraft (cw/isPublic/nsfw
 // ignored). Leaves out an empty title and empty topics; never writes isPublic,

@@ -33,7 +33,7 @@ bool sameEvent(const EntryEvent& a, const EntryEvent& b) {
 
 bool sameDraft(const EntryDraft& a, const EntryDraft& b) {
   return a.title == b.title && a.body == b.body && a.topics == b.topics && a.cw == b.cw &&
-         a.isPublic == b.isPublic && a.nsfw == b.nsfw && a.hasEvent == b.hasEvent &&
+         a.isPublic == b.isPublic && a.nsfw == b.nsfw && a.noReplies == b.noReplies && a.hasEvent == b.hasEvent &&
          (!a.hasEvent || sameEvent(a.event, b.event));
 }
 
@@ -241,6 +241,10 @@ class ComposerPage : public Page {
       nsfw_ = gtk_check_button_new_with_label("NSFW");
       gtk_box_pack_start(GTK_BOX(checks), public_, FALSE, FALSE, 0);
       gtk_box_pack_start(GTK_BOX(checks), nsfw_, FALSE, FALSE, 0);
+      if (!editing_) {  // fixed once published
+        noReplies_ = gtk_check_button_new_with_label("No replies");
+        gtk_box_pack_start(GTK_BOX(checks), noReplies_, FALSE, FALSE, 0);
+      }
       field("", checks);
       cw_ = gtk_entry_new();
       gtk_entry_set_placeholder_text(GTK_ENTRY(cw_), "Content warning (optional)");
@@ -265,7 +269,7 @@ class ComposerPage : public Page {
     auto changed = +[](GtkWidget*, gpointer p) { static_cast<ComposerPage*>(p)->save(); };
     for (GtkWidget* e : {title_, topics_, cw_})
       if (e) g_signal_connect(e, "changed", G_CALLBACK(changed), this);
-    for (GtkWidget* c : {public_, nsfw_})
+    for (GtkWidget* c : {public_, nsfw_, noReplies_})
       if (c) g_signal_connect(c, "toggled", G_CALLBACK(changed), this);
     g_signal_connect(gtk_text_view_get_buffer(GTK_TEXT_VIEW(body_)), "changed",
                      G_CALLBACK(+[](GtkTextBuffer*, gpointer p) { static_cast<ComposerPage*>(p)->save(); }),
@@ -373,6 +377,7 @@ class ComposerPage : public Page {
     if (cw_) gtk_entry_set_text(GTK_ENTRY(cw_), d.cw.c_str());
     if (public_) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(public_), d.isPublic);
     if (nsfw_) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(nsfw_), d.nsfw);
+    if (noReplies_) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(noReplies_), d.noReplies);
     loading_ = false;
   }
 
@@ -386,6 +391,7 @@ class ComposerPage : public Page {
     if (cw_) d.cw = entryText(cw_);
     if (public_) d.isPublic = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(public_));
     if (nsfw_) d.nsfw = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(nsfw_));
+    if (noReplies_) d.noReplies = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(noReplies_));
     sync();
   }
 
@@ -403,7 +409,7 @@ class ComposerPage : public Page {
                                            : app().conn == 0 ? "Offline"
                                                              : "");
     // No edits while the post is in flight.
-    for (GtkWidget* w : {title_, body_, topics_, cw_, public_, nsfw_, post_, discard_, event_, unevent_})
+    for (GtkWidget* w : {title_, body_, topics_, cw_, public_, nsfw_, noReplies_, post_, discard_, event_, unevent_})
       if (w) gtk_widget_set_sensitive(w, !gPosting);
   }
 
@@ -464,6 +470,7 @@ class ComposerPage : public Page {
   GtkWidget* topics_;
   GtkWidget* public_ = nullptr;
   GtkWidget* nsfw_ = nullptr;
+  GtkWidget* noReplies_ = nullptr;
   GtkWidget* cw_ = nullptr;
   GtkWidget* count_;
   GtkWidget* status_;

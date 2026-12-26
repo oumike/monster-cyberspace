@@ -41,7 +41,7 @@ class ComposerScreen : public Screen {
   bool consumesBackspace() const override;
 
  private:
-  enum Field { kTitle, kBody, kTopics, kPublic, kNsfw, kCw, kFieldCount };
+  enum Field { kTitle, kBody, kTopics, kPublic, kNsfw, kNoReplies, kCw, kFieldCount };
   enum class Menu { None, Actions, ConfirmPost, ConfirmDiscard };
 
   void fieldKey(const KeyEvent&);
@@ -59,11 +59,13 @@ class ComposerScreen : public Screen {
 
   // Where sync puts the fields, from the screen's rows.
   struct Rows {
-    int cw, check, topics, title, label, bodyTop, bodyBottom;
+    int cw, check, check2, topics, title, label, bodyTop, bodyBottom;
     int pad;  // touch boards pad the title with a row above and below
   };
-  // button: rows under the fields kept for the Post button.
-  static Rows layout(int rows, bool small, bool guild, int button = 0);
+  // button: rows under the fields kept for the Post button. wrapChecks: No
+  // replies on a row of its own (check2), where the screen is narrow.
+  static Rows layout(int rows, bool small, bool guild, int button, bool wrapChecks);
+  void step(int d);  // the focus to the field above or below
   std::u32string statusTitle(bool guild) const;  // takes the feed lock for a guild
   void hints(bool guild, const char32_t*& hint, const char32_t*& touch) const;
   void sync();
@@ -88,7 +90,7 @@ class ComposerScreen : public Screen {
     int16_t index = 0;
   };
 
-  FieldTap titleTap_, publicField_, nsfwField_;
+  FieldTap titleTap_, publicField_, nsfwField_, noRepliesField_;
   // The Post button: a tap emits {Activate}.
   struct PostTap final : lvui::Tappable {
     void tapped(lv_obj_t* obj, bool hold) override;
@@ -105,6 +107,7 @@ class ComposerScreen : public Screen {
     lv_obj_t* checkFocus_ = nullptr;  // an outlined theme's focused checkbox
     lv_obj_t* publicTap_ = nullptr;
     lv_obj_t* nsfwTap_ = nullptr;
+    lv_obj_t* noRepliesTap_ = nullptr;
     lv_obj_t* postButton_ = nullptr;  // board::postButton
     lv_obj_t* postLabel_ = nullptr;
     SyncGate<3> gate_;  // the update check, fresh with each tree

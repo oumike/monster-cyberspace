@@ -386,6 +386,7 @@ void RoomScreen::send() {
 void RoomScreen::openWriter(const std::u32string& text) {
   spell_.hide();
   slash_.close();
+  box_.close();  // a failed send can bring the text back under an open menu
   input_.clear();
   body_.clear();
   for (char32_t c : text) body_.insert(c);

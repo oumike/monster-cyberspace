@@ -10,6 +10,7 @@
 
 #include "app/app_state.h"
 #include "chat/chat_source.h"
+#include "chat/message_draft.h"
 #include "chat/presence.h"
 #include "chat/typing.h"
 #include "gapp.h"
@@ -311,6 +312,10 @@ class RoomPage : public Page {
       const std::string text = entryText(entry_);
       if (!text.empty() && text[0] == '/' && text.find(' ') == std::string::npos) {
         const auto matches = paletteMatches(dm_ ? PaletteKind::Cmail : PaletteKind::Circ, utf8ToU32(text));
+        if (!matches.empty() && matches.front()->label == U"/art") {
+          writeLines("/art\n");
+          return TRUE;
+        }
         if (!matches.empty()) {
           const std::time_t t = std::time(nullptr);
           std::tm tm{};
@@ -360,6 +365,11 @@ class RoomPage : public Page {
   void send() {
     const std::string text = entryText(entry_);
     if (text.find_first_not_of(" \t") == std::string::npos) return;
+    sendText(text);
+  }
+
+  // The entry keeps its text when this refuses.
+  void sendText(const std::string& text) {
     if (app().conn == 0) {
       banner("Offline: not sent", true);
       return;
@@ -374,6 +384,18 @@ class RoomPage : public Page {
     log_.scrollToBottom();
     relayout_ = true;
     chatSource().command(Command{CmdType::Send, slug_, text});
+  }
+
+  // A message of several lines. Cancel, or a send refused here, puts the
+  // text in the entry (which shows its line breaks), so none of it is lost.
+  void writeLines(std::string text) {
+    const bool ok = askText(dm_ ? "Write to @" + partner_ : "Write to #" + slug_,
+                            "At most 10 lines (art: 25 under /art, 80 columns)", text, false, true);
+    const char* err = ok ? messageError(text) : nullptr;
+    if (err) banner(err, true);
+    gtk_entry_set_text(GTK_ENTRY(entry_), text.c_str());
+    gtk_editable_set_position(GTK_EDITABLE(entry_), -1);
+    if (ok && !err) sendText(messageToSend(text));
   }
 
   void insertText(const std::string& s) {
@@ -394,6 +416,7 @@ class RoomPage : public Page {
 
   void roomMenu(const GdkEvent* ev) {
     std::vector<MenuItem> items;
+    items.push_back({"Write more lines\u2026", [this] { writeLines(entryText(entry_)); }});
     if (dm_) {
       const std::string partner = partner_;
       items.push_back({"Profile", [partner] {
@@ -482,20 +505,18 @@ class RoomPage : public Page {
                        gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), c.c_str(), -1);
                      }});
     if (!m.username.empty() && !dm_) items.push_back({"Profile", [n = m.username] { go(PageId::Profile, n); }});
-    if (!dm_) {
-      if (own) {
-        items.push_back({"Delete", [id] {
-                           if (!confirm("Delete this message?", "Delete")) return;
-                           chatSource().command(Command{CmdType::Delete, id});
-                         }});
-      } else {
-        items.push_back({"Report\u2026", [id] {
-                           if (!confirm("Report this message?", "Report\u2026")) return;
-                           std::string reason;
-                           if (!askText("Report", "Reason (optional)", reason)) return;
-                           chatSource().command(Command{CmdType::Flag, id, reason});
-                         }});
-      }
+    if (own) {
+      items.push_back({"Delete", [id] {
+                         if (!confirm("Delete this message?", "Delete")) return;
+                         chatSource().command(Command{CmdType::Delete, id});
+                       }});
+    } else if (!dm_) {
+      items.push_back({"Report\u2026", [id] {
+                         if (!confirm("Report this message?", "Report\u2026")) return;
+                         std::string reason;
+                         if (!askText("Report", "Reason (optional)", reason)) return;
+                         chatSource().command(Command{CmdType::Flag, id, reason});
+                       }});
     }
     popupMenu(items, nullptr, ev);
   }

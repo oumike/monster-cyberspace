@@ -64,6 +64,9 @@ void RoomScreen::enter(const std::string& slug) {
   lastMarkRead_ = 0;
   typingOn_ = false;
   lastTypingPost_ = 0;
+  // A message still being written here comes back; another room's goes.
+  if (writing_ && writeSlug_ == slug_) view_ = View::Write;
+  else closeWriter();
   if (dm_) {
     partner_ = lockedChat().with([&](ChatState& s) {
       for (const auto& c : s.conversations)
@@ -113,7 +116,7 @@ bool RoomScreen::drawerDocked() const { return drawerDockable() && !app().cfg.us
 
 void RoomScreen::noteTyping() {
   if (!dm_) return;
-  if (input_.text().empty()) {
+  if (writing_ ? body_.length() == 0 : input_.text().empty()) {
     stopTyping();
     return;
   }
@@ -135,11 +138,12 @@ void RoomScreen::stopTyping() {
 
 bool RoomScreen::hasOverlay() const {
   // The drawer is not an overlay: it persists across rooms.
+  if (writing_) return view_ != View::Write;  // the text itself is no overlay
   return view_ != View::None || reasonMode_ || slash_.isOpen() || !log_.following();
 }
 
 void RoomScreen::closeOverlays() {
-  view_ = View::None;
+  view_ = under();
   box_.close();
   slash_.close();
   if (reasonMode_) {
@@ -182,6 +186,7 @@ void RoomScreen::insertText(const std::u32string& s) {
 
 void RoomScreen::onKey(const KeyEvent& k) {
   if (view_ == View::Menu) return menuKey(k);
+  if (view_ == View::Write) return writeKey(k);
   if (view_ != View::None) return viewerKey(k);
   if (reasonMode_) return reasonKey(k);
   typingKey(k);
@@ -346,6 +351,11 @@ void RoomScreen::pickSlash(int i) {
   if (i < 0 || i >= int(slashHits_.size())) return;
   std::tm tm{};
   const std::tm* clock = nullptr;
+  // The art goes on the lines after the command.
+  if (slashHits_[i]->label == U"/art") {
+    openWriter(U"/art\n");
+    return;
+  }
   const int64_t ms = nowEpochMs();
   if (ms >= 1700000000000LL) {
     time_t t = time_t(ms / 1000);
@@ -369,6 +379,111 @@ void RoomScreen::send() {
   typingOn_ = false;  // the server clears the flag on send
   relayout_ = true;
   chatSource().command(Command{CmdType::Send, slug_, u32ToUtf8(pending_)});
+}
+
+// ---- the editor for several lines ----
+
+void RoomScreen::openWriter(const std::u32string& text) {
+  spell_.hide();
+  slash_.close();
+  input_.clear();
+  body_.clear();
+  for (char32_t c : text) body_.insert(c);
+  writeSlug_ = slug_;
+  writing_ = true;
+  view_ = View::Write;
+  ui::showKeyboard();
+}
+
+void RoomScreen::closeWriter(const std::u32string& toInput) {
+  writing_ = false;
+  view_ = View::None;
+  body_.clear();
+  if (!toInput.empty()) input_.setText(toInput);
+}
+
+void RoomScreen::openWriteMenu() {
+  menuKeys_ = {"send", "discard"};
+  openMenu(Menu::Write, U"message", {ListItem{U"Send", U""}, ListItem{U"Discard\u2026", U"", ItemTone::Error}});
+}
+
+void RoomScreen::askDiscard() {
+  if (body_.length() == 0) {
+    closeWriter();
+    stopTyping();
+    return;
+  }
+  menuKeys_ = {"cancel", "discard"};
+  openMenu(Menu::ConfirmDiscard, U"discard this message?",
+           {ListItem{U"Cancel", U""}, ListItem{U"Discard", U"", ItemTone::Error}});
+}
+
+void RoomScreen::sendWritten() {
+  const std::string text = body_.utf8();
+  if (const char* err = messageError(text)) {
+    ui::banner(err, true);
+    return;
+  }
+  if (app().conn == 0) {
+    ui::banner("Offline: not sent", true);
+    return;
+  }
+  if (!pending_.empty()) {
+    ui::banner("Still sending\u2026", true);
+    return;
+  }
+  const std::string out = messageToSend(text);
+  pending_ = utf8ToU32(out);
+  closeWriter();
+  typingOn_ = false;  // the server clears the flag on send
+  log_.follow();
+  relayout_ = true;
+  chatSource().command(Command{CmdType::Send, slug_, out});
+}
+
+void RoomScreen::writeKey(const KeyEvent& k) {
+  switch (k.action) {
+    case Action::Char:
+      body_.insert(k.ch);
+      noteTyping();
+      break;
+    case Action::Select:
+      body_.insert(U'\n');
+      noteTyping();
+      break;
+    case Action::Backspace:
+      body_.backspace();
+      noteTyping();
+      break;
+    case Action::Left:
+      body_.left();
+      break;
+    case Action::Right:
+      body_.right();
+      break;
+    case Action::Up:
+      body_.up(writeCols_);
+      break;
+    case Action::Down:
+      body_.down(writeCols_);
+      break;
+    case Action::Focus:
+      body_.setCursor(k.index);
+      break;
+    case Action::Palette:
+    case Action::Options:
+      openWriteMenu();
+      break;
+    case Action::Back: {
+      // One line goes back to the input line; more would be lost, so ask.
+      const std::u32string text = body_.text();
+      if (text.find(U'\n') == std::u32string::npos) closeWriter(text);
+      else askDiscard();
+      break;
+    }
+    default:
+      break;
+  }
 }
 
 void RoomScreen::reasonKey(const KeyEvent& k) {
@@ -447,14 +562,15 @@ void RoomScreen::openRoomMenu() {
 #if RC_FEAT_CMAIL
   if (dm_) {
 #if RC_FEAT_PEOPLE
-    menuKeys_ = {"profile", "read", "close"};
+    menuKeys_ = {"write", "profile", "read", "close"};
     openMenu(Menu::Room, utf8ToU32("@" + partner_),
-             {ListItem{U"Profile", U""}, ListItem{U"Mark read", U""},
+             {ListItem{U"Write more lines\u2026", U""}, ListItem{U"Profile", U""}, ListItem{U"Mark read", U""},
               ListItem{U"Close conversation", U""}});
 #else
-    menuKeys_ = {"read", "close"};
+    menuKeys_ = {"write", "read", "close"};
     openMenu(Menu::Room, utf8ToU32("@" + partner_),
-             {ListItem{U"Mark read", U""}, ListItem{U"Close conversation", U""}});
+             {ListItem{U"Write more lines\u2026", U""}, ListItem{U"Mark read", U""},
+              ListItem{U"Close conversation", U""}});
 #endif
     return;
   }
@@ -468,6 +584,8 @@ void RoomScreen::openRoomMenu() {
     menuKeys_.insert(menuKeys_.begin() + 1, hidden ? "showusers" : "hideusers");
     items.insert(items.begin() + 1, ListItem{hidden ? U"Show user list" : U"Hide user list", U""});
   }
+  menuKeys_.insert(menuKeys_.begin() + 1, "write");
+  items.insert(items.begin() + 1, ListItem{U"Write more lines\u2026", U""});
   openMenu(Menu::Room, utf8ToU32("#" + slug_), std::move(items));
 }
 
@@ -514,11 +632,10 @@ void RoomScreen::openMessageMenu() {
 #if RC_FEAT_PEOPLE
     if (!m.username.empty() && !dm_) add(U"Profile", "profile");
 #endif
-    // C-Mail has no delete or report.
-    if (dm_) {
-    } else if (own) {
+    // C-Mail has no report.
+    if (own) {
       add(U"Delete", "delete", ItemTone::Error);
-    } else {
+    } else if (!dm_) {
       add(U"Report", "report", ItemTone::Error);
     }
   }
@@ -533,7 +650,7 @@ void RoomScreen::menuKey(const KeyEvent& k) {
       pickMenu();
       break;
     case Overlay::Result::Closed:
-      view_ = View::None;
+      view_ = under();
       break;
     case Overlay::Result::None:
       break;
@@ -544,10 +661,12 @@ void RoomScreen::pickMenu() {
   int i = box_.selected();
   if (i < 0 || i >= int(menuKeys_.size())) return;
   const std::string key = menuKeys_[i];
-  view_ = View::None;
+  view_ = under();
   switch (menu_) {
     case Menu::Room:
-      if (key == "who") {
+      if (key == "write") {
+        openWriter(input_.text());
+      } else if (key == "who") {
         log_.follow();
         showUsers();
       } else if (key == "mute") {
@@ -653,6 +772,16 @@ void RoomScreen::pickMenu() {
         log_.follow();
       }
       break;
+    case Menu::Write:
+      if (key == "send") sendWritten();
+      else askDiscard();
+      break;
+    case Menu::ConfirmDiscard:
+      if (key == "discard") {
+        closeWriter();
+        stopTyping();
+      }
+      break;
     case Menu::ConfirmReport:
       if (key == "report") {
         savedInput_ = input_.text();
@@ -699,7 +828,15 @@ void RoomScreen::onEvent(const Event& e) {
     case EvtType::SendDone:
       if (!e.ok) {
         // Put the text back so nothing typed is lost.
-        if (!pending_.empty()) {
+        if (writing_ && !pending_.empty()) {
+          // Another message is being written: the unsent one goes above it.
+          openWriter(pending_ + U"\n" + body_.text());
+        } else if (pending_.find(U'\n') != std::u32string::npos) {
+          closeOverlays();
+          const std::u32string rest = input_.text();
+          openWriter(pending_);
+          input_.setText(rest);
+        } else if (!pending_.empty()) {
           std::u32string rest = input_.text();
           input_.setText(pending_ + rest);
         }
@@ -843,6 +980,9 @@ void RoomScreen::hints(bool drawer, bool docked, bool offline, const char32_t*& 
   } else if (view_ == View::Menu) {
     hint = U"\u2191\u2193 pick  \u25CF choose  back: close";
     touch = U"tap: choose  outside: close";
+  } else if (writing_) {
+    hint = U"\u25CF new line  \u2191\u2193 lines  ctrl send  back: close";
+    touch = U"\u25CF new line  \u22ef send  \u2039 close";
   } else if (drawer) {
     hint = docked ? U"\u2191\u2193 pick  \u25CF menu  \u2192 hide  \u2190 chat"
                   : U"\u2191\u2193 pick  \u25CF menu  \u2190 close";
@@ -920,6 +1060,26 @@ void RoomScreen::syncReader(const Theme& t) {
   syncHint(v_->hint_, U"\u2191\u2193\u2190\u2192 scroll  back: close", U"swipe to scroll  \u2039 close");
 }
 
+void RoomScreen::syncWriter(const Theme& t) {
+  const int cols = v_->text_.cols(), rows = v_->text_.rows();
+  writeCols_ = cols - TextArea::kBarCols;
+  if (!v_->writeView_.obj()) {
+    v_->writeView_.create(v_->root_);
+    lv_obj_move_to_index(v_->writeView_.obj(), v_->readerIndex_);
+  }
+  lvui::setHidden(v_->writeView_.obj(), false);
+  const std::string count = std::to_string(body_.utf8().size()) + "/" + std::to_string(kMessageMaxBytes);
+  v_->text_.line(std::max(0, cols - int(count.size())), 1, count, t.dim);
+  placeCells(v_->writeView_.obj(), 0, 2, cols, std::max(3, rows - 1));
+  v_->writeView_.sync(body_, view_ == View::Write);
+  const lvui::Cell c = v_->text_.cell();
+  v_->menuView_.setPlace(OverlayPlace::Centre, rows * c.h, 0, 0);
+  const char32_t* hint;
+  const char32_t* touch;
+  hints(false, false, false, hint, touch);
+  syncHint(v_->hint_, hint, touch);
+}
+
 void RoomScreen::sync() {
   const Theme& t = lvui::currentTheme();
   const int cols = v_->text_.cols();
@@ -939,7 +1099,7 @@ void RoomScreen::sync() {
   const Frame f = refresh(t, logCols, shown, sameTheme);
 
   syncStatus(v_->status_, utf8ToU32(dm_ ? "@" + partner_ : "#" + slug_), dm_ ? -1 : f.online, true);
-  const bool typing = view_ != View::Link && view_ != View::Reader;
+  const bool typing = view_ != View::Link && view_ != View::Reader && !writing_;
   lvui::setHidden(v_->body_, !typing);
   lvui::setHidden(v_->inputView_.obj(), !typing);
   lvui::setHidden(v_->readerBox_, view_ != View::Reader);
@@ -949,6 +1109,14 @@ void RoomScreen::sync() {
   if (view_ == View::Link) {
     lvui::setHidden(v_->spellView_.obj(), true);
     link_.sync(v_->text_, v_->qrView_, v_->hint_);
+    v_->text_.end();
+    v_->menuView_.sync(box_);
+    return;
+  }
+  if (!writing_ && v_->writeView_.obj()) lvui::setHidden(v_->writeView_.obj(), true);
+  if (writing_) {
+    lvui::setHidden(v_->spellView_.obj(), true);
+    syncWriter(t);
     v_->text_.end();
     v_->menuView_.sync(box_);
     return;

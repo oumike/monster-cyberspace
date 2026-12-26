@@ -56,6 +56,7 @@ CsApi::CsApi(HttpsClient& h)
       flagL_(makeFlagLimiter()),
       readL_(makeMarkReadLimiter()),
       resendL_({{1, 60000}, {5, 3600000}}),
+      cmailDeleteL_(makeDeleteLimiter()),
       cmailSendL_(makeCmailSendLimiter()),
       startL_(makeStartConversationLimiter()),
       cmailReadL_(makeMarkReadLimiter()),
@@ -312,6 +313,13 @@ ApiError CsApi::cmailSend(const std::string& id, const std::string& utf8, std::s
   ApiError e = call("POST", "/v1/cmail/" + enc(id), json(d), r);
   if (e.ok()) parseSendResult(r.body, messageId, reply);
   return e;
+}
+
+ApiError CsApi::cmailDelete(const std::string& id, const std::string& messageId) {
+  ApiError l = limited(cmailDeleteL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call("DELETE", "/v1/cmail/" + enc(id) + "/messages/" + enc(messageId), "", r);
 }
 
 ApiError CsApi::cmailRead(const std::string& id) {

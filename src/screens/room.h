@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "chat/message.h"
+#include "chat/message_draft.h"
 #include "feature_flags.h"
 #include "lvui/tree_views.h"
 #include "lvui/views/button_rows.h"
@@ -14,6 +15,7 @@
 #include "lvui/views/log_box.h"
 #include "lvui/views/menu_overlay.h"
 #include "lvui/views/qr_box.h"
+#include "lvui/views/text_box.h"
 #include "lvui/views/top_bar.h"
 #include "screens/link_view.h"
 #include "screens/lv_draw.h"
@@ -25,13 +27,15 @@
 #include "ui/widgets/overlay.h"
 #include "ui/widgets/palette.h"
 #include "ui/widgets/spell_strip.h"
+#include "ui/widgets/text_area.h"
 
 namespace rc {
 
 // The cIRC room (spec §5–§7): the log, the input line, the who's-here drawer,
 // the palette, the room, person and message menus, a reader and a link view.
-// With dm, a C-Mail conversation instead: no drawer, a typing indicator, and
-// no reply, delete or report.
+// Write more lines… opens an editor over the log for a message of several
+// lines. With dm, a C-Mail conversation instead: no drawer, a typing
+// indicator, and no reply or report.
 class RoomScreen : public Screen {
  public:
 #if RC_FEAT_CMAIL
@@ -49,25 +53,40 @@ class RoomScreen : public Screen {
   void update(int64_t nowMs) override;
   bool hasOverlay() const override;
   void closeOverlays() override;
-  bool acceptsText() const override { return view_ == View::None; }
-  InputLine* editLine() override { return acceptsText() ? &input_ : nullptr; }
-  std::u32string paletteLabel() const override { return U"commands\u2026"; }
-  bool paletteTypesSlash() const override { return true; }
+  bool acceptsText() const override { return view_ == View::None || view_ == View::Write; }
+  InputLine* editLine() override { return view_ == View::None ? &input_ : nullptr; }
+  TextArea* editArea() override { return view_ == View::Write ? &body_ : nullptr; }
+  std::u32string paletteLabel() const override {
+    return writing_ ? U"send or discard\u2026" : U"commands\u2026";
+  }
+  bool paletteTypesSlash() const override { return !writing_; }
   bool consumesBackspace() const override {
-    return view_ == View::None && !input_.text().empty();
+    return view_ == View::Write ? body_.length() > 0 : view_ == View::None && !input_.text().empty();
   }
 
  private:
-  enum class View { None, Menu, Reader, Link };
-  enum class Menu { Room, Person, Message, MutePick, UnmutePick, ConfirmDelete, ConfirmReport };
+  enum class View { None, Menu, Reader, Link, Write };
+  enum class Menu {
+    Room, Person, Message, MutePick, UnmutePick, ConfirmDelete, ConfirmReport, Write, ConfirmDiscard
+  };
 
   // Keys by mode.
   void typingKey(const KeyEvent&);
   void menuKey(const KeyEvent&);
   void viewerKey(const KeyEvent&);
   void reasonKey(const KeyEvent&);
+  void writeKey(const KeyEvent&);
 
   void send();
+  // The editor for several lines. Its text goes with the room: opening the
+  // same room again brings it back.
+  void openWriter(const std::u32string& text);
+  void closeWriter(const std::u32string& toInput = U"");
+  void openWriteMenu();
+  void askDiscard();
+  void sendWritten();
+  // What a menu closes to.
+  View under() const { return writing_ ? View::Write : View::None; }
   void openMenu(Menu m, std::u32string title, std::vector<ListItem> items);
   void openRoomMenu();
   void openPersonMenu(const std::string& name);
@@ -121,7 +140,13 @@ class RoomScreen : public Screen {
   void hints(bool drawer, bool docked, bool offline, const char32_t*& keys, const char32_t*& touch) const;
   void sync();
   void syncReader(const Theme& t);
+  void syncWriter(const Theme& t);
   InputLine input_;
+  // Room for an unsent message put back above the one being written.
+  TextArea body_{2 * kMessageMaxBytes + 1};
+  bool writing_ = false;    // the editor is open (view_ Write, or a menu over it)
+  std::string writeSlug_;   // the room body_ was written for
+  int writeCols_ = 40;      // its text width, for moving by line
   SpellStrip spell_;
   Drawer drawer_;
   Overlay box_;
@@ -173,6 +198,7 @@ class RoomScreen : public Screen {
     lvui::InputField inputView_;
     lvui::QrBox qrView_;
     lvui::ScrollBarView readerBar_;
+    lvui::TextBox writeView_;  // made when the editor first opens
     lvui::HintBar hint_;
     lvui::MenuOverlay menuView_;
   };

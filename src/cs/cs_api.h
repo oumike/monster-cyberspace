@@ -60,6 +60,7 @@ class CsApi {
   ApiError cmailHistory(const std::string& id, int64_t before, std::vector<CircMessage>&,
                         int64_t& cursor, int limit = 50);
   // reply: the server's answer to a command that posts nothing (/help).
+  ApiError cmailDelete(const std::string& id, const std::string& messageId);
   ApiError cmailSend(const std::string& id, const std::string& utf8, std::string& messageId,
                      std::string& reply);
   ApiError cmailRead(const std::string& id);
@@ -194,7 +195,7 @@ class CsApi {
   int64_t refreshDue_ = 0;
   ApiError refreshErr_{200, "", ""};
   RateLimiter sendL_, presenceL_, deleteL_, flagL_, readL_, resendL_;
-  RateLimiter cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
+  RateLimiter cmailDeleteL_, cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
   RateLimiter entryL_, replyL_, bookmarkL_, watchL_, attendL_, membershipL_;
   RateLimiter followL_, unfollowL_, pokeL_, profileL_, editL_;
 #if RC_FEAT_NOTES

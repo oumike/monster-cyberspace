@@ -948,13 +948,12 @@ class Worker {
         loadOlder();
         break;
       case CmdType::Delete: {
-        if (dm_) break;  // C-Mail has no delete
-        ApiError e = api_.deleteMessage(roomKey(room_), c.a);
+        ApiError e = dm_ ? api_.cmailDelete(room_, c.a) : api_.deleteMessage(roomKey(room_), c.a);
         if (!e.ok()) banner(e.message, false);
         break;
       }
       case CmdType::Flag: {
-        if (dm_) break;  // nor report
+        if (dm_) break;  // C-Mail has no report
         ApiError e = api_.flag(roomKey(room_), c.a, c.b);
         banner(e.ok() ? "Reported" : e.message, e.ok());
         break;

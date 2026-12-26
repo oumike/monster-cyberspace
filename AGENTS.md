@@ -74,6 +74,8 @@ boards and Cyberspace features come later.
   plan `docs/superpowers/plans/2026-12-21-cyberspace-about.md`.
 - **Sign up (login page):** spec `docs/superpowers/specs/2026-12-21-cyberspace-signup-design.md`,
   plan `docs/superpowers/plans/2026-12-21-cyberspace-signup.md`.
+- **API 0.9.8 catch-up:** spec `docs/superpowers/specs/2026-12-25-cyberspace-api-098-design.md`,
+  plan `docs/superpowers/plans/2026-12-25-cyberspace-api-098.md`.
 - **User guide:** `docs/USE.md`. **Testing and the live checklist:** `docs/TESTING.md`.
 - **Implementation plan:** `docs/superpowers/plans/2026-10-25-cyberspace-m9-circ.md`.
   Work its tasks in order, tick each `- [ ]` box as you finish a step, and
@@ -621,8 +623,20 @@ ahead of time by `scripts/about_qr.py` (`about_qr.h`, `signup_qr.h`,
 `web/about_qr_svg.h`), laid out by `src/screens/qr_page`; web config and the
 GTK app get the About section and a signup link. Their hardware check in
 docs/TESTING.md is open.
-The native suite is green: 883/883
-(`pio test -e native`), and so is the LVGL one: 93/93 (`pio test -e
+The API 0.9.8 catch-up was added on 2026-12-25 (flashed to the Tanmatsu, not
+yet checked there): deleting your own C-Mail messages; an editor for messages
+of several lines inside `RoomScreen` (`View::Write`, limits in
+`lib/core/src/chat/message_draft`), which `/art` opens too, now also in C-Mail;
+No replies in the Composer (`EntryDraft::noReplies`); Settings' Account
+(`src/screens/account.cpp`, `lib/core/src/people/account_settings`; sends the
+whole `notifications` map); the Jukebox (`FeedListScreen::Kind::Jukebox`,
+`Entry::song`, `layoutSongRow`); Pin to profile (`CmdType::PinEntry`,
+`PeopleState::pinned`); and notices about your account (`isAccountNotice`,
+`NoticeOpen::Text`, `src/screens/notice.cpp`). `noticeTypes(All)` now holds 30
+types, the most the API takes: a new one needs an old one dropped. Their
+hardware check in docs/TESTING.md is open.
+The native suite is green: 900/900
+(`pio test -e native`), and so is the LVGL one: 97/97 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
 thirteen firmware envs.
 

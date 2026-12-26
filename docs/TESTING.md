@@ -32,6 +32,21 @@ These were built without flashing and still need a run on the device. The
 scripted fake-API builds (`m9_fake`, `wio_l2_fake`, `tdeck_fake`) were removed
 on 2026-10-27; the sections marked `m9_fake` passed on it before then.
 
+**Catching up with API 0.9.8 (every board; the Tanmatsu, m9 and Cardputer ADV first):**
+
+- [ ] C-Mail: Delete on your own message asks, then the message goes on both sides; someone else's has no Delete
+- [ ] Room and conversation menus: Write more lines… opens with what was typed; new lines, Send, and the lines arrive on the website; an 11th line is refused and the text stays
+- [ ] The editor: Back asks with several lines, puts one line back on the input line; leaving for Home and coming back to the room keeps the text; a failed send brings it back
+- [ ] `/art` in a room and in C-Mail opens the editor and posts the art
+- [ ] The typing indicator shows on the other side while the editor is used in C-Mail
+- [ ] New entry: No replies posts an entry without Reply; Edit has no such box; narrow boards (T-Deck Pro, T-Display P4 portrait) show it on its own row
+- [ ] Settings → Account: the values match the website; Save changes them there; muted notifications of types not listed keep their state
+- [ ] Feed → Jukebox: songs, More <genre>, All genres, paging with Down; Show song link scans
+- [ ] Pin to profile, then Unpin: the website's profile follows; a profile's Pinned opens the entry and Back returns to the profile
+- [ ] An account notice (when one comes) shows as `you` in Unread, opens its text and is read on the website; the poll still works with 30 types
+- [ ] CardputerZero desktop app: the same, with Account settings… in Settings
+- [ ] Cardputer ADV: the `[mem]` line with the editor and Account open stays within its budget
+
 **About and Sign up (every board; the m9, Cardputer ADV and Tab5 first):**
 
 - [ ] Settings → About shows the title and version, maker, blurb and a QR code that a phone scans to `https://monster.sumat.org`; Back returns to Settings; the code fits on the Cardputer ADV and in each Tab5 rotation

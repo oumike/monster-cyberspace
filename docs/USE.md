@@ -653,8 +653,8 @@ The keyboard always types into the input line at the bottom.
 - **Send:** Centre or Enter with text in the line. The text shows dimmed as
   *sending…* until the server echoes it back. If the send fails, the text
   returns to the line and a banner explains why.
-- **Room menu:** Centre on an empty line. It has Who's here, Mute…, Unmute…,
-  Mark read and Leave room, plus Hide user list (or Show user list) where
+- **Room menu:** Centre on an empty line. It has Who's here, Write more
+  lines…, Mute…, Unmute…, Mark read and Leave room, plus Hide user list (or Show user list) where
   the list docks.
 - **Scroll:** Up/Down highlight messages. Up at the top loads older history.
   Down past the newest message returns you to typing.
@@ -664,6 +664,14 @@ The keyboard always types into the input line at the bottom.
   Show full (long or art messages), Show link (as text and a QR code), Delete
   (your own, with confirmation) and Report (with confirmation and an optional
   reason).
+- **Write more lines…** (the room menu, or the commands button with text
+  typed) opens an editor on what you have typed. Centre or Enter starts a new
+  line; the commands button (Sym, Ctrl, Tab, `⋯`) opens Send and Discard…. A
+  message takes at most 10 lines and 2,048 bytes; one over the limit isn't
+  sent and stays in the editor, and so does one that fails to send. Back
+  asks before discarding several lines, and puts a single line back on the
+  input line. Picking `/art` opens the same editor: draw below the command,
+  at most 25 lines of 80 columns.
 - **Cursor:** Left/Right move the text cursor.
 - **Who's here drawer:** Right with the cursor at the end of the line opens
   it. Up/Down pick a person, Centre opens their menu (mention, mute or
@@ -703,10 +711,11 @@ C-Mail is private, one-to-one messaging. Open it with Fn under Home, or
   such user). Back cancels.
 - **A conversation** works like a room, titled `@name`: type and press Centre
   to send. Scrolling, the reader and links work the same way. There is no
-  drawer. Its menu (Centre on an empty line) has Mark read and Close
-  conversation. `/` lists the commands that work in C-Mail (no `/art`,
+  drawer. Its menu (Centre on an empty line) has Write more lines…, Mark
+  read and Close conversation. `/` lists the commands that work in C-Mail (no
   `/localtime` or muting). The message menu has Reveal,
-  Show full and Show link; C-Mail has no reply, delete or report.
+  Show full, Show link and, on your own, Delete (with confirmation; 5 a
+  minute, 30 a day); C-Mail has no reply or report.
 - **Typing:** while you type, the other person sees "…is typing". The device
   tells the server only as you press keys, and clears it when you empty the
   line or leave. When they type, "name is typing…" shows above your input
@@ -731,7 +740,7 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
   is loaded it wraps to the top, and Up on the first wraps to the last.
 - Centre or Right opens the entry. Left or Back goes Home.
 - **Sym** (on the M9) opens the palette: **New entry**, **Refresh**, **Watched
-  threads**, **Bookmarks**, **Topics** and **Text size**.
+  threads**, **Bookmarks**, **Topics**, **Jukebox** and **Text size**.
 - **Auto-refresh:** while the list is on screen and the screen is on, it
   re-fetches the first page every 2 minutes (the title reads `Feed ↻ 2m`).
   New entries appear at the top and your selection stays put. Refresh in the
@@ -770,7 +779,9 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
 **New entry** (the + New entry row, or palette → New entry):
 
 - Fields: Title, Body, Topics (comma-separated, up to 3), Public [ ],
-  NSFW [ ] and CW.
+  NSFW [ ], No replies [ ] and CW. **No replies** publishes an entry nobody
+  can reply to, you included; it can't be changed afterwards, so Edit leaves
+  it out.
 - Up/Down move between fields. In Body they move by line first, and Centre
   adds a new line; the counter shows `n/4096`. On a checkbox, Centre toggles
   it.
@@ -824,6 +835,16 @@ opens a topic's entries, newest first, in the same style as the Feed (Down on
 the last loads more). Back goes from an entry to its topic, then to Topics,
 then to the Feed. Topics only read: there is no following or muting a topic
 on the device.
+
+**Jukebox** (palette → Jukebox) lists the entries with a song: `artist –
+title`, then the genre, author and age, dimmed. Centre opens the entry, whose
+menu has **Show song link** (as text and a QR code); the device plays nothing.
+With a song selected, the palette's **More <genre>** lists only that genre, and
+**All genres** (or Back) returns to the whole list.
+
+**Pin to profile** (the menu of your own Feed entry) puts the entry on your
+profile, replacing the one pinned before; **Unpin from profile** takes it off.
+2 a minute, 15 a day, counted with profile edits.
 
 ## Guilds
 
@@ -892,7 +913,8 @@ You must be signed in. Open one from:
 - an entry or a reply: its menu → **Author's profile**
 - a guild's **Members**: Centre or Right on a member (tap on touch boards)
 
-**On a profile:** Up/Down scroll. Under the bio are **Entries**,
+**On a profile:** Up/Down scroll. Under the bio are **Entries**, **Pinned**
+(their pinned entry, when they have one),
 **Replies**, **Bookmarks** (on your own profile: the Feed's Bookmarks list,
 and Back returns to the profile), **Edit profile** (your own profile),
 **Guilds**, **Guild** (when they have one), **Website** (when they have one)
@@ -1119,6 +1141,10 @@ item, as on the website's C-Mail badge.
   and guild alerts, and any the device doesn't list) and each unread C-Mail
   conversation, as the website would. Nothing is retried; if some C-Mail
   stays unread you get "Some C-Mail stayed unread".
+- Notices about your own account (`you`: a posting limit, a restriction, a
+  gift, supporter or moderator status, edit, API or image access) open a
+  screen with their whole text, and are read once opened. They show with
+  either filter below.
 - **Settings → Unread shows** (and web config) picks **All** (the default) or
   **Replies & mentions**, which leaves out followers, pokes, bookmarks and new
   entries: they then don't count on Home, light the notification light or
@@ -1373,6 +1399,11 @@ shown without moving or opening anything.
   installs and restarts by itself. Off by default.
 - **Back up to SD card** and **Restore from SD card…** (boards with a card
   slot). See Backup and restore.
+- **Account…** The switches of your cyberspace.online account: guild threads
+  in the Feed, watching threads you reply to, filtering NSFW, and which
+  notifications you get. They load when you open it; Centre changes one, and
+  nothing is sent until **Save changes** at the end (or the commands button).
+  Back with changes asks. 2 saves a minute, 15 a day.
 - **Log out** (confirm with **Log out**). Signs out of Cyberspace and goes to
   the Setup screen. Wi-Fi and preferences are kept.
 - **Factory reset…** (confirm with **Erase everything**). See below.

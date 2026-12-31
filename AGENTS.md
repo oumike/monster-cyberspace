@@ -76,6 +76,8 @@ boards and Cyberspace features come later.
   plan `docs/superpowers/plans/2026-12-21-cyberspace-signup.md`.
 - **API 0.9.8 catch-up:** spec `docs/superpowers/specs/2026-12-25-cyberspace-api-098-design.md`,
   plan `docs/superpowers/plans/2026-12-25-cyberspace-api-098.md`.
+- **API 1.0.0 catch-up:** spec `docs/superpowers/specs/2026-12-31-cyberspace-api-100-design.md`,
+  plan `docs/superpowers/plans/2026-12-31-cyberspace-api-100.md`.
 - **User guide:** `docs/USE.md`. **Testing and the live checklist:** `docs/TESTING.md`.
 - **Implementation plan:** `docs/superpowers/plans/2026-10-25-cyberspace-m9-circ.md`.
   Work its tasks in order, tick each `- [ ]` box as you finish a step, and
@@ -443,7 +445,7 @@ the M9's Map button or Home.
 People were added on 2026-10-31 (not built yet): profiles, follow, unfollow,
 poke and a user's entries, opened from rooms, conversations, entries and
 guild members (`lib/core/src/people/`, `src/app/people_worker.cpp`,
-`src/screens/profile.cpp`). Blocking is website-only (no API call).
+`src/screens/profile.cpp`). Block and mute came with API 1.0.0.
 My profile was added on 2026-11-01 (branch `my-profile`, its own PR and
 release): a Home **Profile** tile and row (with People) opening your own
 profile, whose Entries lists your posts; with eight tiles Unread no longer
@@ -457,9 +459,8 @@ first in the Feed, the connection state reaching live with no room open (and
 staying offline while signed out), and Tab opening the entry menu; plus
 Friends (device-only; removed on 2026-11-03 to stay in line with
 cyberspace.online). Home's Following item lists Feed entries by people you
-follow (`FeedListScreen::Kind::Following`, `CmdType::OpenFollowingPosts`): the
-API can't list them or look users up by id, so `PeopleWorker` scans Feed pages
-for followed `authorId`s. The maintainer review moved the Core code both
+follow (`FeedListScreen::Kind::Following`); since API 1.0.0 it reads the
+Feed's Following tab (`CmdType::OpenFeedTab`). The maintainer review moved the Core code both
 Attaky decks share into `src/hal/attaky/`; the Mesh Deck and Cyber Deck Plus
 hardware checks are open (docs/TESTING.md).
 The Fluffy Generator was added on 2026-10-31 (built without flashing; the
@@ -635,7 +636,16 @@ whole `notifications` map); the Jukebox (`FeedListScreen::Kind::Jukebox`,
 `NoticeOpen::Text`, `src/screens/notice.cpp`). `noticeTypes(All)` now holds 30
 types, the most the API takes: a new one needs an old one dropped. Their
 hardware check in docs/TESTING.md is open.
-The native suite is green: 900/900
+The API 1.0.0 catch-up was added on 2026-12-31 (built for the T-Deck Plus,
+not flashed): an authenticator code at sign-in (`cs/totp`, `kAuthNeedCode`;
+device login form, web config and the GTK app), the Feed's tabs as lists
+(`feed/feed_tab`, `CmdType::OpenFeedTab`; Following no longer scans the
+Feed), block and mute from a profile and Settings → Account → Blocked & muted
+(`people/block_rows`, `makeBlockLimiter`, `PeopleState::muted`/`blockRows`,
+`UserListScreen::Kind::Blocks`), and the Jukebox's Genres
+(`parseGenres`, `layoutGenreRow`, `TopicsScreen::Kind::Genres`). Its hardware
+check in docs/TESTING.md is open.
+The native suite is green: 908/908
 (`pio test -e native`), and so is the LVGL one: 97/97 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
 thirteen firmware envs.

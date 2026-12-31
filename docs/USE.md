@@ -35,12 +35,18 @@ CardputerZero below). Key names in this guide are the M9's.
 5. On your LAN, open **`http://monster-cyberspace.local`** (or the IP shown on the
    Home screen). Under **Cyberspace account**, sign in with your email and
    password. The device signs in, keeps only a refresh token, and discards the
-   password. No account yet? Accounts are made on the website: the section
+   password. With two-factor sign-in on your account, an **Authenticator
+   code** line appears: type the 6-digit code from your app (spaces or a dash
+   are fine) and sign in again. No account yet? Accounts are made on the website: the section
    links to **cyberspace.online/?signup=1**.
 
 If you can't use the web page, the setup screen also has **Join Wi-Fi on this
 device** (see Wi-Fi on the device below) and **Log in on this device**, which
 takes your email and password on the keyboard or the on-screen keyboard.
+With two-factor sign-in on, a third line, **Authenticator code**, follows
+once the password is accepted: type the 6-digit code and Select. Anything but
+six digits says "Enter the 6-digit code"; Back clears the password and goes
+back to email and password. The code is never saved.
 Below the password, **No account? Sign up** (arrow down to it and Select, or
 tap it) opens Sign up: Cyberspace has no way to make an account from a
 device, so it shows a QR code of the website's signup page
@@ -740,7 +746,8 @@ Feed alerts; with one waiting, **Feed** opens its entry instead of the list.
   is loaded it wraps to the top, and Up on the first wraps to the last.
 - Centre or Right opens the entry. Left or Back goes Home.
 - **Sym** (on the M9) opens the palette: **New entry**, **Refresh**, **Watched
-  threads**, **Bookmarks**, **Topics**, **Jukebox** and **Text size**.
+  threads**, **Bookmarks**, **Friends**, **Interests**, **Discussions**,
+  **Topics**, **Jukebox** and **Text size**.
 - **Auto-refresh:** while the list is on screen and the screen is on, it
   re-fetches the first page every 2 minutes (the title reads `Feed ↻ 2m`).
   New entries appear at the top and your selection stays put. Refresh in the
@@ -840,7 +847,16 @@ on the device.
 title`, then the genre, author and age, dimmed. Centre opens the entry, whose
 menu has **Show song link** (as text and a QR code); the device plays nothing.
 With a song selected, the palette's **More <genre>** lists only that genre, and
-**All genres** (or Back) returns to the whole list.
+**All genres** (or Back) returns to the whole list. **Genres** lists every
+genre with at least two tracks, most tracks first (`Hip Hop`, then `7
+tracks`); Centre opens that genre's songs, and Back returns to Genres, then
+the Jukebox. It is fetched once per sign-in; its palette's **Refresh** reads
+it again. An empty list says `No genres`.
+
+**Friends**, **Interests** and **Discussions** (palette) are the website's
+Feed tabs: entries by people you follow who follow you back, entries in
+topics you're interested in, and entries with recent replies. Each reads like
+the Feed (Down on the last loads more) and Back returns to the Feed.
 
 **Pin to profile** (the menu of your own Feed entry) puts the entry on your
 profile, replacing the one pinned before; **Unpin from profile** takes it off.
@@ -929,6 +945,13 @@ opens) and Up from the first goes back to scrolling. Centre, Right or
 - **Message** opens a C-Mail conversation with them.
 - **Poke** asks first: "Poke @rain? (1 an hour, 8 a day)". A refused poke
   ("Can't poke @rain") doesn't count against the limit.
+- **Mute** / **Unmute** ask first: "Mute @rain? You stop seeing their entries
+  and notifications. (10 a minute)".
+- **Block** / **Unblock** ask first: "Block @rain? They can't C-Mail or poke
+  you, and follows both ways end. (10 a minute)". After a block the profile
+  says `you blocked them` and offers Follow again only after an unblock;
+  follows don't come back by themselves. Block, unblock, mute and unmute
+  share one limit: 10 a minute, 100 a day.
 
 Under the bio:
 
@@ -952,16 +975,19 @@ Under the bio:
 - **Guild** opens their guild, **Website** shows the link with its QR code,
   **Refresh** reloads the profile (also when it couldn't load).
 
-Your own profile, and one you blocked, has no actions, so there is no ⋯ and
-Centre goes straight to the links.
+Your own profile has no actions, so there is no ⋯ and Centre goes straight
+to the links. One you blocked has only Mute or Unmute, and Unblock.
 
 Back returns to where you opened the profile. Nothing is retried; over a
 limit you get "Slow down: try in Ns" and nothing is sent.
 
-**Mute and block:** muting (`/mute name` in a room, or the person menu) hides
-someone in cIRC. Blocking is done on the website only; the API has no block
-call. A profile you blocked says `you blocked them`, and has no Follow,
-Message or Poke. Whether you follow someone is only known once your follow
+**Mute and block:** `/mute name` in a room, or the person menu, hides someone
+in cIRC only. A profile's **Mute** and **Block** act on your whole account,
+as on the website. A profile you blocked says `you blocked them`, and has no
+Follow, Message or Poke. **Settings → Account → Blocked & muted…** lists
+everyone you blocked or muted (`@troll  blocked, muted`); Centre opens their
+profile, where Unblock and Unmute are. With nobody there it says `Nobody
+blocked or muted`. Whether you follow someone is only known once your follow
 list has loaded (up to 500 follows).
 
 
@@ -1054,13 +1080,10 @@ own, black on white with outlined selections, and no Theme item.
 
 **Following** on Home (after Feed; builds with the Feed and People) lists the
 Feed entries by people you follow on cyberspace.online (follow from a profile,
-here or on the website), newest first. The API has no such list, so it reads
-the Feed a page at a time (up to 8 pages of 20) and keeps your follows'
-entries, stopping once it has 10. Down at the end, or ⋯ Load older on touch,
-reads further back; with none found yet it says `none in recent entries`.
-Open an entry like a Feed entry; Back returns to the list without reading it
-again. Ctrl or ⋯ offers Refresh and text size; Back from the list goes Home.
-A follow or unfollow makes the next visit read it afresh.
+here or on the website), newest first: the website's Following tab. Down on
+the last entry loads more. Open an entry like a Feed entry; Back returns to
+the list without reading it again. Ctrl or ⋯ offers Refresh and text size;
+Back from the list goes Home.
 
 ## Notes
 
@@ -1194,8 +1217,9 @@ At `http://monster-cyberspace.local`, or the device IP, on your LAN:
 
 - Status
 - Wi-Fi: scan, add, and remove saved networks (up to 5)
-- Cyberspace account: sign in, sign out, resend verification, and a link to
-  sign up on cyberspace.online
+- Cyberspace account: sign in (with an authenticator code when two-factor
+  sign-in is on), sign out, resend verification, and a link to sign up on
+  cyberspace.online
 - Screen: theme, text size, orientation (touch boards), brightness (not
   e-paper), screen timeout and spell check
 - Lights and sound: alert sound, vibrate on tap and on alerts (the T-Display

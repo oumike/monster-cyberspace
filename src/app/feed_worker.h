@@ -51,6 +51,7 @@ class FeedWorker {
   void openAttendees(const std::string& postId, bool append);
   void openBookmarks(bool append);
   void openTopics();
+  void openGenres();
   // A side list's first or next page; fetch(cursor, limit, entries, next).
   template <class F>
   void openPaged(bool append, F fetch);

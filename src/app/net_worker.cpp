@@ -812,6 +812,7 @@ class Worker {
         c.type == CmdType::FeedRefresh)
       post(EvtType::FeedUpdated);
     if (c.type == CmdType::OpenTopics) post(EvtType::TopicsUpdated, 0, "", false);
+    if (c.type == CmdType::OpenGenres) post(EvtType::GenresUpdated, 0, "", false);
     if (c.type == CmdType::OpenWatched || c.type == CmdType::OpenBookmarks ||
         c.type == CmdType::OpenTopic || c.type == CmdType::OpenJukebox ||
         c.type == CmdType::OpenFeedTab || c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)

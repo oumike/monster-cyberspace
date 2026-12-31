@@ -117,6 +117,8 @@ class CsApi {
   // Topics: GET /v1/topics (no cursor documented; at most `cap` kept) and a
   // topic's entries, by its name.
   ApiError topics(std::vector<Topic>&, size_t cap);
+  // Jukebox genres: GET /v1/genres (one page; shares the topics limit).
+  ApiError genres(std::vector<Genre>&);
   // One of the Feed's tabs: Following, Friends, Interests or Discussions.
   ApiError feedTab(FeedTab tab, const std::string& cursor, int limit, std::vector<Entry>&,
                    std::string& next);

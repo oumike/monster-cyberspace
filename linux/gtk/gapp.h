@@ -30,6 +30,7 @@ enum class PageId {
   Watched,
   Bookmarks,
   Topics,
+  Genres,         // the Jukebox's genres
   Topic,          // arg = topic name
   Following,      // the Feed's tabs
   Friends,

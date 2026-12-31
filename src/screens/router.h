@@ -87,6 +87,7 @@ enum class Id {
   Topics,         // every topic, from the Feed's commands
   Topic,          // a topic's entries; arg = its name
   Jukebox,        // entries with a song, from the Feed's commands; arg = genre, "" for all
+  Genres,         // the Jukebox's genres, from its commands
   Following,      // the Feed's Following tab (Home)
   Friends,        // the Feed's tabs, from its commands
   Interests,

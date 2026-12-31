@@ -27,6 +27,8 @@ struct FeedState {
   GuildStore guilds;
   std::vector<FeedNotice> notices;  // unread Feed notifications, newest last
   std::vector<Topic> topics;        // GET /v1/topics, most entries first
+  std::vector<Genre> genres;        // GET /v1/genres, most tracks first
+  bool genresLoaded = false;
   bool topicsLoaded = false;
   bool loading = false;
   // Settings' Unread filter, which the network side reads with each poll.

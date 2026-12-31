@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Feed's lists (src/screens/feed_list.cpp): the Feed with its pinned
 // "+ New entry" row, Watched, Bookmarks, a topic, the Feed's tabs and a
-// user's entries; and the Topics list (src/screens/topics.cpp).
+// user's entries; and the Topics and Genres lists (src/screens/topics.cpp).
 #include <algorithm>
 #include <map>
 
@@ -58,6 +58,7 @@ class FeedListPage : public Page {
       add("Jukebox", [] { go(PageId::Jukebox); });
     }
     if (kind_ == Kind::Jukebox && !slug_.empty()) add("All genres", [] { go(PageId::Jukebox); });
+    if (kind_ == Kind::Jukebox) add("Genres", [] { go(PageId::Genres); });
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
     list_.onActivate = [this](const Row& r) { openRow(r); };
     list_.onMenu = [this](const Row& r, const GdkEvent* ev) { rowMenu(r, ev); };
@@ -330,31 +331,33 @@ FEED_KIND_PAGE(DiscussionsPage, Discussions);
 FEED_KIND_PAGE(JukeboxPage, Jukebox);
 #undef FEED_KIND_PAGE
 
+// Topics, or the Jukebox's genres (genres true).
 class TopicsPage : public Page {
  public:
-  TopicsPage(const std::string&, const std::string&) {
+  TopicsPage(const std::string&, const std::string&, bool genres = false) : genres_(genres) {
     root_ = vbox(4);
     GtkWidget* top = hbox(6);
     gtk_container_set_border_width(GTK_CONTAINER(top), 4);
     gtk_box_pack_start(GTK_BOX(top), button("Refresh", [this] { open(); }), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
-    list_.onActivate = [](const Row& r) { go(PageId::Topic, r.key); };
+    list_.onActivate = [this](const Row& r) { go(genres_ ? PageId::Jukebox : PageId::Topic, r.key); };
     list_.setDividers();
     gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
   }
 
   GtkWidget* widget() override { return root_; }
-  std::string title() const override { return "Topics"; }
+  std::string title() const override { return genres_ ? "Genres" : "Topics"; }
   GtkWidget* focusWidget() override { return list_.list(); }
 
   void show() override {
     // The list is fetched once per sign-in; Refresh fetches it again.
-    if (!lockedFeed().with([](FeedState& s) { return s.topicsLoaded; })) open();
+    if (!lockedFeed().with([&](FeedState& s) { return genres_ ? s.genresLoaded : s.topicsLoaded; }))
+      open();
     refresh();
   }
 
   void onEvent(const Event& e) override {
-    if (e.type != EvtType::TopicsUpdated) return;
+    if (e.type != (genres_ ? EvtType::GenresUpdated : EvtType::TopicsUpdated)) return;
     waiting_ = false;
     failed_ = !e.ok;
     refresh();
@@ -368,16 +371,28 @@ class TopicsPage : public Page {
   void open() {
     failed_ = false;
     waiting_ = true;
-    feedSource().command(Command{CmdType::OpenTopics});
+    feedSource().command(Command{genres_ ? CmdType::OpenGenres : CmdType::OpenTopics});
     refresh();
   }
 
   void refresh() {
     lastRefresh_ = nowEpochMs();
     std::vector<Topic> topics;
-    lockedFeed().with([&](FeedState& s) { topics = s.topics; });
+    std::vector<Genre> genres;
+    lockedFeed().with([&](FeedState& s) {
+      if (genres_) genres = s.genres;
+      else topics = s.topics;
+    });
     const Theme& t = currentTheme();
     std::vector<Row> rows;
+    for (const auto& g : genres) {
+      const FeedRow fr = layoutGenreRow(g, kRowCols, t, kRowCols);
+      Row r;
+      r.key = g.slug;
+      r.text = displayUtf8(fr.line1);
+      r.detail = displayUtf8(fr.line2);
+      rows.push_back(std::move(r));
+    }
     for (const auto& tp : topics) {
       const FeedRow fr = layoutTopicRow(tp, kRowCols, t, kRowCols);
       Row r;
@@ -390,13 +405,20 @@ class TopicsPage : public Page {
     list_.setEmptyText(waiting_ && app().conn == 0 ? "Offline"
                        : failed_                   ? "Couldn't load: Refresh to try again"
                        : waiting_                  ? "Loading\u2026"
+                       : genres_                   ? "No genres"
                                                    : "No topics");
   }
 
+  const bool genres_;
   GtkWidget* root_;
   RowList list_;
   bool waiting_ = false, failed_ = false;
   int64_t lastRefresh_ = 0;
+};
+
+class GenresPage : public TopicsPage {
+ public:
+  GenresPage(const std::string& a, const std::string& b) : TopicsPage(a, b, true) {}
 };
 
 }  // namespace
@@ -412,5 +434,6 @@ GAPP_PAGE(PageId::Interests, InterestsPage);
 GAPP_PAGE(PageId::Discussions, DiscussionsPage);
 GAPP_PAGE(PageId::Jukebox, JukeboxPage);
 GAPP_PAGE(PageId::Topics, TopicsPage);
+GAPP_PAGE(PageId::Genres, GenresPage);
 
 }  // namespace gapp

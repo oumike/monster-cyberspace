@@ -1172,6 +1172,15 @@ void test_topic_row() {
   TEST_ASSERT_EQUAL(6, (int)r.line2.size());
 }
 
+void test_genre_row() {
+  const Theme& t = defaultTheme();
+  FeedRow r = layoutGenreRow(Genre{"hip-hop", "Hip Hop", 7}, 40, t);
+  TEST_ASSERT_EQUAL_STRING("Hip Hop", u32ToUtf8(r.line1).c_str());
+  TEST_ASSERT_EQUAL_STRING("7 tracks", u32ToUtf8(r.line2).c_str());
+  r = layoutGenreRow(Genre{"jazz", "Jazz", 1}, 40, t);
+  TEST_ASSERT_EQUAL_STRING("1 track", u32ToUtf8(r.line2).c_str());
+}
+
 void test_guild_row_counts_role() {
   Guild g = sampleGuild();
   g.role = "member";
@@ -1555,6 +1564,7 @@ int main() {
   RUN_TEST(test_splash_blank_art_is_fluffy);
   RUN_TEST(test_button_grid_three_columns);
   RUN_TEST(test_topic_row);
+  RUN_TEST(test_genre_row);
   RUN_TEST(test_guild_row_counts_role);
   RUN_TEST(test_guild_row_no_apprentices);
   RUN_TEST(test_row_without_icon_or_name);

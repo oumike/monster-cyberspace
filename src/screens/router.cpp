@@ -39,6 +39,7 @@ FeedListScreen feedList{FeedListScreen::Kind::Feed};
 FeedListScreen watched{FeedListScreen::Kind::Watched};
 FeedListScreen bookmarks{FeedListScreen::Kind::Bookmarks};
 TopicsScreen topics;
+TopicsScreen genres{TopicsScreen::Kind::Genres};
 FeedListScreen topic{FeedListScreen::Kind::Topic};
 FeedListScreen jukebox{FeedListScreen::Kind::Jukebox};
 FeedListScreen friendsTab{FeedListScreen::Kind::Friends};
@@ -128,6 +129,7 @@ Screen* lookup(Id id) {
     case Id::Watched: return &watched;
     case Id::Bookmarks: return &bookmarks;
     case Id::Topics: return &topics;
+    case Id::Genres: return &genres;
     case Id::Topic: return &topic;
     case Id::Jukebox: return &jukebox;
     case Id::Friends: return &friendsTab;

@@ -801,7 +801,7 @@ void handleEvent(const Event& e) {
            cur == Id::Composer || cur == Id::EventEdit || cur == Id::Watched || cur == Id::Bookmarks || cur == Id::Settings ||
            cur == Id::GuildList || cur == Id::Guild || cur == Id::Members ||
            cur == Id::Profile || cur == Id::UserPosts || cur == Id::Account || cur == Id::Blocks ||
-           cur == Id::Notifications || cur == Id::Notice || cur == Id::Topics || cur == Id::Topic ||
+           cur == Id::Notifications || cur == Id::Notice || cur == Id::Topics || cur == Id::Topic || cur == Id::Genres ||
            cur == Id::Jukebox || cur == Id::Following || cur == Id::Friends ||
            cur == Id::Interests || cur == Id::Discussions))
         router::go(router::signedOutTarget());

@@ -568,6 +568,13 @@ ApiError CsApi::topics(std::vector<Topic>& out, size_t cap) {
   return e;
 }
 
+ApiError CsApi::genres(std::vector<Genre>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/genres", "", r);
+  if (e.ok() && !parseGenres(r.body, out)) return badBody(r.status);
+  return e;
+}
+
 ApiError CsApi::feedTab(FeedTab tab, const std::string& cursor, int limit,
                         std::vector<Entry>& out, std::string& next) {
   HttpResult r;

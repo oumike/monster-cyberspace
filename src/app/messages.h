@@ -57,6 +57,7 @@ enum class CmdType {
   OpenAttendees,         // a = postId; n = 1 to append the next page
   OpenBookmarks,         // n = 1 to append the next page
   OpenTopics,            // every topic, most entries first
+  OpenGenres,            // every Jukebox genre, most tracks first
   OpenTopic,             // a = topic name; n = 1 to append the next page
   OpenJukebox,           // entries with a song; a = genre, "" for all; n = 1 to append the next page
   // Guilds.
@@ -147,6 +148,7 @@ enum class EvtType {
   EntryEdited,          // text = postId; !ok: text = error (nothing changed)
   FeedAlert,            // text = banner; code = 1 to beep
   TopicsUpdated,        // ok=false on a failed load
+  GenresUpdated,        // ok=false on a failed load
   AttendeesUpdated,     // the open entry's attendees; ok=false on a failed load
   // Guilds.
   GuildsUpdated,        // ok=false on a failed load

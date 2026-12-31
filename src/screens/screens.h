@@ -563,9 +563,12 @@ class FeedListScreen : public Screen {
 
 #if RC_FEAT_FEED
 // Every topic, most entries first (GET /v1/topics, read-only); one opens its
-// entries. Reached from the Feed's commands.
+// entries. Reached from the Feed's commands. Kind::Genres lists the Jukebox's
+// genres (GET /v1/genres) the same way, from the Jukebox's commands.
 class TopicsScreen : public Screen {
  public:
+  enum class Kind { Topics, Genres };
+  explicit TopicsScreen(Kind kind = Kind::Topics) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override { palette_ = false; }
   void onKey(const KeyEvent&) override;
@@ -585,10 +588,11 @@ class TopicsScreen : public Screen {
   const char* emptyText() const;  // before withMenuKey
   void sync();
 
+  const Kind kind_;
   EntryList list_;
   Overlay box_;
   bool palette_ = false;
-  std::vector<std::string> names_;  // per row
+  std::vector<std::string> names_;  // per row: the topic name or genre slug
   std::string selName_;
   bool dirty_ = true, failed_ = false, waiting_ = false;
   int cols_ = 0;

@@ -240,6 +240,7 @@ class FakeFeedSource : public FeedSource {
   void openUserPosts(const std::string& username);
   void openFeedTab();
   void openTopics();
+  void openGenres();
   void openTopic(const std::string& name);
   void openJukebox(const std::string& genre);
 #if RC_FEAT_PROGRAMS
@@ -548,6 +549,7 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::Mute: setRelation(c, false, true); break;
     case CmdType::Unmute: setRelation(c, false, false); break;
     case CmdType::OpenTopics: openTopics(); break;
+    case CmdType::OpenGenres: openGenres(); break;
     case CmdType::OpenTopic:
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openTopic(c.a);
@@ -1517,6 +1519,25 @@ void FakeFeedSource::openFeedTab() {
     s.loading = false;
   });
   post(EvtType::SideListUpdated);
+}
+
+// Genres: counted from the scripted songs, most tracks first.
+void FakeFeedSource::openGenres() {
+  std::map<std::string, int> counts;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const Entry& e : entries_)
+      if (!e.song.genre.empty()) ++counts[e.song.genre];
+  }
+  std::vector<Genre> genres;
+  for (const auto& kv : counts) genres.push_back(Genre{kv.first, kv.first, kv.second});
+  std::stable_sort(genres.begin(), genres.end(),
+                   [](const Genre& a, const Genre& b) { return a.tracks > b.tracks; });
+  lockedFeed().with([&](FeedState& s) {
+    s.genres = std::move(genres);
+    s.genresLoaded = true;
+  });
+  post(EvtType::GenresUpdated);
 }
 
 // Topics: counted from the scripted entries, most entries first.

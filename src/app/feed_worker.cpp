@@ -115,6 +115,7 @@ bool FeedWorker::isFeedCommand(CmdType t) {
     case CmdType::OpenAttendees:
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopics:
+    case CmdType::OpenGenres:
     case CmdType::OpenTopic:
     case CmdType::OpenJukebox:
     case CmdType::OpenFeedTab:
@@ -183,6 +184,7 @@ void FeedWorker::handle(const Command& c) {
     case CmdType::OpenAttendees: openAttendees(c.a, c.n == 1); break;
     case CmdType::OpenBookmarks: openBookmarks(c.n == 1); break;
     case CmdType::OpenTopics: openTopics(); break;
+    case CmdType::OpenGenres: openGenres(); break;
     case CmdType::OpenTopic: openTopic(c.a, c.n == 1); break;
     case CmdType::OpenJukebox: openJukebox(c.a, c.n == 1); break;
     case CmdType::OpenFeedTab: openFeedTab(FeedTab(c.n), c.a == "more"); break;
@@ -242,6 +244,8 @@ void FeedWorker::signOut() {
     s.notices.clear();
     s.topics.clear();
     s.topicsLoaded = false;
+    s.genres.clear();
+    s.genresLoaded = false;
     s.loading = false;
   });
 #if RC_FEAT_NOTES
@@ -716,6 +720,23 @@ void FeedWorker::openTopics() {
     s.topicsLoaded = true;
   });
   post(EvtType::TopicsUpdated);
+}
+
+void FeedWorker::openGenres() {
+  setLoading(true);
+  std::vector<Genre> genres;
+  ApiError e = api_.genres(genres);
+  setLoading(false);
+  if (!e.ok()) {
+    fail(e);
+    post(EvtType::GenresUpdated, "", 0, false);
+    return;
+  }
+  lockedFeed().with([&](FeedState& s) {
+    s.genres = std::move(genres);
+    s.genresLoaded = true;
+  });
+  post(EvtType::GenresUpdated);
 }
 
 template <class F>

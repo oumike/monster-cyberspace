@@ -82,6 +82,9 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenTopics:
       postEvent(Event{EvtType::TopicsUpdated, "", 0, false});
       break;
+    case CmdType::OpenGenres:
+      postEvent(Event{EvtType::GenresUpdated, "", 0, false});
+      break;
     case CmdType::OpenMembers:
       postEvent(Event{EvtType::MembersUpdated, "", 0, false});
       break;

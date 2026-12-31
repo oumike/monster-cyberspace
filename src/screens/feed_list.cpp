@@ -24,7 +24,7 @@ constexpr int64_t kAgeRefreshMs = 30000;  // re-lay rows so "3m" keeps up
 enum PaletteItem {
   kNew, kRefresh, kWatched, kBookmarks, kTopics, kTextSize,
   kInfo, kMembers, kJoin, kLeave, kMakeMine, kProfile, kJukebox, kGenre, kAllGenres,
-  kFriends, kInterests, kDiscussions,
+  kFriends, kInterests, kDiscussions, kGenres,
 };
 
 bool compact() { return app().cfg.textSize == TextSize::Compact; }
@@ -177,6 +177,7 @@ void FeedListScreen::onKey(const KeyEvent& k) {
         break;
       }
       if (kind_ == Kind::Jukebox && !slug_.empty()) {
+        if (router::backToOrigin()) break;  // to Genres, when it opened this one
         router::go(router::Id::Jukebox);  // from a genre to all of them
         break;
       }
@@ -229,6 +230,7 @@ void FeedListScreen::openPalette() {
         items.push_back(ListItem{U"More " + utf8ToU32(genres_[i]), U""});
       }
       if (!slug_.empty()) add(kAllGenres, U"All genres");
+      add(kGenres, U"Genres");
     }
     if (kind_ == Kind::User) add(kProfile, U"Profile");
     add(kRefresh, U"Refresh");
@@ -349,6 +351,9 @@ void FeedListScreen::paletteKey(const KeyEvent& k) {
         case kJukebox:
         case kAllGenres:
           router::go(router::Id::Jukebox);
+          break;
+        case kGenres:
+          router::go(router::Id::Genres);
           break;
         case kGenre:
           if (const int i = list_.selected(); i >= 0 && i < int(genres_.size()))

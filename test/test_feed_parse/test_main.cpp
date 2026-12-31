@@ -163,6 +163,19 @@ void test_parse_topics() {
   TEST_ASSERT_FALSE(parseTopics("{\"data\":null}", t, 10));
 }
 
+void test_parse_genres() {
+  std::vector<Genre> g{Genre{"stale", "Stale", 1}};
+  TEST_ASSERT_TRUE(parseGenres(
+      "{\"data\":[{\"slug\":\"hip-hop\",\"name\":\"Hip Hop\",\"tracksCount\":7}],\"cursor\":null}", g));
+  TEST_ASSERT_EQUAL(1, (int)g.size());
+  TEST_ASSERT_EQUAL_STRING("hip-hop", g[0].slug.c_str());
+  TEST_ASSERT_EQUAL_STRING("Hip Hop", g[0].name.c_str());
+  TEST_ASSERT_EQUAL(7, g[0].tracks);
+  TEST_ASSERT_TRUE(parseGenres("{\"data\":[]}", g));
+  TEST_ASSERT_EQUAL(0, (int)g.size());
+  TEST_ASSERT_FALSE(parseGenres("<html>", g));
+}
+
 void test_parse_event_and_attendance() {
   Entry e;
   TEST_ASSERT_TRUE(parseEntry(fx::kEventEntry, e));
@@ -244,6 +257,7 @@ int main(int, char**) {
   RUN_TEST(test_parse_created_ids);
   RUN_TEST(test_parse_bookmarks_watches);
   RUN_TEST(test_parse_topics);
+  RUN_TEST(test_parse_genres);
   RUN_TEST(test_parse_event_and_attendance);
   RUN_TEST(test_parse_rejects_garbage);
   RUN_TEST(test_feed_tab_path);

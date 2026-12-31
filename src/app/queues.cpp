@@ -123,6 +123,9 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenUserGuilds:
       postEvent(Event{EvtType::UserGuildsUpdated, "", 0, false});
       break;
+    case CmdType::OpenBlocks:
+      postEvent(Event{EvtType::BlocksUpdated, "", 0, false});
+      break;
     case CmdType::OpenNotes:
       postEvent(Event{EvtType::NotesUpdated, "", 0, false});
       break;

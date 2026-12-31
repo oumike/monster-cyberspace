@@ -236,6 +236,7 @@ class FakeFeedSource : public FeedSource {
   void follow(const Command& c, bool on);
   void poke(const Command& c);
   void setRelation(const Command& c, bool block, bool on);
+  void openBlocks();
   void openUserPosts(const std::string& username);
   void openFeedTab();
   void openTopics();
@@ -565,6 +566,7 @@ void FakeFeedSource::command(const Command& c) {
       break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
+    case CmdType::OpenBlocks: openBlocks(); break;
     case CmdType::OpenAccount: post(EvtType::AccountLoaded); break;  // everything on
     case CmdType::SaveAccount: post(EvtType::AccountSaved, "Not in the demo", 0, false); break;
     case CmdType::PinEntry:
@@ -1436,6 +1438,17 @@ void FakeFeedSource::follow(const Command& c, bool on) {
   }
   post(EvtType::PeopleWriteDone, (on ? "Following @" : "Unfollowed @") + c.b);
   openProfile(c.b);
+}
+
+void FakeFeedSource::openBlocks() {
+  std::vector<UserRef> blocked, muted;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const std::string& n : blocked_) blocked.push_back(UserRef{"id-" + n, n});
+    for (const std::string& n : muted_) muted.push_back(UserRef{"id-" + n, n});
+  }
+  lockedPeople().with([&](PeopleState& s) { s.blockRows = mergeBlockRows(blocked, muted); });
+  post(EvtType::BlocksUpdated);
 }
 
 // Block and mute apply locally; a block ends my follow of them.

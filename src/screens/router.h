@@ -93,6 +93,7 @@ enum class Id {
   Discussions,
   UserReplies,    // a user's replies; arg = username
   UserGuilds,     // the guilds a user is in; arg = username
+  Blocks,         // Settings → Account → Blocked & muted
   ProfileEdit,    // Edit profile (your own)
   Notes,          // my notes (Home)
   Note,           // a note; arg = id, or "id\nN" for revision N

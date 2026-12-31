@@ -34,6 +34,8 @@ class AccountPage : public Page {
     GtkWidget* bar = hbox(6);
     status_ = label("", "dim", false);
     gtk_box_pack_start(GTK_BOX(bar), status_, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bar), button("Blocked & muted\u2026", [] { go(PageId::Blocks); }),
+                       FALSE, FALSE, 0);
     save_ = button("Save", [this] { save(); });
     gtk_box_pack_end(GTK_BOX(bar), save_, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(bar), button("Cancel", [this] {

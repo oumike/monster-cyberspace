@@ -36,6 +36,7 @@ class PeopleWorker {
   // The Feed's entries by people I follow, newest first.
   void openUserReplies(const std::string& username, bool append);
   void openUserGuilds(const std::string& username);
+  void openBlocks();
   void saveProfile(const Command& c);
   void openAccount();
   void saveAccount(const Command& c);

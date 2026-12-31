@@ -45,6 +45,7 @@ enum class PageId {
   UserPosts,      // arg = username
   UserReplies,    // arg = username
   UserGuilds,     // arg = username
+  Blocks,         // Account → Blocked & muted
   Notes,
   Note,           // arg = id, arg2 = revision ("" the latest)
   NoteHistory,    // arg = id

@@ -929,7 +929,8 @@ class ComingSoonScreen : public Screen {
 // at the reply. Or (guilds = true) the guilds they are in, at most six.
 class UserListScreen : public Screen {
  public:
-  explicit UserListScreen(bool guilds) : guilds_(guilds) {}
+  enum class Kind { Replies, Guilds, Blocks };  // Blocks: Settings → Account → Blocked & muted
+  explicit UserListScreen(Kind kind) : kind_(kind), guilds_(kind == Kind::Guilds) {}
   void enter(const std::string& username) override;
   void onKey(const KeyEvent&) override;
   void onEvent(const Event&) override;
@@ -941,10 +942,11 @@ class UserListScreen : public Screen {
   std::vector<ListItem> rows(int64_t nowMs);
   const char* emptyText() const;
   void sync(int64_t nowMs);
+  const Kind kind_;
   const bool guilds_;
   ListView list_;
   std::string user_;
-  std::vector<std::string> keys_;  // by row: the Entry arg, or the guild slug
+  std::vector<std::string> keys_;  // by row: the Entry arg, the guild slug or the username
   bool more_ = false, asked_ = false, failed_ = false, loading_ = false;
   int64_t nowMs_ = 0;
   struct Views {

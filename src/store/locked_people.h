@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "people/account_settings.h"
+#include "people/block_rows.h"
 #include "people/follow_index.h"
 #include "people/profile.h"
 
@@ -19,6 +20,7 @@ struct PeopleState {
   FollowIndex follows;          // who I follow
   std::vector<std::string> blocked;  // usernames I blocked
   std::vector<std::string> muted;    // usernames I muted
+  std::vector<BlockRow> blockRows;   // Settings → Account → Blocked & muted
   std::string pinned;                // my pinned entry, "" for none or not known yet
   AccountSettings account;           // as last loaded
   std::string listUser;              // whose replies or guilds these are

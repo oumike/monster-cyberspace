@@ -6,6 +6,7 @@
 #include "../fixtures/people_fixtures.h"
 #include "feed/feed_parse.h"
 #include "cs/rate_limiter.h"
+#include "people/block_rows.h"
 #include "people/follow_index.h"
 #include "people/people_parse.h"
 #include "people/profile_edit.h"
@@ -378,6 +379,22 @@ void test_parse_user_refs() {
   TEST_ASSERT_FALSE(rc::parseUserRefs(R"({"error":"x"})", v));
 }
 
+void test_merge_block_rows() {
+  std::vector<rc::UserRef> blocked{{"u1", "ann"}};
+  std::vector<rc::UserRef> muted{{"u2", "bob"}, {"u1", "Ann"}};
+  auto rows = rc::mergeBlockRows(blocked, muted);
+  TEST_ASSERT_EQUAL(2, (int)rows.size());
+  TEST_ASSERT_EQUAL_STRING("ann", rows[0].username.c_str());
+  TEST_ASSERT_TRUE(rows[0].blocked);
+  TEST_ASSERT_TRUE(rows[0].muted);
+  TEST_ASSERT_EQUAL_STRING("bob", rows[1].username.c_str());
+  TEST_ASSERT_FALSE(rows[1].blocked);
+  TEST_ASSERT_TRUE(rows[1].muted);
+  TEST_ASSERT_EQUAL_STRING("@ann  blocked, muted", rc::blockRowLabel(rows[0]).c_str());
+  TEST_ASSERT_EQUAL_STRING("@bob  muted", rc::blockRowLabel(rows[1]).c_str());
+  TEST_ASSERT_EQUAL(0, (int)rc::mergeBlockRows({}, {}).size());
+}
+
 void test_block_limiter() {
   rc::RateLimiter l = rc::makeBlockLimiter();
   for (int i = 0; i < 10; ++i) TEST_ASSERT_TRUE(l.tryAcquire(0));
@@ -392,6 +409,7 @@ void test_block_limiter() {
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_merge_block_rows);
   RUN_TEST(test_profile_full);
   RUN_TEST(test_profile_missing_fields);
   RUN_TEST(test_profile_bio_cut);

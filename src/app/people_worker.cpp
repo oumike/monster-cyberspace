@@ -61,6 +61,7 @@ bool PeopleWorker::isPeopleCommand(CmdType t) {
     case CmdType::OpenUserPosts:
     case CmdType::OpenUserReplies:
     case CmdType::OpenUserGuilds:
+    case CmdType::OpenBlocks:
     case CmdType::SaveProfile:
     case CmdType::PinEntry:
     case CmdType::OpenAccount:
@@ -84,6 +85,7 @@ void PeopleWorker::handle(const Command& c) {
     case CmdType::OpenUserPosts: openUserPosts(c.a, c.n == 1); break;
     case CmdType::OpenUserReplies: openUserReplies(c.a, c.n == 1); break;
     case CmdType::OpenUserGuilds: openUserGuilds(c.a); break;
+    case CmdType::OpenBlocks: openBlocks(); break;
     case CmdType::SaveProfile: saveProfile(c); break;
     case CmdType::PinEntry: pinEntry(c); break;
     case CmdType::OpenAccount: openAccount(); break;
@@ -314,6 +316,27 @@ void PeopleWorker::openUserReplies(const std::string& username, bool append) {
     s.repliesCursor = next;
   });
   post(EvtType::UserRepliesUpdated);
+}
+
+void PeopleWorker::openBlocks() {
+  std::vector<UserRef> blocked, muted;
+  ApiError e = api_.blocks(blocked);
+  if (e.ok()) e = api_.mutes(muted);
+  if (!e.ok()) {
+    banner(errorText(e));
+    post(EvtType::BlocksUpdated, "", 0, false);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) {
+    s.blockRows = mergeBlockRows(blocked, muted);
+    s.blocked.clear();
+    s.muted.clear();
+    for (const BlockRow& r : s.blockRows) {
+      if (r.blocked) s.blocked.push_back(r.username);
+      if (r.muted) s.muted.push_back(r.username);
+    }
+  });
+  post(EvtType::BlocksUpdated);
 }
 
 void PeopleWorker::openUserGuilds(const std::string& username) {

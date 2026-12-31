@@ -82,6 +82,7 @@ enum class CmdType {
   OpenFeedTab,           // a Feed tab: n = FeedTab; a = "more" to append the next page
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
+  OpenBlocks,            // who I blocked or muted (Settings → Account)
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
   OpenAccount,           // the account's switches (GET /v1/settings)
   SaveAccount,           // a = PATCH JSON (accountPatchJson)
@@ -154,9 +155,10 @@ enum class EvtType {
   GuildWriteDone,       // join/leave/promote: ok; text = error or the success banner
   // People.
   ProfileUpdated,       // ok=false on a failed load; code = 404 when there's no such user
-  PeopleWriteDone,      // follow/unfollow/poke: ok; text = error or the success banner
+  PeopleWriteDone,      // follow/unfollow/poke/block/mute: ok; text = error or the success banner
   UserRepliesUpdated,   // ok=false on a failed load
   UserGuildsUpdated,    // ok=false on a failed load
+  BlocksUpdated,        // ok=false on a failed load
   ProfileSaved,         // ok; text = error when !ok
   AccountLoaded,        // ok=false on a failed load
   AccountSaved,         // ok; text = error when !ok

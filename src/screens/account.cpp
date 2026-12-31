@@ -31,6 +31,7 @@ void AccountScreen::rebuild() {
   for (size_t i = 0; i < all.size(); ++i)
     rows.push_back(ListItem{utf8ToU32(all[i].label), accountGet(now_, int(i)) ? U"on" : U"off"});
   rows.push_back(ListItem{changed() ? U"Save changes" : U"Save (no changes)", U""});
+  rows.push_back(ListItem{U"Blocked & muted\u2026", U""});
   list_.setItems(std::move(rows));
   list_.setSelected(sel);
 }
@@ -79,7 +80,14 @@ void AccountScreen::onKey(const KeyEvent& k) {
     case Action::Select:
     case Action::Right: {
       const int i = list_.selected();
-      if (i >= int(accountRows().size())) {
+      const int n = int(accountRows().size());
+      if (i > n) {
+        // Leaving would drop unsaved switches.
+        if (changed()) ui::banner("Save or discard changes first", true);
+        else router::go(router::Id::Blocks);
+        break;
+      }
+      if (i == n) {
         save();
         break;
       }

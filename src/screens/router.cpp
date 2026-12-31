@@ -60,8 +60,9 @@ MembersScreen members;
 #if RC_FEAT_PEOPLE
 ProfileScreen profile;
 FeedListScreen userPosts{FeedListScreen::Kind::User};
-UserListScreen userReplies{false};
-UserListScreen userGuilds{true};
+UserListScreen userReplies{UserListScreen::Kind::Replies};
+UserListScreen userGuilds{UserListScreen::Kind::Guilds};
+UserListScreen blocks{UserListScreen::Kind::Blocks};
 ProfileEditScreen profileEdit;
 AccountScreen account;
 #endif
@@ -150,6 +151,7 @@ Screen* lookup(Id id) {
     case Id::UserPosts: return &userPosts;
     case Id::UserReplies: return &userReplies;
     case Id::UserGuilds: return &userGuilds;
+    case Id::Blocks: return &blocks;
     case Id::ProfileEdit: return &profileEdit;
     case Id::Account: return &account;
 #endif

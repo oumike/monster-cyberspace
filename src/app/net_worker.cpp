@@ -204,7 +204,10 @@ class Worker {
       api_.signOut();
       self_.clear();
       ready_ = false;
-      post(EvtType::AuthState, auth_ = 0, "Signed out: please log in again", false);
+      // A real sign-out first (screens go to the sign-in page, authState()
+      // reads 0), then the note: e.g. a restored backup's token, already used.
+      post(EvtType::AuthState, auth_ = 0);
+      post(EvtType::AuthState, auth_, "Signed out: please log in again", false);
     }
   }
 

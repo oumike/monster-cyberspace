@@ -91,7 +91,7 @@ class SetupScreen : public Screen {
   ButtonPad pad_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {
-    SyncGate<5> gate_;  // the update check, fresh with each tree
+    SyncGate<6> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::ListBox menuView_;
@@ -140,11 +140,18 @@ class LoginFormScreen : public Screen {
   int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row or the code
   bool busy_ = false;
   std::string note_;
+  // The web config page's address as a QR code above the fields, while it
+  // can be reached (encoded again only when the address changes).
+  void syncQrCode();
+  std::string qrUrl_;
+  std::vector<uint8_t> qrBits_;
+  int qrSize_ = 0;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {
     SyncGate<> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;
+    lvui::QrImage qr_;
     lvui::InputField emailView_, passwordView_, codeView_;
     SignupRow signup_;
     lvui::HintBar hint_;

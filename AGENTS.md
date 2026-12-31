@@ -645,7 +645,11 @@ Feed), block and mute from a profile and Settings → Account → Blocked & mute
 `UserListScreen::Kind::Blocks`), and the Jukebox's Genres
 (`parseGenres`, `layoutGenreRow`, `TopicsScreen::Kind::Genres`). Its hardware
 check in docs/TESTING.md is open.
-The native suite is green: 911/911
+The login form shows web config's address as a QR code above the fields
+while Wi-Fi is up and it fits (`LoginFormScreen::syncQrCode`, `rc::qrToBits`),
+and a sign-in token the API rejects (e.g. a restored backup's) is a real
+sign-out: `AuthState` 0, then the note, shown on Setup and the login form.
+The native suite is green: 912/912
 (`pio test -e native`), and so is the LVGL one: 97/97 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
 thirteen firmware envs.

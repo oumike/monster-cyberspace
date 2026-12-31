@@ -43,6 +43,10 @@ CardputerZero below). Key names in this guide are the M9's.
 If you can't use the web page, the setup screen also has **Join Wi-Fi on this
 device** (see Wi-Fi on the device below) and **Log in on this device**, which
 takes your email and password on the keyboard or the on-screen keyboard.
+While Wi-Fi is up (and, on the CardputerZero, the web config page is on),
+the login form shows a QR code above the fields: scan it with your phone to
+open web config and sign in there instead. It shows only where it fits; on
+small screens and with larger text the form goes without it.
 With two-factor sign-in on, a third line, **Authenticator code**, follows
 once the password is accepted: type the 6-digit code and Select. Anything but
 six digits says "Enter the 6-digit code"; Back clears the password and goes
@@ -1512,6 +1516,10 @@ use your Cyberspace account, so keep it private.
 You can edit a backup in a text editor. Keys missing from a file keep the
 device's current values, and a file with any error is refused as a whole
 with the line number. A restore saves the settings and restarts the device.
+A backup's sign-in token may no longer be accepted by the time you restore
+it (it was renewed or signed out since). The device then
+signs out, keeps your email, and says **Signed out: please log in again** on
+the setup screen and the login form; sign in there or in web config.
 
 The card can be pulled out at any time between operations; with no card,
 each action says **No SD card**.

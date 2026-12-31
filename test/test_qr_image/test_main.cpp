@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <unity.h>
 
+#include <string>
+#include <vector>
+
 #include "about_qr.h"
 #include "signup_qr.h"
 #include "ui/qr_image.h"
@@ -46,11 +49,26 @@ void test_about_grid_is_a_qr_code() { assertQrCode(rc::about::kQrBits, rc::about
 
 void test_signup_grid_is_a_qr_code() { assertQrCode(rc::signup::kQrBits, rc::signup::kQrSize); }
 
+// Encoded on the device: the web config URL on the login form.
+void test_bits_encode_a_url() {
+  std::vector<uint8_t> bits;
+  int n = 0;
+  TEST_ASSERT_TRUE(rc::qrToBits("http://192.168.100.200:8765", bits, n));
+  TEST_ASSERT_EQUAL(25, n);  // 27 bytes: version 2 at ECC low
+  TEST_ASSERT_EQUAL(size_t(25 * 4), bits.size());
+  assertQrCode(bits.data(), n);
+  TEST_ASSERT_FALSE(rc::qrToBits("", bits, n));
+  TEST_ASSERT_FALSE(rc::qrToBits(std::string(272, 'x'), bits, n));
+  TEST_ASSERT_EQUAL(0, n);
+  TEST_ASSERT_TRUE(bits.empty());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_module_px_largest_whole_fit);
   RUN_TEST(test_dark_reads_padded_rows);
   RUN_TEST(test_about_grid_is_a_qr_code);
   RUN_TEST(test_signup_grid_is_a_qr_code);
+  RUN_TEST(test_bits_encode_a_url);
   return UNITY_END();
 }

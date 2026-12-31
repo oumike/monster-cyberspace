@@ -10,7 +10,10 @@
 #include "screens/lv_draw.h"
 #include "screens/screens.h"
 #include "signup.h"
+#include "ui/qr_image.h"
 #include "ui/wrap.h"
+#include "util/utf8.h"
+#include "web/web_server.h"
 
 namespace rc {
 
@@ -39,6 +42,21 @@ const lv_font_t* bigFormFont(int i) {
 }
 constexpr int kBigFormFonts = 6;
 
+// The web config page while a browser on this network can reach it, else "".
+std::string webConfigUrl() {
+#if RC_WEB_OPT_IN
+  if (wifiUp() && web::running()) return "http://" + wifiIp() + ":" + std::to_string(web::kPort);
+#elif RC_FEAT_WEB_CONFIG
+  if (wifiUp()) return "http://" + wifiIp();
+#endif
+  return {};
+}
+
+// The QR code's module size: at least 2 px (smaller doesn't scan off a
+// small panel), at most 4.
+constexpr int kQrMinPx = 2;
+constexpr int kQrMaxPx = 4;
+
 }  // namespace
 
 // "keep": back from Sign up, with the e-mail as it was typed.
@@ -47,7 +65,7 @@ void LoginFormScreen::enter(const std::string& arg) {
   flow_.reset();
   focus_ = flow_.email.text().empty() ? 0 : 1;
   busy_ = false;
-  note_.clear();
+  note_ = app().auth == 0 ? app().authNote : std::string();  // "Signed out: please log in again"
 }
 
 void LoginFormScreen::leave() { flow_.reset(); }
@@ -130,6 +148,7 @@ void LoginFormScreen::onEvent(const Event& e) {
 void LoginFormScreen::build(lv_obj_t* root) {
   v_.make(root);
   v_->text_.create(root);
+  v_->qr_.create(root);
   v_->emailView_.create(root);
   v_->passwordView_.create(root);
   v_->codeView_.create(root);
@@ -183,6 +202,7 @@ void LoginFormScreen::sync() {
   flow_.code.setDisabled(focus_ != kSignupFocus || busy_);
   lvui::setHidden(v_->codeView_.obj(), !flow_.needCode());
   lvui::setHidden(v_->signup_.label, flow_.needCode());
+  syncQrCode();
   if (board::bigLoginForm()) {
     syncBig();
   } else {
@@ -192,27 +212,55 @@ void LoginFormScreen::sync() {
            U"tap field  enter: next/sign in");
 }
 
+void LoginFormScreen::syncQrCode() {
+  const std::string url = webConfigUrl();
+  if (url != qrUrl_) {
+    qrUrl_ = url;
+    if (!qrToBits(url, qrBits_, qrSize_)) qrBits_.clear();
+  }
+  if (qrBits_.empty()) lvui::setHidden(v_->qr_.obj(), true);
+}
+
 void LoginFormScreen::syncGrid() {
   const Theme& t = lvui::currentTheme();
-  v_->text_.begin();
-  v_->text_.line(1, 2, "Cyberspace email", t.dim);
-  placeCells(v_->emailView_.obj(), 0, 3, v_->text_.cols(), 4);
-  v_->emailView_.sync(flow_.email);
-  v_->text_.line(1, 5, "Password", t.dim);
-  placeCells(v_->passwordView_.obj(), 0, 6, v_->text_.cols(), 7);
-  v_->passwordView_.sync(mask_);
   const lvui::Cell c = v_->text_.cell();
-  int r;
-  if (flow_.needCode()) {
-    v_->text_.line(1, 8, kCodeLabel, t.dim);
-    placeCells(v_->codeView_.obj(), 0, 9, v_->text_.cols(), 10);
-    v_->codeView_.sync(flow_.code);
-    r = v_->text_.rows() > 12 ? 11 : 10;
-  } else {
-    syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
-    // Short grids (the Cardputer ADV's 11 rows) have no room for a blank row.
-    r = v_->text_.rows() > 12 ? 10 : 9;
+  const int cols = v_->text_.cols(), rows = v_->text_.rows();
+  // Short grids (the Cardputer ADV's 11 rows) have no room for a blank row.
+  const int gap = rows > 12 ? 1 : 0;
+  const int notesAt = (flow_.needCode() ? 10 : 9) + gap;
+  // The rows the form takes, from its first: the fields, the notes, and the
+  // last row (the hint) left alone.
+  const int width = std::max(1, cols - 1);
+  const int noteRows = note_.empty() ? 0 : int(wrapText(utf8ToU32(note_), width, width).size()) + 1;
+  const int formRows = notesAt - 2 + noteRows + int(wrapText(utf8ToU32(kNeverStored), width, width).size());
+  // The QR code above the fields, in the rows the form leaves.
+  int o = 0;
+  if (!qrBits_.empty() && c.h > 0) {
+    const int px = std::min(kQrMaxPx, qrModulePx(qrSize_, cols * c.w, (rows - 3 - formRows) * c.h));
+    const bool fits = px >= kQrMinPx;
+    lvui::setHidden(v_->qr_.obj(), !fits);
+    if (fits) {
+      v_->qr_.set(qrBits_.data(), qrSize_, px);
+      const int side = v_->qr_.side();
+      lvui::place(v_->qr_.obj(), (cols * c.w - side) / 2, 2 * c.h, side, side);
+      o = (side + c.h - 1) / c.h;
+    }
   }
+  v_->text_.begin();
+  v_->text_.line(1, o + 2, "Cyberspace email", t.dim);
+  placeCells(v_->emailView_.obj(), 0, o + 3, cols, o + 4);
+  v_->emailView_.sync(flow_.email);
+  v_->text_.line(1, o + 5, "Password", t.dim);
+  placeCells(v_->passwordView_.obj(), 0, o + 6, cols, o + 7);
+  v_->passwordView_.sync(mask_);
+  if (flow_.needCode()) {
+    v_->text_.line(1, o + 8, kCodeLabel, t.dim);
+    placeCells(v_->codeView_.obj(), 0, o + 9, cols, o + 10);
+    v_->codeView_.sync(flow_.code);
+  } else {
+    syncSignup(0, (o + 8) * c.h, cols * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
+  }
+  int r = o + notesAt;
   if (!note_.empty()) r = v_->text_.wrapped(1, r, note_, busy_ ? t.fg : t.error) + 1;
   v_->text_.wrapped(1, r, kNeverStored, t.dim);
   v_->text_.end();
@@ -234,26 +282,49 @@ void LoginFormScreen::syncBig() {
   const lv_font_t* font = nullptr;
   int cw = 0, ch = 0, cols = 0;
   std::vector<std::u32string> note, stored;
-  for (int i = 0; i < kBigFormFonts; ++i) {
-    font = bigFormFont(i);
-    cw = lv_font_get_glyph_width(font, ' ', 0);
-    ch = lv_font_get_line_height(font);
-    if (cw <= 0 || ch <= 0) continue;
-    cols = std::min(w / cw - 2, kBigFormCols);
-    const bool last = i == kBigFormFonts - 1;
-    if (cols < kBigFormMinCols && !last) continue;
-    cols = std::max(cols, 1);
-    note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
-    stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
-    const int rows = top0() + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
-    if (rows * ch <= bottom - top || last) break;
-  }
+  // The biggest font whose form fits with `reserve` px above it; false when
+  // only the smallest font's form is left, fitting or not.
+  auto pick = [&](int reserve) {
+    for (int i = 0; i < kBigFormFonts; ++i) {
+      font = bigFormFont(i);
+      cw = lv_font_get_glyph_width(font, ' ', 0);
+      ch = lv_font_get_line_height(font);
+      if (cw <= 0 || ch <= 0) continue;
+      cols = std::min(w / cw - 2, kBigFormCols);
+      const bool last = i == kBigFormFonts - 1;
+      if (cols < kBigFormMinCols && !last) continue;
+      cols = std::max(cols, 1);
+      note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
+      stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
+      const int rows = top0() + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+      if (rows * ch + reserve <= bottom - top) return true;
+      if (last) return false;
+    }
+    return false;
+  };
+  // The QR code at its smallest and a gap of half a row, if the form still fits under it.
+  const int qrMin = qrBits_.empty() ? 0 : (qrSize_ + 2 * kQrQuiet) * kQrMinPx;
+  bool withQr = qrMin > 0 && pick(qrMin + small.h / 2);
+  if (!withQr) pick(0);
 
   for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj(), v_->codeView_.obj()})
     if (lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
   const int rows = top0() + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+  int qrH = 0;
+  if (withQr) {
+    const int gap = ch / 2;
+    const int px = std::min(kQrMaxPx, qrModulePx(qrSize_, w, bottom - top - rows * ch - gap));
+    v_->qr_.set(qrBits_.data(), qrSize_, std::max(px, kQrMinPx));
+    qrH = v_->qr_.side() + gap;
+  }
+  lvui::setHidden(v_->qr_.obj(), !withQr);
   const int x = std::max(0, (w - cols * cw) / 2);
-  const int y = top + std::max(0, (bottom - top - rows * ch) / 2);
+  const int y0 = top + std::max(0, (bottom - top - qrH - rows * ch) / 2);
+  if (withQr) {
+    const int side = v_->qr_.side();
+    lvui::place(v_->qr_.obj(), (w - side) / 2, y0, side, side);
+  }
+  const int y = y0 + qrH;
   lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
   lvui::place(v_->emailView_.obj(), x, y + ch, cols * cw, ch);
   lvui::place(v_->passwordView_.obj(), x, y + 4 * ch, cols * cw, ch);

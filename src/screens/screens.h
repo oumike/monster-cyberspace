@@ -107,36 +107,43 @@ class LoginFormScreen : public Screen {
   void onEvent(const Event&) override;
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
-  bool acceptsText() const override { return !busy_ && focus_ != kSignupFocus; }
+  bool acceptsText() const override { return !busy_ && !onSignup(); }
   TextKind textKind() const override {
-    return !acceptsText() ? TextKind::None : focus_ == 0 ? TextKind::Username : TextKind::Password;
+    return !acceptsText() ? TextKind::None : focus_ == 1 ? TextKind::Password : TextKind::Username;
   }
-  bool consumesBackspace() const override {
-    return acceptsText() && !(focus_ == 0 ? email_ : password_).text().empty();
-  }
+  bool consumesBackspace() const override { return acceptsText() && !field().text().empty(); }
 
  private:
   void sync();
   void syncGrid();
   void syncBig();  // board::bigLoginForm
   void syncSignup(int x, int y, int w, int h, const lv_font_t* font);
+  // Focus 2 is the Sign up row, or the code field while the login asks for
+  // one (the row is hidden then).
   static constexpr int kSignupFocus = 2;
+  bool onSignup() const { return focus_ == kSignupFocus && !needCode_; }
+  const InputLine& field() const { return focus_ == 0 ? email_ : focus_ == 1 ? password_ : code_; }
+  InputLine& field() { return focus_ == 0 ? email_ : focus_ == 1 ? password_ : code_; }
+  void wipe();  // the password and the code
   // The "No account? Sign up" row: a tap focuses it and selects.
   struct SignupRow : lvui::Tappable {
     lv_obj_t* label = nullptr;
     void tapped(lv_obj_t*, bool hold) override;
   };
-  InputLine email_, password_;
+  InputLine email_, password_, code_;
   InputLine mask_;  // the password as dots, for the LVGL field
-  int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row
+  int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row or the code
   bool busy_ = false;
+  // The account has 2FA: the password is kept (in RAM only) for the login
+  // sent again with the code, and wiped once that login is done with.
+  bool needCode_ = false;
   std::string note_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {
     SyncGate<> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;
-    lvui::InputField emailView_, passwordView_;
+    lvui::InputField emailView_, passwordView_, codeView_;
     SignupRow signup_;
     lvui::HintBar hint_;
   };

@@ -1,6 +1,8 @@
 #include <algorithm>
 
 #include "app/app_state.h"
+#include "app/messages.h"
+#include "cs/totp.h"
 #include "chat/chat_source.h"
 #include "hal/board.h"
 #include "lvui/cell_font.h"
@@ -16,6 +18,7 @@ namespace {
 
 constexpr char kNeverStored[] = "The password is sent once and never stored.";
 constexpr char kSignup[] = "No account? Sign up";
+constexpr char kCodeLabel[] = "Authenticator code";
 
 // board::bigLoginForm: the form's width in cells, at most and at least (but
 // the smallest font always takes what there is).
@@ -41,18 +44,27 @@ constexpr int kBigFormFonts = 6;
 // "keep": back from Sign up, with the e-mail as it was typed.
 void LoginFormScreen::enter(const std::string& arg) {
   if (arg != "keep") email_.setText(utf8ToU32(app().cfg.email));
-  password_.clear();
+  wipe();
+  needCode_ = false;
   focus_ = email_.text().empty() ? 0 : 1;
   busy_ = false;
   note_.clear();
 }
 
-void LoginFormScreen::leave() { password_.clear(); }
+void LoginFormScreen::leave() {
+  wipe();
+  needCode_ = false;
+}
+
+void LoginFormScreen::wipe() {
+  password_.clear();
+  code_.clear();
+}
 
 void LoginFormScreen::onKey(const KeyEvent& k) {
   if (busy_) return;
-  InputLine& in = focus_ == 0 ? email_ : password_;
-  const bool typing = focus_ != kSignupFocus;
+  InputLine& in = field();
+  const bool typing = !onSignup();
   switch (k.action) {
     case Action::Char:
       if (!typing) break;
@@ -65,10 +77,10 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
       if (typing) in.clear();
       break;
     case Action::Left:
-      if (focus_ == 0) in.left();
+      if (focus_ != 1 && typing) in.left();
       break;
     case Action::Right:
-      if (focus_ == 0) in.right();
+      if (focus_ != 1 && typing) in.right();
       break;
     case Action::Up:
       focus_ = std::max(0, focus_ - 1);
@@ -77,27 +89,37 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
       focus_ = std::min(kSignupFocus, focus_ + 1);
       break;
     case Action::Focus:
-      if (k.target == kSignupFocus) {
-        focus_ = kSignupFocus;
-        break;
-      }
-      focus_ = k.target == 1 ? 1 : 0;
-      (focus_ == 0 ? email_ : password_).setCursor(k.index);
+      focus_ = k.target <= kSignupFocus ? k.target : 0;
+      if (!onSignup()) field().setCursor(k.index);
       break;
     case Action::Back:
+      if (needCode_) {  // back to email and password
+        needCode_ = false;
+        wipe();
+        focus_ = 1;
+        note_.clear();
+        break;
+      }
       router::go(router::Id::Setup);
       break;
     case Action::Select:
-      if (focus_ == kSignupFocus) {
+      if (onSignup()) {
         if (board::canOpenUrl()) board::openUrl(RC_SIGNUP_URL);
         else router::go(router::Id::Signup);
       } else if (focus_ == 0) {
         focus_ = 1;
+      } else if (focus_ == 1 && needCode_) {
+        focus_ = kSignupFocus;
       } else if (email_.text().empty() || password_.text().empty()) {
         note_ = "Enter your email and password";
+      } else if (needCode_ && totpDigits(code_.utf8()).empty()) {
+        note_ = "Enter the 6-digit code";
       } else {
         Command c{CmdType::Login, email_.utf8(), password_.utf8()};
-        password_.clear();
+        if (needCode_) c.n = packTotp(code_.utf8());
+        code_.clear();
+        // Without 2FA the password goes now; with it, it waits for the code.
+        if (!needCode_) password_.clear();
         busy_ = true;
         note_ = "Signing in\u2026";
         chatSource().command(c);
@@ -112,6 +134,13 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
 void LoginFormScreen::onEvent(const Event& e) {
   if (e.type != EvtType::AuthState) return;
   busy_ = false;
+  if (!e.ok && e.code == kAuthNeedCode) {
+    needCode_ = true;
+    focus_ = kSignupFocus;
+  } else {
+    needCode_ = false;
+    wipe();
+  }
   if (!e.ok) note_ = e.text;
   else if (e.code == 2) note_ = "Verify your email, then come back";
 }
@@ -121,6 +150,7 @@ void LoginFormScreen::build(lv_obj_t* root) {
   v_->text_.create(root);
   v_->emailView_.create(root);
   v_->passwordView_.create(root);
+  v_->codeView_.create(root);
   v_->signup_.label = lvui::lineLabel(root);
   lvui::addTap(v_->signup_.label, &v_->signup_);
   v_->hint_.create(root);
@@ -167,6 +197,10 @@ void LoginFormScreen::sync() {
   mask_.setFieldId(1);
   mask_.setCursor(password_.cursor());
   mask_.setDisabled(focus_ != 1 || busy_);
+  code_.setFieldId(kSignupFocus);
+  code_.setDisabled(focus_ != kSignupFocus || busy_);
+  lvui::setHidden(v_->codeView_.obj(), !needCode_);
+  lvui::setHidden(v_->signup_.label, needCode_);
   if (board::bigLoginForm()) {
     syncBig();
   } else {
@@ -186,9 +220,17 @@ void LoginFormScreen::syncGrid() {
   placeCells(v_->passwordView_.obj(), 0, 6, v_->text_.cols(), 7);
   v_->passwordView_.sync(mask_);
   const lvui::Cell c = v_->text_.cell();
-  syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
-  // Short grids (the Cardputer ADV's 11 rows) have no room for a blank row.
-  int r = v_->text_.rows() > 12 ? 10 : 9;
+  int r;
+  if (needCode_) {
+    v_->text_.line(1, 8, kCodeLabel, t.dim);
+    placeCells(v_->codeView_.obj(), 0, 9, v_->text_.cols(), 10);
+    v_->codeView_.sync(code_);
+    r = v_->text_.rows() > 12 ? 11 : 10;
+  } else {
+    syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
+    // Short grids (the Cardputer ADV's 11 rows) have no room for a blank row.
+    r = v_->text_.rows() > 12 ? 10 : 9;
+  }
   if (!note_.empty()) r = v_->text_.wrapped(1, r, note_, busy_ ? t.fg : t.error) + 1;
   v_->text_.wrapped(1, r, kNeverStored, t.dim);
   v_->text_.end();
@@ -205,6 +247,8 @@ void LoginFormScreen::syncBig() {
   const int top = lv_obj_get_y2(v_->status_.obj()) + 1;
   const int bottom = small.h > 0 ? (h / small.h - 1) * small.h : h;
 
+  // Rows above the notes: the fields, and Sign up or the code.
+  auto top0 = [this] { return needCode_ ? 9 : 8; };
   const lv_font_t* font = nullptr;
   int cw = 0, ch = 0, cols = 0;
   std::vector<std::u32string> note, stored;
@@ -219,26 +263,31 @@ void LoginFormScreen::syncBig() {
     cols = std::max(cols, 1);
     note = note_.empty() ? std::vector<std::u32string>{} : wrapText(utf8ToU32(note_), cols, cols);
     stored = wrapText(utf8ToU32(kNeverStored), cols, cols);
-    const int rows = 8 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+    const int rows = top0() + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
     if (rows * ch <= bottom - top || last) break;
   }
 
-  for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj()})
+  for (lv_obj_t* o : {v_->text_.obj(), v_->emailView_.obj(), v_->passwordView_.obj(), v_->codeView_.obj()})
     if (lv_obj_get_style_text_font(o, LV_PART_MAIN) != font) lv_obj_set_style_text_font(o, font, LV_PART_MAIN);
-  const int rows = 8 + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
+  const int rows = top0() + (note.empty() ? 0 : int(note.size()) + 1) + int(stored.size());
   const int x = std::max(0, (w - cols * cw) / 2);
   const int y = top + std::max(0, (bottom - top - rows * ch) / 2);
   lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
   lvui::place(v_->emailView_.obj(), x, y + ch, cols * cw, ch);
   lvui::place(v_->passwordView_.obj(), x, y + 4 * ch, cols * cw, ch);
-  syncSignup(x, y + 6 * ch, cols * cw, ch, font);
+  if (needCode_) lvui::place(v_->codeView_.obj(), x, y + 7 * ch, cols * cw, ch);
+  else syncSignup(x, y + 6 * ch, cols * cw, ch, font);
 
   v_->text_.begin();
   v_->text_.line(0, 0, "Cyberspace email", t.dim);
   v_->emailView_.sync(email_);
   v_->text_.line(0, 3, "Password", t.dim);
   v_->passwordView_.sync(mask_);
-  int r = 8;
+  if (needCode_) {
+    v_->text_.line(0, 6, kCodeLabel, t.dim);
+    v_->codeView_.sync(code_);
+  }
+  int r = top0();
   for (const std::u32string& l : note) v_->text_.line(0, r++, l, busy_ ? t.fg : t.error);
   if (!note.empty()) ++r;
   for (const std::u32string& l : stored) v_->text_.line(0, r++, l, t.dim);

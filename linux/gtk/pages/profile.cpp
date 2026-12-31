@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A user's profile (src/screens/profile.cpp): its text from lib/core's
-// profileLines, follow, unfollow, poke, C-Mail, and links to their lists.
+// profileLines, follow, unfollow, poke, block, mute, C-Mail, and links to their lists.
 #include <algorithm>
 #include <cctype>
 
@@ -22,7 +22,7 @@ namespace {
 constexpr int64_t kAgeRefreshMs = 60000;  // re-lay so "active 3m ago" keeps up
 
 enum class Act { Follow, Unfollow, Message, Poke, Entries, Replies, Bookmarks, Edit, Guilds, Guild,
-                 Website, Refresh, Pinned };
+                 Website, Refresh, Pinned, Block, Unblock, Mute, Unmute };
 
 std::string lower(std::string s) {
   for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -36,7 +36,7 @@ bool isSelf(const std::string& username) {
 // The open profile, when it's the one asked for.
 struct View {
   Profile p;
-  bool loaded = false, loading = false, blocked = false;
+  bool loaded = false, loading = false, blocked = false, muted = false;
   std::string followId;
 };
 
@@ -48,6 +48,7 @@ View snapshot(const std::string& user) {
     v.loaded = true;
     v.p = s.profile;
     v.blocked = hasUsername(s.blocked, s.profile.username);
+    v.muted = hasUsername(s.muted, s.profile.username);
     v.followId = s.follows.followIdFor(s.profile.userId);
   });
   return v;
@@ -67,6 +68,8 @@ std::vector<Button> actionsFor(const View& v) {
   else if (!v.blocked && !v.p.userId.empty()) out.push_back({Act::Follow, "Follow"});
   if (!v.blocked) out.push_back({Act::Message, "Message"});
   if (!v.blocked) out.push_back({Act::Poke, "Poke"});
+  out.push_back(v.muted ? Button{Act::Unmute, "Unmute"} : Button{Act::Mute, "Mute"});
+  out.push_back(v.blocked ? Button{Act::Unblock, "Unblock"} : Button{Act::Block, "Block"});
   return out;
 }
 
@@ -288,6 +291,19 @@ class ProfilePage : public Page {
     } else if (act == Act::Unfollow) {
       text = "Unfollow @" + user_ + "? (3 per minute, 15 per day)";
       yes = "Unfollow";
+    } else if (act == Act::Block) {
+      text = "Block @" + user_ +
+             "? They can't C-Mail or poke you, and follows both ways end. (10 a minute)";
+      yes = "Block";
+    } else if (act == Act::Unblock) {
+      text = "Unblock @" + user_ + "? Follows don't come back. (10 a minute)";
+      yes = "Unblock";
+    } else if (act == Act::Mute) {
+      text = "Mute @" + user_ + "? You stop seeing their entries and notifications. (10 a minute)";
+      yes = "Mute";
+    } else if (act == Act::Unmute) {
+      text = "Unmute @" + user_ + "? (10 a minute)";
+      yes = "Unmute";
     } else {
       text = "Poke @" + user_ + "? (1 an hour, 8 a day)";
       yes = "Poke";
@@ -309,6 +325,13 @@ class ProfilePage : public Page {
     busy_ = true;
     if (act == Act::Poke) {
       feedSource().command(Command{CmdType::Poke, v.p.username});
+    } else if (act == Act::Block || act == Act::Unblock || act == Act::Mute ||
+               act == Act::Unmute) {
+      feedSource().command(Command{act == Act::Block     ? CmdType::Block
+                                   : act == Act::Unblock ? CmdType::Unblock
+                                   : act == Act::Mute    ? CmdType::Mute
+                                                         : CmdType::Unmute,
+                                   v.p.username});
     } else {
       feedSource().command(Command{act == Act::Follow ? CmdType::Follow : CmdType::Unfollow,
                                    v.p.userId, v.p.username});
@@ -322,6 +345,10 @@ class ProfilePage : public Page {
       case Act::Follow:
       case Act::Unfollow:
       case Act::Poke:
+      case Act::Block:
+      case Act::Unblock:
+      case Act::Mute:
+      case Act::Unmute:
         ask(act);
         break;
       case Act::Message:

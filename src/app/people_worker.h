@@ -30,6 +30,8 @@ class PeopleWorker {
   void follow(const Command& c);
   void unfollow(const Command& c);
   void poke(const Command& c);
+  // Block or mute (block false) someone, or undo it (on false).
+  void setRelation(const std::string& username, bool block, bool on);
   void openUserPosts(const std::string& username, bool append);
   // The Feed's entries by people I follow, newest first.
   void openUserReplies(const std::string& username, bool append);

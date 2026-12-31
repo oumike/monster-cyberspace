@@ -71,6 +71,7 @@ CsApi::CsApi(HttpsClient& h)
       followL_(makeFollowLimiter()),
       unfollowL_(makeFollowLimiter()),
       pokeL_(makePokeLimiter()),
+      blockL_(makeBlockLimiter()),
       profileL_(makeProfileLimiter()),
       settingsL_(makeSettingsLimiter()),
       editL_(makeEditLimiter())
@@ -724,6 +725,34 @@ ApiError CsApi::poke(const std::string& username) {
   HttpResult r;
   ApiError e = call("POST", "/v1/users/" + enc(username) + "/poke", "", r);
   if (e.ok() || e.http == 429) pokeL_.tryAcquire(now);
+  return e;
+}
+
+ApiError CsApi::setBlocked(const std::string& username, bool on) {
+  ApiError l = limited(blockL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call(on ? "POST" : "DELETE", "/v1/users/" + enc(username) + "/block", "", r);
+}
+
+ApiError CsApi::setMuted(const std::string& username, bool on) {
+  ApiError l = limited(blockL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call(on ? "POST" : "DELETE", "/v1/users/" + enc(username) + "/mute", "", r);
+}
+
+ApiError CsApi::blocks(std::vector<UserRef>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/users/me/blocks", "", r);
+  if (e.ok() && !parseUserRefs(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::mutes(std::vector<UserRef>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/users/me/mutes", "", r);
+  if (e.ok() && !parseUserRefs(r.body, out)) return badBody(r.status);
   return e;
 }
 

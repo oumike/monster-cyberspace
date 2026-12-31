@@ -5,6 +5,7 @@
 
 #include "../fixtures/people_fixtures.h"
 #include "feed/feed_parse.h"
+#include "cs/rate_limiter.h"
 #include "people/follow_index.h"
 #include "people/people_parse.h"
 #include "people/profile_edit.h"
@@ -365,6 +366,30 @@ void test_profile_field_error_counts_chars() {
   TEST_ASSERT_EQUAL_STRING("Bio: 640 characters at most", profileFieldError(f));
 }
 
+void test_parse_user_refs() {
+  std::vector<rc::UserRef> v;
+  TEST_ASSERT_TRUE(rc::parseUserRefs(
+      R"({"data":[{"userId":"u1","username":"ann"},{"userId":"u2"}],"cursor":null})", v));
+  TEST_ASSERT_EQUAL(1, (int)v.size());
+  TEST_ASSERT_EQUAL_STRING("u1", v[0].userId.c_str());
+  TEST_ASSERT_EQUAL_STRING("ann", v[0].username.c_str());
+  TEST_ASSERT_TRUE(rc::parseUserRefs(R"({"data":[],"cursor":null})", v));
+  TEST_ASSERT_EQUAL(0, (int)v.size());
+  TEST_ASSERT_FALSE(rc::parseUserRefs(R"({"error":"x"})", v));
+}
+
+void test_block_limiter() {
+  rc::RateLimiter l = rc::makeBlockLimiter();
+  for (int i = 0; i < 10; ++i) TEST_ASSERT_TRUE(l.tryAcquire(0));
+  TEST_ASSERT_FALSE(l.tryAcquire(0));
+  int64_t t = 0;
+  for (int i = 10; i < 100; ++i) {
+    if (i % 10 == 0) t += 60000;
+    TEST_ASSERT_TRUE(l.tryAcquire(t));
+  }
+  TEST_ASSERT_FALSE(l.tryAcquire(t + 60000));  // 100 a day
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_profile_full);
@@ -393,5 +418,7 @@ int main(int, char**) {
   RUN_TEST(test_profile_field_error_counts_chars);
   RUN_TEST(test_profile_line_roles);
   RUN_TEST(test_profile_bio_keeps_640_emoji);
+  RUN_TEST(test_parse_user_refs);
+  RUN_TEST(test_block_limiter);
   return UNITY_END();
 }

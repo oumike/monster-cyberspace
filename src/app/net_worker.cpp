@@ -826,7 +826,9 @@ class Worker {
         c.type == CmdType::PromoteGuild)
       post(EvtType::GuildWriteDone, 0, why, false);
     if (c.type == CmdType::OpenProfile) post(EvtType::ProfileUpdated, 0, "", false);
-    if (c.type == CmdType::Follow || c.type == CmdType::Unfollow || c.type == CmdType::Poke)
+    if (c.type == CmdType::Follow || c.type == CmdType::Unfollow || c.type == CmdType::Poke ||
+        c.type == CmdType::Block || c.type == CmdType::Unblock || c.type == CmdType::Mute ||
+        c.type == CmdType::Unmute)
       post(EvtType::PeopleWriteDone, 0, why, false);
     if (c.type == CmdType::OpenUserPosts)
       post(EvtType::SideListUpdated, 0, "", false);

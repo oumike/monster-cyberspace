@@ -235,6 +235,7 @@ class FakeFeedSource : public FeedSource {
   void openProfile(const std::string& username);
   void follow(const Command& c, bool on);
   void poke(const Command& c);
+  void setRelation(const Command& c, bool block, bool on);
   void openUserPosts(const std::string& username);
   void openFeedTab();
   void openTopics();
@@ -273,6 +274,8 @@ class FakeFeedSource : public FeedSource {
   RateLimiter unfollowL_ = makeFollowLimiter();
   RateLimiter pokeL_ = makePokeLimiter();
   std::set<std::string> followed_{"id-rain"};  // user ids
+  std::set<std::string> blocked_{"troll"}, muted_;  // usernames
+  RateLimiter blockL_ = makeBlockLimiter();
   int seq_ = 0, noticeN_ = 0;
   esp_timer_handle_t timer_ = nullptr;
 };
@@ -539,6 +542,10 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::Follow: follow(c, true); break;
     case CmdType::Unfollow: follow(c, false); break;
     case CmdType::Poke: poke(c); break;
+    case CmdType::Block: setRelation(c, true, true); break;
+    case CmdType::Unblock: setRelation(c, true, false); break;
+    case CmdType::Mute: setRelation(c, false, true); break;
+    case CmdType::Unmute: setRelation(c, false, false); break;
     case CmdType::OpenTopics: openTopics(); break;
     case CmdType::OpenTopic:
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
@@ -1384,9 +1391,11 @@ void FakeFeedSource::openProfile(const std::string& username) {
   }
   if (h % 5 == 0) p.websiteUrl = "https://" + username + ".example";
   bool following;
-  std::vector<std::string> mine;
+  std::vector<std::string> mine, blocked, muted;
   {
     std::lock_guard<std::mutex> g(mu_);
+    blocked.assign(blocked_.begin(), blocked_.end());
+    muted.assign(muted_.begin(), muted_.end());
     for (const Entry& e : entries_)
       if (e.author == username) ++p.publicPosts;
     following = followed_.count(p.userId) > 0;
@@ -1399,7 +1408,8 @@ void FakeFeedSource::openProfile(const std::string& username) {
     s.profile = std::move(p);
     s.loaded = true;
     s.loading = false;
-    s.blocked = {"troll"};
+    s.blocked = std::move(blocked);
+    s.muted = std::move(muted);
     s.follows.clear();
     std::vector<Follow> page;
     for (const std::string& id : mine) page.push_back(Follow{"f-" + id, "id-oumike", id});
@@ -1426,6 +1436,27 @@ void FakeFeedSource::follow(const Command& c, bool on) {
   }
   post(EvtType::PeopleWriteDone, (on ? "Following @" : "Unfollowed @") + c.b);
   openProfile(c.b);
+}
+
+// Block and mute apply locally; a block ends my follow of them.
+void FakeFeedSource::setRelation(const Command& c, bool block, bool on) {
+  std::string why;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    if (!limited(blockL_, why)) {
+      std::set<std::string>& set = block ? blocked_ : muted_;
+      if (on) set.insert(c.a);
+      else set.erase(c.a);
+      if (block && on) followed_.erase("id-" + c.a);
+    }
+  }
+  if (!why.empty()) {
+    post(EvtType::PeopleWriteDone, why, 0, false);
+    return;
+  }
+  post(EvtType::PeopleWriteDone,
+       std::string(on ? (block ? "Blocked @" : "Muted @") : (block ? "Unblocked @" : "Unmuted @")) + c.a);
+  openProfile(c.a);
 }
 
 void FakeFeedSource::poke(const Command& c) {

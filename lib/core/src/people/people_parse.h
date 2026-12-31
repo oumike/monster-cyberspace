@@ -29,5 +29,7 @@ bool parseFollowId(std::string_view body, std::string& followId);
 bool parseUserReplies(std::string_view body, std::vector<UserReply>& out, std::string& cursor);
 // GET /v1/users/:username/guilds, in the API's order.
 bool parseUserGuilds(std::string_view body, std::vector<UserGuild>& out);
+// GET /v1/users/me/blocks or /mutes: everyone at once (cursor always null).
+bool parseUserRefs(std::string_view body, std::vector<UserRef>& out);
 
 }  // namespace rc

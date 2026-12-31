@@ -139,8 +139,7 @@ class CsApi {
   ApiError promoteGuild(const std::string& slug, std::string& role);
   ApiError leaveGuild(const std::string& slug);
 
-  // People. There is no block endpoint: blocking happens on the website.
-  // A 404 from profile() reaches the caller as http 404.
+  // People. A 404 from profile() reaches the caller as http 404.
   ApiError profile(const std::string& username, Profile&);
   // My following list (GET /v1/follows?type=following).
   ApiError following(const std::string& cursor, int limit, std::vector<Follow>&,
@@ -150,6 +149,13 @@ class CsApi {
   // Only an accepted (or server rate-limited) poke counts locally, as on the
   // server: a refused one (400/403/404) doesn't use up the hour.
   ApiError poke(const std::string& username);
+  // POST (on) or DELETE (off) /v1/users/:username/block or /mute; all four
+  // share one limiter. Repeating either is harmless on the server.
+  ApiError setBlocked(const std::string& username, bool on);
+  ApiError setMuted(const std::string& username, bool on);
+  // Everyone I blocked or muted, all at once.
+  ApiError blocks(std::vector<UserRef>&);
+  ApiError mutes(std::vector<UserRef>&);
   ApiError userPosts(const std::string& username, const std::string& cursor, int limit,
                      std::vector<Entry>&, std::string& next);
   ApiError userReplies(const std::string& username, const std::string& cursor, int limit,
@@ -211,7 +217,7 @@ class CsApi {
   RateLimiter sendL_, presenceL_, deleteL_, flagL_, readL_, resendL_;
   RateLimiter cmailDeleteL_, cmailSendL_, startL_, cmailReadL_, typingL_, readAllL_;
   RateLimiter entryL_, replyL_, bookmarkL_, watchL_, attendL_, membershipL_;
-  RateLimiter followL_, unfollowL_, pokeL_, profileL_, settingsL_, editL_;
+  RateLimiter followL_, unfollowL_, pokeL_, blockL_, profileL_, settingsL_, editL_;
 #if RC_FEAT_NOTES
   RateLimiter noteL_;
 #endif

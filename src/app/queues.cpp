@@ -102,6 +102,10 @@ void refuseCommand(const Command& c) {
     case CmdType::Follow:
     case CmdType::Unfollow:
     case CmdType::Poke:
+    case CmdType::Block:
+    case CmdType::Unblock:
+    case CmdType::Mute:
+    case CmdType::Unmute:
       postEvent(Event{EvtType::PeopleWriteDone, busy, 0, false});
       return;
     case CmdType::SaveProfile:

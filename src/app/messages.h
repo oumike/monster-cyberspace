@@ -74,6 +74,10 @@ enum class CmdType {
   Follow,                // a = userId, b = username
   Unfollow,              // a = userId, b = username
   Poke,                  // a = username
+  Block,                 // a = username (also Unblock, Mute, Unmute)
+  Unblock,
+  Mute,
+  Unmute,
   OpenUserPosts,         // a = username; n = 1 to append the next page
   OpenFeedTab,           // a Feed tab: n = FeedTab; a = "more" to append the next page
   OpenUserReplies,       // a = username; n = 1 to append the next page

@@ -136,4 +136,15 @@ bool parseUserGuilds(std::string_view body, std::vector<UserGuild>& out) {
   return true;
 }
 
+bool parseUserRefs(std::string_view body, std::vector<UserRef>& out) {
+  JsonDocument doc;
+  if (!load(body, doc) || !doc["data"].is<JsonArrayConst>()) return false;
+  out.clear();
+  for (JsonVariantConst d : doc["data"].as<JsonArrayConst>()) {
+    UserRef u{str(d["userId"]), str(d["username"])};
+    if (!u.username.empty()) out.push_back(std::move(u));
+  }
+  return true;
+}
+
 }  // namespace rc

@@ -28,7 +28,7 @@ constexpr int64_t kAgeRefreshMs = 60000;  // re-lay so "active 3m ago" keeps up
 
 enum ProfileAct {
   kFollow, kUnfollow, kMessage, kPoke, kEntries, kBookmarks, kGuild, kWebsite, kRefresh,
-  kReplies, kGuilds, kEdit, kPinned
+  kReplies, kGuilds, kEdit, kPinned, kBlock, kUnblock, kMute, kUnmute
 };
 
 std::string lower(std::string s) {
@@ -43,7 +43,7 @@ bool isSelf(const std::string& username) {
 // The open profile, when it's the one asked for.
 struct View {
   Profile p;
-  bool loaded = false, loading = false, blocked = false;
+  bool loaded = false, loading = false, blocked = false, muted = false;
   std::string followId;
 };
 
@@ -55,6 +55,7 @@ View snapshot(const std::string& user) {
     v.loaded = true;
     v.p = s.profile;
     v.blocked = hasUsername(s.blocked, s.profile.username);
+    v.muted = hasUsername(s.muted, s.profile.username);
     v.followId = s.follows.followIdFor(s.profile.userId);
   });
   return v;
@@ -70,6 +71,8 @@ std::vector<std::pair<int, const char32_t*>> actionsFor(const View& v) {
   // C-Mail and pokes are refused (403) when either side blocked the other.
   if (!v.blocked) out.emplace_back(kMessage, U"Message");
   if (!v.blocked) out.emplace_back(kPoke, U"Poke");
+  out.emplace_back(v.muted ? kUnmute : kMute, v.muted ? U"Unmute" : U"Mute");
+  out.emplace_back(v.blocked ? kUnblock : kBlock, v.blocked ? U"Unblock" : U"Block");
   return out;
 }
 
@@ -254,6 +257,18 @@ void ProfileScreen::ask(int act) {
   } else if (act == kUnfollow) {
     text = "Unfollow @" + user_ + "? (3 per minute, 15 per day)";
     action = U"Unfollow";
+  } else if (act == kBlock) {
+    text = "Block @" + user_ + "? They can't C-Mail or poke you, and follows both ways end. (10 a minute)";
+    action = U"Block";
+  } else if (act == kUnblock) {
+    text = "Unblock @" + user_ + "? Follows don't come back. (10 a minute)";
+    action = U"Unblock";
+  } else if (act == kMute) {
+    text = "Mute @" + user_ + "? You stop seeing their entries and notifications. (10 a minute)";
+    action = U"Mute";
+  } else if (act == kUnmute) {
+    text = "Unmute @" + user_ + "? (10 a minute)";
+    action = U"Unmute";
   } else {
     text = "Poke @" + user_ + "? (1 an hour, 8 a day)";
     action = U"Poke";
@@ -277,6 +292,14 @@ void ProfileScreen::send(int act) {
   busy_ = true;
   if (act == kPoke) {
     feedSource().command(Command{CmdType::Poke, v.p.username});
+    return;
+  }
+  if (act == kBlock || act == kUnblock || act == kMute || act == kUnmute) {
+    feedSource().command(Command{act == kBlock     ? CmdType::Block
+                                 : act == kUnblock ? CmdType::Unblock
+                                 : act == kMute    ? CmdType::Mute
+                                                   : CmdType::Unmute,
+                                 v.p.username});
     return;
   }
   feedSource().command(
@@ -315,6 +338,10 @@ void ProfileScreen::doAct(int act) {
     case kFollow:
     case kUnfollow:
     case kPoke:
+    case kBlock:
+    case kUnblock:
+    case kMute:
+    case kUnmute:
       ask(act);
       break;
     case kMessage:

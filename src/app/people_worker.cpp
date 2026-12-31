@@ -5,6 +5,7 @@
 
 #include "app/people_worker.h"
 
+#include <algorithm>
 #include <set>
 #include <utility>
 #include <vector>
@@ -53,6 +54,10 @@ bool PeopleWorker::isPeopleCommand(CmdType t) {
     case CmdType::Follow:
     case CmdType::Unfollow:
     case CmdType::Poke:
+    case CmdType::Block:
+    case CmdType::Unblock:
+    case CmdType::Mute:
+    case CmdType::Unmute:
     case CmdType::OpenUserPosts:
     case CmdType::OpenUserReplies:
     case CmdType::OpenUserGuilds:
@@ -72,6 +77,10 @@ void PeopleWorker::handle(const Command& c) {
     case CmdType::Follow: follow(c); break;
     case CmdType::Unfollow: unfollow(c); break;
     case CmdType::Poke: poke(c); break;
+    case CmdType::Block: setRelation(c.a, true, true); break;
+    case CmdType::Unblock: setRelation(c.a, true, false); break;
+    case CmdType::Mute: setRelation(c.a, false, true); break;
+    case CmdType::Unmute: setRelation(c.a, false, false); break;
     case CmdType::OpenUserPosts: openUserPosts(c.a, c.n == 1); break;
     case CmdType::OpenUserReplies: openUserReplies(c.a, c.n == 1); break;
     case CmdType::OpenUserGuilds: openUserGuilds(c.a); break;
@@ -101,11 +110,13 @@ void PeopleWorker::openProfile(const std::string& username) {
     post(EvtType::ProfileUpdated, "", e.http == 404 ? 404 : 0, false);
     return;
   }
-  // Blocks change on the website; read them again with each profile.
+  // Blocks and mutes change on the website too; read them again with each profile.
   std::string self;
   std::vector<std::string> blocked;
   std::string pinned;
   bool haveBlocked = api_.me(self, &blocked, &pinned).ok();
+  std::vector<UserRef> mutes;
+  bool haveMuted = api_.mutes(mutes).ok();
   bool needFollows = lockedPeople().with(
       [](PeopleState& s) { return !s.follows.loaded() || !s.follows.cursor().empty(); });
   if (needFollows) loadFollowing();
@@ -113,6 +124,10 @@ void PeopleWorker::openProfile(const std::string& username) {
     if (haveBlocked) {
       s.blocked = std::move(blocked);
       s.pinned = pinned;
+    }
+    if (haveMuted) {
+      s.muted.clear();
+      for (UserRef& u : mutes) s.muted.push_back(std::move(u.username));
     }
     if (s.wanted == username) {
       s.profile = std::move(p);
@@ -192,6 +207,28 @@ void PeopleWorker::unfollow(const Command& c) {
   lockedPeople().with([&](PeopleState& s) { s.follows.erase(c.a); });
   done("Unfollowed @" + c.b, true);
   refreshProfile(c.b);
+}
+
+void PeopleWorker::setRelation(const std::string& username, bool block, bool on) {
+  ApiError e = block ? api_.setBlocked(username, on) : api_.setMuted(username, on);
+  if (!e.ok()) {
+    done(e.http == 404 ? std::string("No such user") : errorText(e), false, e.http);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) {
+    std::vector<std::string>& v = block ? s.blocked : s.muted;
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [&](const std::string& n) { return hasUsername({n}, username); }),
+            v.end());
+    if (on) v.push_back(username);
+    // A block ends follows both ways: read who I follow again.
+    if (block && on) s.follows.clear();
+  });
+  if (block && on) loadFollowing();
+  done(std::string(on ? (block ? "Blocked @" : "Muted @") : (block ? "Unblocked @" : "Unmuted @")) +
+           username,
+       true);
+  refreshProfile(username);
 }
 
 void PeopleWorker::poke(const Command& c) {

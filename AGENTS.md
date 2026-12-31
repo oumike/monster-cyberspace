@@ -637,7 +637,7 @@ whole `notifications` map); the Jukebox (`FeedListScreen::Kind::Jukebox`,
 types, the most the API takes: a new one needs an old one dropped. Their
 hardware check in docs/TESTING.md is open.
 The API 1.0.0 catch-up was added on 2026-12-31 (built for the T-Deck Plus,
-not flashed): an authenticator code at sign-in (`cs/totp`, `kAuthNeedCode`;
+not flashed): an authenticator code at sign-in (`cs/totp`, `kAuthNeedCode`, the form's steps in `ui/widgets/login_flow`, `TextKind::Code`;
 device login form, web config and the GTK app), the Feed's tabs as lists
 (`feed/feed_tab`, `CmdType::OpenFeedTab`; Following no longer scans the
 Feed), block and mute from a profile and Settings → Account → Blocked & muted
@@ -645,7 +645,7 @@ Feed), block and mute from a profile and Settings → Account → Blocked & mute
 `UserListScreen::Kind::Blocks`), and the Jukebox's Genres
 (`parseGenres`, `layoutGenreRow`, `TopicsScreen::Kind::Genres`). Its hardware
 check in docs/TESTING.md is open.
-The native suite is green: 908/908
+The native suite is green: 911/911
 (`pio test -e native`), and so is the LVGL one: 97/97 (`pio test -e
 native_lv`, and built lean). `scripts/build-upload-monitor.sh -B` builds all
 thirteen firmware envs.

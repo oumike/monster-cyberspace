@@ -43,23 +43,14 @@ constexpr int kBigFormFonts = 6;
 
 // "keep": back from Sign up, with the e-mail as it was typed.
 void LoginFormScreen::enter(const std::string& arg) {
-  if (arg != "keep") email_.setText(utf8ToU32(app().cfg.email));
-  wipe();
-  needCode_ = false;
-  focus_ = email_.text().empty() ? 0 : 1;
+  if (arg != "keep") flow_.email.setText(utf8ToU32(app().cfg.email));
+  flow_.reset();
+  focus_ = flow_.email.text().empty() ? 0 : 1;
   busy_ = false;
   note_.clear();
 }
 
-void LoginFormScreen::leave() {
-  wipe();
-  needCode_ = false;
-}
-
-void LoginFormScreen::wipe() {
-  password_.clear();
-  code_.clear();
-}
+void LoginFormScreen::leave() { flow_.reset(); }
 
 void LoginFormScreen::onKey(const KeyEvent& k) {
   if (busy_) return;
@@ -93,9 +84,8 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
       if (!onSignup()) field().setCursor(k.index);
       break;
     case Action::Back:
-      if (needCode_) {  // back to email and password
-        needCode_ = false;
-        wipe();
+      if (flow_.needCode()) {  // back to email and password
+        flow_.back();
         focus_ = 1;
         note_.clear();
         break;
@@ -108,18 +98,15 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
         else router::go(router::Id::Signup);
       } else if (focus_ == 0) {
         focus_ = 1;
-      } else if (focus_ == 1 && needCode_) {
+      } else if (focus_ == 1 && flow_.needCode()) {
         focus_ = kSignupFocus;
-      } else if (email_.text().empty() || password_.text().empty()) {
-        note_ = "Enter your email and password";
-      } else if (needCode_ && totpDigits(code_.utf8()).empty()) {
-        note_ = "Enter the 6-digit code";
+      } else if (const char* why = flow_.check()) {
+        note_ = why;
       } else {
-        Command c{CmdType::Login, email_.utf8(), password_.utf8()};
-        if (needCode_) c.n = packTotp(code_.utf8());
-        code_.clear();
-        // Without 2FA the password goes now; with it, it waits for the code.
-        if (!needCode_) password_.clear();
+        // The password stays until the reply: a request for a code sends it again.
+        LoginFlow::Sent s = flow_.send();
+        Command c{CmdType::Login, std::move(s.email), std::move(s.password)};
+        if (!s.code.empty()) c.n = packTotp(s.code);
         busy_ = true;
         note_ = "Signing in\u2026";
         chatSource().command(c);
@@ -134,13 +121,8 @@ void LoginFormScreen::onKey(const KeyEvent& k) {
 void LoginFormScreen::onEvent(const Event& e) {
   if (e.type != EvtType::AuthState) return;
   busy_ = false;
-  if (!e.ok && e.code == kAuthNeedCode) {
-    needCode_ = true;
-    focus_ = kSignupFocus;
-  } else {
-    needCode_ = false;
-    wipe();
-  }
+  flow_.reply(e.ok, e.code == kAuthNeedCode);
+  if (flow_.needCode()) focus_ = kSignupFocus;
   if (!e.ok) note_ = e.text;
   else if (e.code == 2) note_ = "Verify your email, then come back";
 }
@@ -192,15 +174,15 @@ void LoginFormScreen::update(int64_t nowMs) {
 
 void LoginFormScreen::sync() {
   syncStatus(v_->status_, U"log in", -1);
-  email_.setDisabled(focus_ != 0 || busy_);
-  mask_.setText(std::u32string(password_.text().size(), U'\u2022'));
+  flow_.email.setDisabled(focus_ != 0 || busy_);
+  mask_.setText(std::u32string(flow_.password.text().size(), U'\u2022'));
   mask_.setFieldId(1);
-  mask_.setCursor(password_.cursor());
+  mask_.setCursor(flow_.password.cursor());
   mask_.setDisabled(focus_ != 1 || busy_);
-  code_.setFieldId(kSignupFocus);
-  code_.setDisabled(focus_ != kSignupFocus || busy_);
-  lvui::setHidden(v_->codeView_.obj(), !needCode_);
-  lvui::setHidden(v_->signup_.label, needCode_);
+  flow_.code.setFieldId(kSignupFocus);
+  flow_.code.setDisabled(focus_ != kSignupFocus || busy_);
+  lvui::setHidden(v_->codeView_.obj(), !flow_.needCode());
+  lvui::setHidden(v_->signup_.label, flow_.needCode());
   if (board::bigLoginForm()) {
     syncBig();
   } else {
@@ -215,16 +197,16 @@ void LoginFormScreen::syncGrid() {
   v_->text_.begin();
   v_->text_.line(1, 2, "Cyberspace email", t.dim);
   placeCells(v_->emailView_.obj(), 0, 3, v_->text_.cols(), 4);
-  v_->emailView_.sync(email_);
+  v_->emailView_.sync(flow_.email);
   v_->text_.line(1, 5, "Password", t.dim);
   placeCells(v_->passwordView_.obj(), 0, 6, v_->text_.cols(), 7);
   v_->passwordView_.sync(mask_);
   const lvui::Cell c = v_->text_.cell();
   int r;
-  if (needCode_) {
+  if (flow_.needCode()) {
     v_->text_.line(1, 8, kCodeLabel, t.dim);
     placeCells(v_->codeView_.obj(), 0, 9, v_->text_.cols(), 10);
-    v_->codeView_.sync(code_);
+    v_->codeView_.sync(flow_.code);
     r = v_->text_.rows() > 12 ? 11 : 10;
   } else {
     syncSignup(0, 8 * c.h, v_->text_.cols() * c.w, c.h, lv_obj_get_style_text_font(v_->text_.obj(), LV_PART_MAIN));
@@ -248,7 +230,7 @@ void LoginFormScreen::syncBig() {
   const int bottom = small.h > 0 ? (h / small.h - 1) * small.h : h;
 
   // Rows above the notes: the fields, and Sign up or the code.
-  auto top0 = [this] { return needCode_ ? 9 : 8; };
+  auto top0 = [this] { return flow_.needCode() ? 9 : 8; };
   const lv_font_t* font = nullptr;
   int cw = 0, ch = 0, cols = 0;
   std::vector<std::u32string> note, stored;
@@ -275,17 +257,17 @@ void LoginFormScreen::syncBig() {
   lvui::place(v_->text_.obj(), x, y, cols * cw, rows * ch);
   lvui::place(v_->emailView_.obj(), x, y + ch, cols * cw, ch);
   lvui::place(v_->passwordView_.obj(), x, y + 4 * ch, cols * cw, ch);
-  if (needCode_) lvui::place(v_->codeView_.obj(), x, y + 7 * ch, cols * cw, ch);
+  if (flow_.needCode()) lvui::place(v_->codeView_.obj(), x, y + 7 * ch, cols * cw, ch);
   else syncSignup(x, y + 6 * ch, cols * cw, ch, font);
 
   v_->text_.begin();
   v_->text_.line(0, 0, "Cyberspace email", t.dim);
-  v_->emailView_.sync(email_);
+  v_->emailView_.sync(flow_.email);
   v_->text_.line(0, 3, "Password", t.dim);
   v_->passwordView_.sync(mask_);
-  if (needCode_) {
+  if (flow_.needCode()) {
     v_->text_.line(0, 6, kCodeLabel, t.dim);
-    v_->codeView_.sync(code_);
+    v_->codeView_.sync(flow_.code);
   }
   int r = top0();
   for (const std::u32string& l : note) v_->text_.line(0, r++, l, busy_ ? t.fg : t.error);

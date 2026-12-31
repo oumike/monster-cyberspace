@@ -6,6 +6,7 @@
 #include "feature_flags.h"
 #include "feed/feed_tab.h"
 #include "input/type_filter.h"
+#include "ui/widgets/login_flow.h"
 #include "lvui/tree_views.h"
 #include "lvui/views/cell_text.h"
 #include "lvui/views/entry_list_box.h"
@@ -110,7 +111,7 @@ class LoginFormScreen : public Screen {
   void update(int64_t nowMs) override;
   bool acceptsText() const override { return !busy_ && !onSignup(); }
   TextKind textKind() const override {
-    return !acceptsText() ? TextKind::None : focus_ == 1 ? TextKind::Password : TextKind::Username;
+    return !acceptsText() ? TextKind::None : flow_.kind(focus_);
   }
   bool consumesBackspace() const override { return acceptsText() && !field().text().empty(); }
 
@@ -122,22 +123,22 @@ class LoginFormScreen : public Screen {
   // Focus 2 is the Sign up row, or the code field while the login asks for
   // one (the row is hidden then).
   static constexpr int kSignupFocus = 2;
-  bool onSignup() const { return focus_ == kSignupFocus && !needCode_; }
-  const InputLine& field() const { return focus_ == 0 ? email_ : focus_ == 1 ? password_ : code_; }
-  InputLine& field() { return focus_ == 0 ? email_ : focus_ == 1 ? password_ : code_; }
-  void wipe();  // the password and the code
+  bool onSignup() const { return focus_ == kSignupFocus && !flow_.needCode(); }
+  const InputLine& field() const {
+    return focus_ == 0 ? flow_.email : focus_ == 1 ? flow_.password : flow_.code;
+  }
+  InputLine& field() { return focus_ == 0 ? flow_.email : focus_ == 1 ? flow_.password : flow_.code; }
   // The "No account? Sign up" row: a tap focuses it and selects.
   struct SignupRow : lvui::Tappable {
     lv_obj_t* label = nullptr;
     void tapped(lv_obj_t*, bool hold) override;
   };
-  InputLine email_, password_, code_;
+  // The fields and the 2FA step: the password is kept (in RAM only) while a
+  // code is asked for, and wiped once the login is done with.
+  LoginFlow flow_;
   InputLine mask_;  // the password as dots, for the LVGL field
   int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row or the code
   bool busy_ = false;
-  // The account has 2FA: the password is kept (in RAM only) for the login
-  // sent again with the code, and wiped once that login is done with.
-  bool needCode_ = false;
   std::string note_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {

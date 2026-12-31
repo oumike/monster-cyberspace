@@ -2,7 +2,9 @@
 // Log in (src/screens/login_form.cpp and setup.cpp): e-mail and password,
 // or a settings backup from ~/monster-cyberspace.
 #include "app/app_state.h"
+#include "app/messages.h"
 #include "chat/chat_source.h"
+#include "cs/totp.h"
 #include "gapp.h"
 #include "signup.h"
 #include "store/backup_store.h"
@@ -32,8 +34,16 @@ class LoginPage : public Page {
     gtk_entry_set_input_purpose(GTK_ENTRY(pass_), GTK_INPUT_PURPOSE_PASSWORD);
     gtk_box_pack_start(GTK_BOX(root_), email_, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(root_), pass_, FALSE, FALSE, 0);
+    // Shown when the account has two-factor authentication (kAuthNeedCode).
+    code_ = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(code_), "Authenticator code");
+    gtk_entry_set_input_purpose(GTK_ENTRY(code_), GTK_INPUT_PURPOSE_PIN);
+    gtk_entry_set_max_length(GTK_ENTRY(code_), 7);
+    gtk_widget_set_no_show_all(code_, TRUE);
+    gtk_box_pack_start(GTK_BOX(root_), code_, FALSE, FALSE, 0);
     onActivate(email_, [this] { gtk_widget_grab_focus(pass_); });
     onActivate(pass_, [this] { logIn(); });
+    onActivate(code_, [this] { logIn(); });
     note_ = label("", "mc-error");
     gtk_box_pack_start(GTK_BOX(root_), note_, FALSE, FALSE, 0);
     GtkWidget* row = flowBar();
@@ -71,7 +81,12 @@ class LoginPage : public Page {
   }
 
   void onEvent(const Event& e) override {
-    if (e.type == EvtType::AuthState) waiting_ = false;
+    if (e.type != EvtType::AuthState) return;
+    waiting_ = false;
+    needCode_ = !e.ok && e.code == kAuthNeedCode;
+    gtk_widget_set_visible(code_, needCode_);
+    if (needCode_) gtk_widget_grab_focus(code_);
+    else gtk_entry_set_text(GTK_ENTRY(pass_), "");  // the login is done with it
   }
 
  private:
@@ -82,11 +97,22 @@ class LoginPage : public Page {
       banner("Enter your e-mail and password", true);
       return;
     }
+    Command c{CmdType::Login, email, pw, 0};
+    std::fill(pw.begin(), pw.end(), '\0');
+    if (needCode_) {
+      c.n = packTotp(entryText(code_));
+      if (c.n == 0) {
+        std::fill(c.b.begin(), c.b.end(), '\0');
+        banner("Enter the 6-digit code", true);
+        return;
+      }
+      gtk_entry_set_text(GTK_ENTRY(code_), "");
+    }
     app().authNote.clear();
     waiting_ = true;
-    chatSource().command(Command{CmdType::Login, email, pw, 0});
-    std::fill(pw.begin(), pw.end(), '\0');
-    gtk_entry_set_text(GTK_ENTRY(pass_), "");
+    chatSource().command(c);
+    std::fill(c.b.begin(), c.b.end(), '\0');
+    // With 2FA the password waits in its field until the code is asked for.
   }
 
   static void restore() {
@@ -119,6 +145,8 @@ class LoginPage : public Page {
   GtkWidget* root_;
   GtkWidget* email_;
   GtkWidget* pass_;
+  GtkWidget* code_;
+  bool needCode_ = false;
   GtkWidget* note_;
   GtkWidget* resend_;
   std::string shown_;

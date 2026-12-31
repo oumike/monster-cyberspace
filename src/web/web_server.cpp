@@ -1,6 +1,7 @@
 #include "web/web_server.h"
 
 #include "feature_flags.h"
+#include "cs/totp.h"
 
 #if RC_FEAT_WEB_CONFIG
 
@@ -343,6 +344,7 @@ esp_err_t postLogin(httpd_req_t* req) {
     return fail(req, "400 Bad Request", "Bad request");
   }
   rc::Command c{rc::CmdType::Login, doc["email"] | "", doc["password"] | ""};
+  c.n = rc::packTotp(doc["code"] | "");
   doc.clear();
   wipe(body);
   if (c.a.empty() || c.b.empty()) {
@@ -361,6 +363,7 @@ esp_err_t postLogin(httpd_req_t* req) {
   d["ok"] = r.ok;
   d["code"] = r.code;
   d["message"] = r.message;
+  if (r.needCode) d["needCode"] = true;
   return sendJson(req, d);
 }
 

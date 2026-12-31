@@ -184,7 +184,6 @@ void FeedStore::setSideList(std::vector<Entry> entries, const std::string& curso
   if (!append) {
     side_.clear();
     sideReplyIds_.clear();
-    sideTag_.clear();
   }
   sideReplyIds_.insert(sideReplyIds_.end(), std::make_move_iterator(replyIds.begin()),
                        std::make_move_iterator(replyIds.end()));
@@ -203,7 +202,6 @@ void FeedStore::clear() {
   std::vector<Entry>().swap(side_);
   std::vector<std::string>().swap(sideReplyIds_);
   sideCursor_.clear();
-  sideTag_.clear();
 }
 
 }  // namespace rc

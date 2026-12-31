@@ -7,6 +7,7 @@
 #include "cs/api_parse.h"
 #include "cs/rate_limiter.h"
 #include "feed/entry.h"
+#include "feed/feed_tab.h"
 #include "feature_flags.h"
 #include "guild/guild.h"
 #include "net/https_client.h"
@@ -116,6 +117,9 @@ class CsApi {
   // Topics: GET /v1/topics (no cursor documented; at most `cap` kept) and a
   // topic's entries, by its name.
   ApiError topics(std::vector<Topic>&, size_t cap);
+  // One of the Feed's tabs: Following, Friends, Interests or Discussions.
+  ApiError feedTab(FeedTab tab, const std::string& cursor, int limit, std::vector<Entry>&,
+                   std::string& next);
   // Entries with a song, all or one genre's ("" = all).
   ApiError jukebox(const std::string& genre, const std::string& cursor, int limit,
                    std::vector<Entry>&, std::string& next);

@@ -567,6 +567,14 @@ ApiError CsApi::topics(std::vector<Topic>& out, size_t cap) {
   return e;
 }
 
+ApiError CsApi::feedTab(FeedTab tab, const std::string& cursor, int limit,
+                        std::vector<Entry>& out, std::string& next) {
+  HttpResult r;
+  ApiError e = call("GET", feedTabPath(tab, cursor, limit), "", r);
+  if (e.ok() && !parseFeedPage(r.body, out, next)) return badBody(r.status);
+  return e;
+}
+
 ApiError CsApi::jukebox(const std::string& genre, const std::string& cursor, int limit,
                         std::vector<Entry>& out, std::string& next) {
   HttpResult r;

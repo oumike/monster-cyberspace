@@ -41,6 +41,9 @@ FeedListScreen bookmarks{FeedListScreen::Kind::Bookmarks};
 TopicsScreen topics;
 FeedListScreen topic{FeedListScreen::Kind::Topic};
 FeedListScreen jukebox{FeedListScreen::Kind::Jukebox};
+FeedListScreen friendsTab{FeedListScreen::Kind::Friends};
+FeedListScreen interestsTab{FeedListScreen::Kind::Interests};
+FeedListScreen discussionsTab{FeedListScreen::Kind::Discussions};
 #endif
 #if RC_FEAT_ENTRIES
 EntryScreen entry;
@@ -126,6 +129,9 @@ Screen* lookup(Id id) {
     case Id::Topics: return &topics;
     case Id::Topic: return &topic;
     case Id::Jukebox: return &jukebox;
+    case Id::Friends: return &friendsTab;
+    case Id::Interests: return &interestsTab;
+    case Id::Discussions: return &discussionsTab;
 #endif
 #if RC_FEAT_ENTRIES
     case Id::Entry: return &entry;

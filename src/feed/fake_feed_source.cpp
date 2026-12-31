@@ -236,7 +236,7 @@ class FakeFeedSource : public FeedSource {
   void follow(const Command& c, bool on);
   void poke(const Command& c);
   void openUserPosts(const std::string& username);
-  void openFollowingPosts();
+  void openFeedTab();
   void openTopics();
   void openTopic(const std::string& name);
   void openJukebox(const std::string& genre);
@@ -552,7 +552,10 @@ void FakeFeedSource::command(const Command& c) {
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openJukebox(c.a);
       break;
-    case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
+    case CmdType::OpenFeedTab:
+      if (c.a == "more") post(EvtType::SideListUpdated);  // one page
+      else openFeedTab();
+      break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
     case CmdType::OpenAccount: post(EvtType::AccountLoaded); break;  // everything on
@@ -1457,8 +1460,8 @@ void FakeFeedSource::openUserPosts(const std::string& username) {
   post(EvtType::SideListUpdated);
 }
 
-// Following: the scripted entries by the users followed here (ids "id-<name>").
-void FakeFeedSource::openFollowingPosts() {
+// Every Feed tab: the scripted entries by the users followed here (ids "id-<name>").
+void FakeFeedSource::openFeedTab() {
   std::vector<Entry> entries;
   {
     std::lock_guard<std::mutex> g(mu_);
@@ -1467,7 +1470,6 @@ void FakeFeedSource::openFollowingPosts() {
   }
   lockedFeed().with([&](FeedState& s) {
     s.store.setSideList(std::move(entries), "", false);
-    s.store.setSideTag(kFollowingSideTag);
     s.loading = false;
   });
   post(EvtType::SideListUpdated);

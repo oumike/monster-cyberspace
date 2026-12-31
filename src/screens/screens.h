@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "feature_flags.h"
+#include "feed/feed_tab.h"
 #include "input/type_filter.h"
 #include "lvui/tree_views.h"
 #include "lvui/views/cell_text.h"
@@ -478,7 +479,8 @@ class CmailListScreen : public Screen {
 // and the entries of people I follow (Home's Following).
 class FeedListScreen : public Screen {
  public:
-  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox };
+  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox, Friends,
+                    Interests, Discussions };
   explicit FeedListScreen(Kind kind) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override;
@@ -499,6 +501,12 @@ class FeedListScreen : public Screen {
   void openPalette();
   std::u32string guildTitle() const;
   void askConfirm(CmdType type, const Guild& g);
+  // A Feed tab (Following, Friends, Interests or Discussions).
+  bool isTab() const {
+    return kind_ == Kind::Following || kind_ == Kind::Friends || kind_ == Kind::Interests ||
+           kind_ == Kind::Discussions;
+  }
+  FeedTab tab() const;  // which, for isTab()
   void open();         // the first page
   void requestMore();  // the next page
   void rebuild(int cols, const Theme& t);

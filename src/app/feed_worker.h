@@ -56,6 +56,7 @@ class FeedWorker {
   void openPaged(bool append, F fetch);
   void openTopic(const std::string& name, bool append);
   void openJukebox(const std::string& genre, bool append);
+  void openFeedTab(FeedTab tab, bool append);
   // replyIds: parallel to postIds (Bookmarks only), the bookmarked reply or "".
   bool resolveSide(const std::vector<std::string>& postIds, const std::string& next, bool append,
                    const std::vector<std::string>& replyIds = {});

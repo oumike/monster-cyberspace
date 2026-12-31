@@ -5,6 +5,7 @@
 
 #include "../fixtures/feed_fixtures.h"
 #include "feed/feed_parse.h"
+#include "feed/feed_tab.h"
 
 using namespace rc;
 
@@ -222,6 +223,16 @@ void test_parse_rejects_garbage() {
   }
 }
 
+void test_feed_tab_path() {
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=20&feed=friends",
+                           rc::feedTabPath(rc::FeedTab::Friends, "", 20).c_str());
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=10&feed=discussions&cursor=abc",
+                           rc::feedTabPath(rc::FeedTab::Discussions, "abc", 10).c_str());
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=5&feed=following&cursor=a%2Bb%3D",
+                           rc::feedTabPath(rc::FeedTab::Following, "a+b=", 5).c_str());
+  TEST_ASSERT_EQUAL_STRING("interests", rc::feedTabName(rc::FeedTab::Interests));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_iso_ms);
@@ -235,5 +246,6 @@ int main(int, char**) {
   RUN_TEST(test_parse_topics);
   RUN_TEST(test_parse_event_and_attendance);
   RUN_TEST(test_parse_rejects_garbage);
+  RUN_TEST(test_feed_tab_path);
   return UNITY_END();
 }

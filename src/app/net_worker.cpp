@@ -814,7 +814,7 @@ class Worker {
     if (c.type == CmdType::OpenTopics) post(EvtType::TopicsUpdated, 0, "", false);
     if (c.type == CmdType::OpenWatched || c.type == CmdType::OpenBookmarks ||
         c.type == CmdType::OpenTopic || c.type == CmdType::OpenJukebox ||
-        c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
+        c.type == CmdType::OpenFeedTab || c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenGuilds) post(EvtType::GuildsUpdated, 0, "", false);
     if (c.type == CmdType::OpenMembers) post(EvtType::MembersUpdated, 0, "", false);
@@ -828,7 +828,7 @@ class Worker {
     if (c.type == CmdType::OpenProfile) post(EvtType::ProfileUpdated, 0, "", false);
     if (c.type == CmdType::Follow || c.type == CmdType::Unfollow || c.type == CmdType::Poke)
       post(EvtType::PeopleWriteDone, 0, why, false);
-    if (c.type == CmdType::OpenUserPosts || c.type == CmdType::OpenFollowingPosts)
+    if (c.type == CmdType::OpenUserPosts)
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserReplies) post(EvtType::UserRepliesUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserGuilds) post(EvtType::UserGuildsUpdated, 0, "", false);

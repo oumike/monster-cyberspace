@@ -75,7 +75,7 @@ enum class CmdType {
   Unfollow,              // a = userId, b = username
   Poke,                  // a = username
   OpenUserPosts,         // a = username; n = 1 to append the next page
-  OpenFollowingPosts,    // entries by people I follow; n = 1 for older ones
+  OpenFeedTab,           // a Feed tab: n = FeedTab; a = "more" to append the next page
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
@@ -103,11 +103,8 @@ enum class CmdType {
   MarkRoomsRead,         // the rooms list: every unread cIRC room
 };
 
-// The side list's tag (FeedStore::sideTag) while it holds the Following list.
 // AuthState (ok=false): send the login again with the 2FA code.
 constexpr int kAuthNeedCode = 3;
-
-constexpr const char* kFollowingSideTag = "following";
 
 struct Command {
   CmdType type;

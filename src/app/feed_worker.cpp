@@ -117,6 +117,7 @@ bool FeedWorker::isFeedCommand(CmdType t) {
     case CmdType::OpenTopics:
     case CmdType::OpenTopic:
     case CmdType::OpenJukebox:
+    case CmdType::OpenFeedTab:
     case CmdType::OpenGuilds:
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
@@ -184,6 +185,7 @@ void FeedWorker::handle(const Command& c) {
     case CmdType::OpenTopics: openTopics(); break;
     case CmdType::OpenTopic: openTopic(c.a, c.n == 1); break;
     case CmdType::OpenJukebox: openJukebox(c.a, c.n == 1); break;
+    case CmdType::OpenFeedTab: openFeedTab(FeedTab(c.n), c.a == "more"); break;
     case CmdType::OpenGuilds: openGuilds(c.n == 1); break;
     case CmdType::OpenGuild: openGuild(c.a); break;
     case CmdType::GuildThreadsMore: guildThreadsMore(c.a); break;
@@ -757,6 +759,12 @@ void FeedWorker::openTopic(const std::string& name, bool append) {
 void FeedWorker::openJukebox(const std::string& genre, bool append) {
   openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
     return api_.jukebox(genre, cursor, limit, out, next);
+  });
+}
+
+void FeedWorker::openFeedTab(FeedTab tab, bool append) {
+  openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
+    return api_.feedTab(tab, cursor, limit, out, next);
   });
 }
 

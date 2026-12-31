@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Feed's lists (src/screens/feed_list.cpp): the Feed with its pinned
-// "+ New entry" row, Watched, Bookmarks, a topic, Following and a user's
-// entries; and the Topics list (src/screens/topics.cpp).
+// "+ New entry" row, Watched, Bookmarks, a topic, the Feed's tabs and a
+// user's entries; and the Topics list (src/screens/topics.cpp).
 #include <algorithm>
 #include <map>
 
 #include "app/app_state.h"
 #include "feed/feed_source.h"
+#include "feed/feed_tab.h"
 #include "gapp.h"
 #include "store/locked_feed.h"
 #include "ui/feed_layout.h"
@@ -23,7 +24,14 @@ constexpr int64_t kAgeRefreshMs = 30000;  // re-lay rows so "3m" keeps up
 constexpr int kRowCols = 120;             // RowList wraps; this only cuts the preview line
 const char* const kNewKey = "\x01new";
 
-enum class Kind { Feed, Watched, Bookmarks, User, Topic, Following, Jukebox };
+enum class Kind { Feed, Watched, Bookmarks, User, Topic, Following, Jukebox, Friends, Interests, Discussions };
+
+FeedTab tabOf(Kind k) {
+  return k == Kind::Friends       ? FeedTab::Friends
+         : k == Kind::Interests   ? FeedTab::Interests
+         : k == Kind::Discussions ? FeedTab::Discussions
+                                  : FeedTab::Following;
+}
 
 class FeedListPage : public Page {
  public:
@@ -40,12 +48,12 @@ class FeedListPage : public Page {
     if (kind_ == Kind::Feed) add("+ New entry", [] { go(PageId::Composer); });
     if (kind_ == Kind::User) add("Profile", [this] { go(PageId::Profile, slug_); });
     add("Refresh", [this] { refreshCmd(); });
-    if (kind_ == Kind::Following) older_ = add("Load older", [this] {
-      if (!asked_) requestMore();
-    });
     if (kind_ == Kind::Feed) {
       add("Watched", [] { go(PageId::Watched); });
       add("Bookmarks", [] { go(PageId::Bookmarks); });
+      add("Friends", [] { go(PageId::Friends); });
+      add("Interests", [] { go(PageId::Interests); });
+      add("Discussions", [] { go(PageId::Discussions); });
       add("Topics", [] { go(PageId::Topics); });
       add("Jukebox", [] { go(PageId::Jukebox); });
     }
@@ -74,6 +82,9 @@ class FeedListPage : public Page {
       case Kind::User: return "Entries \u00b7 @" + slug_;
       case Kind::Topic: return "#" + slug_;
       case Kind::Following: return "Following";
+      case Kind::Friends: return "Friends";
+      case Kind::Interests: return "Interests";
+      case Kind::Discussions: return "Discussions";
       case Kind::Jukebox: return slug_.empty() ? "Jukebox" : "Jukebox \u00b7 " + slug_;
     }
     return "Feed";
@@ -85,14 +96,6 @@ class FeedListPage : public Page {
     // The Feed shows what it holds at once; a side list waits for its own
     // list, since every side kind shares the store's side list.
     loaded_ = kind_ == Kind::Feed;
-    // Following: the list it already holds (it scans several Feed pages,
-    // too many to repeat); Refresh reloads it.
-    if (kind_ == Kind::Following &&
-        lockedFeed().with([](FeedState& s) { return s.store.sideTag() == kFollowingSideTag; })) {
-      loaded_ = true;
-      refresh(nowEpochMs());
-      return;
-    }
     open();
     refresh(nowEpochMs());
   }
@@ -140,7 +143,15 @@ class FeedListPage : public Page {
       case Kind::User: feedSource().command(Command{CmdType::OpenUserPosts, slug_}); break;
       case Kind::Topic: feedSource().command(Command{CmdType::OpenTopic, slug_}); break;
       case Kind::Jukebox: feedSource().command(Command{CmdType::OpenJukebox, slug_}); break;
-      case Kind::Following: feedSource().command(Command{CmdType::OpenFollowingPosts}); break;
+      case Kind::Following:
+      case Kind::Friends:
+      case Kind::Interests:
+      case Kind::Discussions: {
+        Command c{CmdType::OpenFeedTab};
+        c.n = int(tabOf(kind_));
+        feedSource().command(c);
+        break;
+      }
     }
   }
 
@@ -160,7 +171,10 @@ class FeedListPage : public Page {
       case Kind::User: c = Command{CmdType::OpenUserPosts, slug_}; c.n = 1; break;
       case Kind::Topic: c = Command{CmdType::OpenTopic, slug_}; c.n = 1; break;
       case Kind::Jukebox: c = Command{CmdType::OpenJukebox, slug_}; c.n = 1; break;
-      case Kind::Following: c = Command{CmdType::OpenFollowingPosts}; c.n = 1; break;
+      case Kind::Following:
+      case Kind::Friends:
+      case Kind::Interests:
+      case Kind::Discussions: c = Command{CmdType::OpenFeedTab, "more"}; c.n = int(tabOf(kind_)); break;
     }
     feedSource().command(c);
     updateStatus(nowEpochMs());
@@ -262,7 +276,9 @@ class FeedListPage : public Page {
       case Kind::Topic: return "No entries";
       case Kind::Jukebox: return "No songs";
       case Kind::Following:
-        return more_ ? "None in recent entries: Load older" : "Nothing from people you follow";
+      case Kind::Friends:
+      case Kind::Interests:
+      case Kind::Discussions: return "Nothing here yet";
       case Kind::Bookmarks: return "No bookmarks";
     }
     return "";
@@ -283,14 +299,12 @@ class FeedListPage : public Page {
       gtk_label_set_text(GTK_LABEL(status_), msg.c_str());
       gtk_widget_set_visible(status_, !msg.empty());
     }
-    if (older_) gtk_widget_set_sensitive(older_, more_ && !asked_);
   }
 
   Kind kind_;
   std::string slug_, statusText_ = "\x01";
   GtkWidget* root_;
   GtkWidget* status_;
-  GtkWidget* older_ = nullptr;
   RowList list_;
   std::map<std::string, std::string> authors_, genres_;
   bool loaded_ = false, failed_ = false, asked_ = false, more_ = false, empty_ = true;
@@ -310,6 +324,9 @@ FEED_KIND_PAGE(BookmarksPage, Bookmarks);
 FEED_KIND_PAGE(UserPostsPage, User);
 FEED_KIND_PAGE(TopicPage, Topic);
 FEED_KIND_PAGE(FollowingPage, Following);
+FEED_KIND_PAGE(FriendsPage, Friends);
+FEED_KIND_PAGE(InterestsPage, Interests);
+FEED_KIND_PAGE(DiscussionsPage, Discussions);
 FEED_KIND_PAGE(JukeboxPage, Jukebox);
 #undef FEED_KIND_PAGE
 
@@ -390,6 +407,9 @@ GAPP_PAGE(PageId::Bookmarks, BookmarksPage);
 GAPP_PAGE(PageId::UserPosts, UserPostsPage);
 GAPP_PAGE(PageId::Topic, TopicPage);
 GAPP_PAGE(PageId::Following, FollowingPage);
+GAPP_PAGE(PageId::Friends, FriendsPage);
+GAPP_PAGE(PageId::Interests, InterestsPage);
+GAPP_PAGE(PageId::Discussions, DiscussionsPage);
 GAPP_PAGE(PageId::Jukebox, JukeboxPage);
 GAPP_PAGE(PageId::Topics, TopicsPage);
 

@@ -77,10 +77,6 @@ class FeedStore {
   const std::vector<Entry>& sideList() const { return side_; }
   const std::vector<std::string>& sideReplyIds() const { return sideReplyIds_; }
   const std::string& sideCursor() const { return sideCursor_; }
-  // What the side list holds, for a screen that can skip reloading it: ""
-  // after a setSideList that replaces it, until set again.
-  void setSideTag(std::string tag) { sideTag_ = std::move(tag); }
-  const std::string& sideTag() const { return sideTag_; }
 
   void clear();  // on sign-out: everything above, plus bookmarksLoaded=false
 
@@ -106,7 +102,6 @@ class FeedStore {
   std::vector<Entry> side_;
   std::vector<std::string> sideReplyIds_;  // parallel to side_
   std::string sideCursor_;
-  std::string sideTag_;
 };
 
 }  // namespace rc

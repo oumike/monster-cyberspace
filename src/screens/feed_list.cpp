@@ -6,6 +6,7 @@
 #include "app/app_state.h"
 #include "app/ui_task.h"
 #include "feed/feed_source.h"
+#include "feed/feed_tab.h"
 #include "hal/board.h"
 #include "lvui/cell_font.h"
 #include "screens/lv_draw.h"
@@ -22,7 +23,8 @@ constexpr int64_t kAgeRefreshMs = 30000;  // re-lay rows so "3m" keeps up
 
 enum PaletteItem {
   kNew, kRefresh, kWatched, kBookmarks, kTopics, kTextSize,
-  kInfo, kMembers, kJoin, kLeave, kMakeMine, kProfile, kOlder, kJukebox, kGenre, kAllGenres,
+  kInfo, kMembers, kJoin, kLeave, kMakeMine, kProfile, kJukebox, kGenre, kAllGenres,
+  kFriends, kInterests, kDiscussions,
 };
 
 bool compact() { return app().cfg.textSize == TextSize::Compact; }
@@ -44,14 +46,6 @@ void FeedListScreen::enter(const std::string& arg) {
   // The feed shows what it holds at once; a side list waits for its own
   // list, since Watched and Bookmarks share the store's side list.
   loaded_ = kind_ == Kind::Feed;
-  // Following: back from an entry, the list it already holds (it scans several
-  // Feed pages, too many to repeat); Refresh reloads it.
-  if (kind_ == Kind::Following) {
-    if (lockedFeed().with([](FeedState& s) { return s.store.sideTag() == kFollowingSideTag; })) {
-      loaded_ = true;
-      return;
-    }
-  }
   open();
 }
 
@@ -77,16 +71,31 @@ void FeedListScreen::open() {
     case Kind::User: feedSource().command(Command{CmdType::OpenUserPosts, slug_}); break;
     case Kind::Topic: feedSource().command(Command{CmdType::OpenTopic, slug_}); break;
     case Kind::Jukebox: feedSource().command(Command{CmdType::OpenJukebox, slug_}); break;
-    case Kind::Following: feedSource().command(Command{CmdType::OpenFollowingPosts}); break;
+    case Kind::Following:
+    case Kind::Friends:
+    case Kind::Interests:
+    case Kind::Discussions: {
+      Command c{CmdType::OpenFeedTab};
+      c.n = int(tab());
+      feedSource().command(c);
+      break;
+    }
   }
+}
+
+FeedTab FeedListScreen::tab() const {
+  return kind_ == Kind::Friends       ? FeedTab::Friends
+         : kind_ == Kind::Interests   ? FeedTab::Interests
+         : kind_ == Kind::Discussions ? FeedTab::Discussions
+                                      : FeedTab::Following;
 }
 
 void FeedListScreen::requestMore() {
   asked_ = true;
   if (kind_ == Kind::Guild) return feedSource().command(Command{CmdType::GuildThreadsMore, slug_});
-  if (kind_ == Kind::Following) {
-    Command c{CmdType::OpenFollowingPosts};
-    c.n = 1;
+  if (isTab()) {
+    Command c{CmdType::OpenFeedTab, "more"};
+    c.n = int(tab());
     return feedSource().command(c);
   }
   if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Jukebox) {
@@ -123,7 +132,7 @@ void FeedListScreen::onKey(const KeyEvent& k) {
     case Action::Down:
       // The last row pages in more before wrapping; the selection stays put
       // until the page arrives.
-      // An empty side list with more to come pages in too (Following).
+      // An empty side list with more to come pages in too.
       if ((list_.atEnd() || (empty_ && kind_ != Kind::Feed)) && more_) {
         if (!asked_) requestMore();
       } else {
@@ -212,7 +221,7 @@ void FeedListScreen::openPalette() {
     add(kRefresh, U"Refresh");
     acts_.push_back(kTextSize);
     items.push_back(ListItem{ui::textSizeItem(), U""});
-  } else if (kind_ == Kind::User || kind_ == Kind::Topic || kind_ == Kind::Following || kind_ == Kind::Jukebox) {
+  } else if (kind_ == Kind::User || kind_ == Kind::Topic || isTab() || kind_ == Kind::Jukebox) {
     if (kind_ == Kind::Jukebox) {
       const int i = list_.selected();
       if (i >= 0 && i < int(genres_.size()) && !genres_[i].empty() && slug_.empty()) {
@@ -222,8 +231,6 @@ void FeedListScreen::openPalette() {
       if (!slug_.empty()) add(kAllGenres, U"All genres");
     }
     if (kind_ == Kind::User) add(kProfile, U"Profile");
-    // Following finds few entries a scan; touch has no Down to page on.
-    if (kind_ == Kind::Following && more_ && !asked_) add(kOlder, U"Load older");
     add(kRefresh, U"Refresh");
     acts_.push_back(kTextSize);
     items.push_back(ListItem{ui::textSizeItem(), U""});
@@ -232,6 +239,9 @@ void FeedListScreen::openPalette() {
     add(kRefresh, U"Refresh");
     add(kWatched, U"Watched threads");
     add(kBookmarks, U"Bookmarks");
+    add(kFriends, U"Friends");
+    add(kInterests, U"Interests");
+    add(kDiscussions, U"Discussions");
     add(kTopics, U"Topics");
     add(kJukebox, U"Jukebox");
     acts_.push_back(kTextSize);
@@ -314,9 +324,6 @@ void FeedListScreen::paletteKey(const KeyEvent& k) {
         case kProfile:
           router::go(router::Id::Profile, slug_);
           break;
-        case kOlder:
-          if (!asked_) requestMore();
-          break;
         case kRefresh:
           if (kind_ == Kind::Guild) {
             loaded_ = false;
@@ -329,6 +336,15 @@ void FeedListScreen::paletteKey(const KeyEvent& k) {
           break;
         case kBookmarks:
           router::go(router::Id::Bookmarks);
+          break;
+        case kFriends:
+          router::go(router::Id::Friends);
+          break;
+        case kInterests:
+          router::go(router::Id::Interests);
+          break;
+        case kDiscussions:
+          router::go(router::Id::Discussions);
           break;
         case kJukebox:
         case kAllGenres:
@@ -471,10 +487,13 @@ std::u32string FeedListScreen::title() const {
   if (kind_ == Kind::User) return U"entries \u00b7 @" + utf8ToU32(slug_);
   if (kind_ == Kind::Topic) return U"#" + utf8ToU32(slug_);
   if (kind_ == Kind::Jukebox) return slug_.empty() ? U"Jukebox" : U"Jukebox \u00b7 " + utf8ToU32(slug_);
-  return kind_ == Kind::Feed        ? U"Feed \u21BB 2m"
-         : kind_ == Kind::Watched   ? U"Watched"
-         : kind_ == Kind::Following ? U"Following"
-                                    : U"Bookmarks";
+  return kind_ == Kind::Feed          ? U"Feed \u21BB 2m"
+         : kind_ == Kind::Watched     ? U"Watched"
+         : kind_ == Kind::Following   ? U"Following"
+         : kind_ == Kind::Friends     ? U"Friends"
+         : kind_ == Kind::Interests   ? U"Interests"
+         : kind_ == Kind::Discussions ? U"Discussions"
+                                      : U"Bookmarks";
 }
 
 const char* FeedListScreen::emptyText(bool loading) const {
@@ -491,9 +510,7 @@ const char* FeedListScreen::emptyText(bool loading) const {
          : kind_ == Kind::User    ? (self ? "no entries yet" : "no public entries")
          : kind_ == Kind::Topic   ? "no entries"
          : kind_ == Kind::Jukebox ? "no songs"
-         : kind_ == Kind::Following ? (more_ ? (board::hasTouch() ? "none in recent entries: \u22ef, Load older"
-                                                                 : "none in recent entries: \u2193 for older")
-                                             : "nothing from people you follow")
+         : isTab()                ? "nothing here yet"
                                   : "no bookmarks";
 }
 

@@ -31,7 +31,10 @@ enum class PageId {
   Bookmarks,
   Topics,
   Topic,          // arg = topic name
-  Following,
+  Following,      // the Feed's tabs
+  Friends,
+  Interests,
+  Discussions,
   Jukebox,        // arg = genre, "" for all
   Guilds,
   Guild,          // arg = slug

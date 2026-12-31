@@ -127,10 +127,12 @@ ApiError CsApi::call(const char* method, const std::string& path, const std::str
   return parseError(out.status, out.body);
 }
 
-ApiError CsApi::login(const std::string& email, const std::string& password, Tokens& out) {
+ApiError CsApi::login(const std::string& email, const std::string& password, const std::string& code,
+                      Tokens& out) {
   JsonDocument d;
   d["email"] = email;
   d["password"] = password;
+  if (!code.empty()) d["code"] = code;
   std::string body = json(d);
   HttpResult r = http_.request("POST", "/v1/auth/login", body, "");
   // Don't leave the password in freed memory.

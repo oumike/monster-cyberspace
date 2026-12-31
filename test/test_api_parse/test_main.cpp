@@ -5,6 +5,7 @@
 
 #include "../fixtures/api_fixtures.h"
 #include "cs/api_parse.h"
+#include "cs/totp.h"
 
 using namespace rc;
 
@@ -289,6 +290,31 @@ void test_cmail_history_sender_aliases() {
   TEST_ASSERT_EQUAL_INT64(1719700000000LL, cursor);
 }
 
+void test_totp_digits() {
+  TEST_ASSERT_EQUAL_STRING("123456", totpDigits("123 456").c_str());
+  TEST_ASSERT_EQUAL_STRING("012345", totpDigits("012-345").c_str());
+  TEST_ASSERT_EQUAL_STRING("", totpDigits("12345").c_str());
+  TEST_ASSERT_EQUAL_STRING("", totpDigits("1234567").c_str());
+  TEST_ASSERT_EQUAL_STRING("", totpDigits("12a456").c_str());
+}
+
+void test_totp_pack() {
+  TEST_ASSERT_EQUAL_STRING("012345", unpackTotp(packTotp("012345")).c_str());
+  TEST_ASSERT_EQUAL_STRING("000000", unpackTotp(packTotp("000000")).c_str());
+  TEST_ASSERT_EQUAL_INT64(0, packTotp(""));
+  TEST_ASSERT_EQUAL_STRING("", unpackTotp(0).c_str());
+}
+
+void test_login_error_text() {
+  TEST_ASSERT_EQUAL_STRING("Enter the 6-digit code from your authenticator app",
+                           loginErrorText(ApiError{403, "TOTP_REQUIRED", "x"}).c_str());
+  TEST_ASSERT_EQUAL_STRING("Wrong or expired code", loginErrorText(ApiError{403, "TOTP_INVALID", "x"}).c_str());
+  TEST_ASSERT_EQUAL_STRING("Bad password", loginErrorText(ApiError{401, "X", "Bad password"}).c_str());
+  TEST_ASSERT_TRUE(needsTotp(ApiError{403, "TOTP_REQUIRED", ""}));
+  TEST_ASSERT_TRUE(needsTotp(ApiError{403, "TOTP_INVALID", ""}));
+  TEST_ASSERT_FALSE(needsTotp(ApiError{403, "BANNED", ""}));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_error_envelope);
@@ -314,5 +340,8 @@ int main() {
   RUN_TEST(test_cmail_history_sender_aliases);
   RUN_TEST(test_guild_new_thread_notice);
   RUN_TEST(test_social_notices);
+  RUN_TEST(test_totp_digits);
+  RUN_TEST(test_totp_pack);
+  RUN_TEST(test_login_error_text);
   return UNITY_END();
 }

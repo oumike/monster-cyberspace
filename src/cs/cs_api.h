@@ -27,7 +27,9 @@ class CsApi {
   explicit CsApi(HttpsClient&);
 
   // Auth. The password is used for this request only and never kept.
-  ApiError login(const std::string& email, const std::string& password, Tokens& out);
+  // code: the six-digit authenticator code, "" when not asked for (TOTP_REQUIRED).
+  ApiError login(const std::string& email, const std::string& password, const std::string& code,
+                 Tokens& out);
   ApiError refresh(Tokens& io);
   ApiError resendVerification(const std::string& idToken);
   // Refreshes when signed in and monoMs >= the refresh due time (or there is

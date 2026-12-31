@@ -26,6 +26,7 @@
 #include "chat/room_read.h"
 #include "cs/cs_api.h"
 #include "cs/rtdb.h"
+#include "cs/totp.h"
 #include "hal/board.h"
 #include "net/https_client.h"
 #include "net/sse_client.h"
@@ -1008,10 +1009,13 @@ class Worker {
       post(EvtType::AuthState, auth_, r.message, false);
     } else {
       Tokens t;
-      ApiError e = api_.login(c.a, c.b, t);
+      std::string code = unpackTotp(c.n);
+      ApiError e = api_.login(c.a, c.b, code, t);
+      std::fill(code.begin(), code.end(), '\0');
       if (!e.ok()) {
-        r.message = e.message;
-        post(EvtType::AuthState, auth_, e.message, false);
+        r.message = loginErrorText(e);
+        r.needCode = needsTotp(e);
+        post(EvtType::AuthState, r.needCode ? kAuthNeedCode : auth_, r.message, false);
       } else {
         email_ = c.a;
         settings::saveAccount(c.a, t.refreshToken);

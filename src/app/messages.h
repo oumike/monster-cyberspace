@@ -104,6 +104,9 @@ enum class CmdType {
 };
 
 // The side list's tag (FeedStore::sideTag) while it holds the Following list.
+// AuthState (ok=false): send the login again with the 2FA code.
+constexpr int kAuthNeedCode = 3;
+
 constexpr const char* kFollowingSideTag = "following";
 
 struct Command {
@@ -120,7 +123,8 @@ enum class EvtType {
   ConnState,        // code: 0 offline, 1 reconnecting, 2 live
   Banner,           // text; ok=false for an error
   MentionAlert,     // text = "@actor in #room: content"
-  AuthState,        // code: 0 signed out, 1 signed in, 2 email unverified; text = username or error
+  AuthState,        // code: 0 signed out, 1 signed in, 2 email unverified; text = username or error;
+                    // ok=false with kAuthNeedCode: the login needs an authenticator code
   SendDone,         // ok; text = error message when !ok
   OlderLoaded,      // code = messages added
   PrefsChanged,     // from the web page: code = TextSize index; ok = buzzer; text = theme key

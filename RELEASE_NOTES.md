@@ -12,4 +12,4 @@
 
 - Restoring a backup whose sign-in has expired now signs out cleanly: the device asks you to log in again and keeps your email.
 
-All of it is in the CardputerZero's desktop app too.
+All but the QR code is in the CardputerZero's desktop app too.

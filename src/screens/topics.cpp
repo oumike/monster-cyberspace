@@ -26,14 +26,15 @@ void TopicsScreen::enter(const std::string&) {
   palette_ = false;
   dirty_ = true;
   // The list is fetched once per sign-in; Refresh fetches it again.
-  bool loaded = lockedFeed().with([](FeedState& s) { return s.topicsLoaded; });
+  bool loaded = lockedFeed().with(
+      [&](FeedState& s) { return kind_ == Kind::Genres ? s.genresLoaded : s.topicsLoaded; });
   if (!loaded) open();
 }
 
 void TopicsScreen::open() {
   failed_ = false;
   waiting_ = true;
-  feedSource().command(Command{CmdType::OpenTopics});
+  feedSource().command(Command{kind_ == Kind::Genres ? CmdType::OpenGenres : CmdType::OpenTopics});
 }
 
 void TopicsScreen::remember() {
@@ -62,12 +63,13 @@ void TopicsScreen::onKey(const KeyEvent& k) {
     case Action::Right: {
       int i = list_.selected();
       if (i < 0 || i >= int(names_.size())) break;
-      router::go(router::Id::Topic, names_[i]);
+      if (kind_ == Kind::Genres) router::goFrom(router::Id::Genres, router::Id::Jukebox, names_[i]);
+      else router::go(router::Id::Topic, names_[i]);
       break;
     }
     case Action::Left:
     case Action::Back:
-      router::go(router::Id::FeedList);
+      router::go(kind_ == Kind::Genres ? router::Id::Jukebox : router::Id::FeedList);
       break;
     case Action::Palette:
     case Action::Options:
@@ -109,7 +111,7 @@ void TopicsScreen::paletteKey(const KeyEvent& k) {
 }
 
 void TopicsScreen::onEvent(const Event& e) {
-  if (e.type != EvtType::TopicsUpdated) return;
+  if (e.type != (kind_ == Kind::Genres ? EvtType::GenresUpdated : EvtType::TopicsUpdated)) return;
   dirty_ = true;
   waiting_ = false;
   failed_ = !e.ok;
@@ -117,16 +119,25 @@ void TopicsScreen::onEvent(const Event& e) {
 
 void TopicsScreen::rebuild(int cols, const Theme& t) {
   std::vector<Topic> topics;
-  lockedFeed().with([&](FeedState& s) { topics = s.topics; });
+  std::vector<Genre> genres;
+  lockedFeed().with([&](FeedState& s) {
+    if (kind_ == Kind::Genres) genres = s.genres;
+    else topics = s.topics;
+  });
   const int head = board::sideNav() ? cols : headCols() - EntryList::kBarCols;
   std::vector<FeedRow> rows;
-  rows.reserve(topics.size());
+  rows.reserve(topics.size() + genres.size());
   names_.clear();
   int sel = -1;
   for (const auto& tp : topics) {
     if (tp.name == selName_) sel = int(rows.size());
     rows.push_back(layoutTopicRow(tp, cols, t, head));
     names_.push_back(tp.name);
+  }
+  for (const auto& g : genres) {
+    if (g.slug == selName_) sel = int(rows.size());
+    rows.push_back(layoutGenreRow(g, cols, t, head));
+    names_.push_back(g.slug);
   }
   list_.setRows(std::move(rows));
   if (sel >= 0) list_.setSelected(sel);
@@ -147,7 +158,8 @@ const char* TopicsScreen::emptyText() const {
          : failed_ ? (board::hasTouch() ? "couldn't load: \u22ef, Refresh"
                                         : "couldn't load: Ctrl, Refresh")
          : waiting_ ? "loading\u2026"
-                    : "no topics";
+         : kind_ == Kind::Genres ? "No genres"
+                                 : "no topics";
 }
 
 // ---- LVGL ----
@@ -180,7 +192,7 @@ void TopicsScreen::sync() {
   themeSerial_ = lvui::themeSerial();
   refresh(listCols, t, sameTheme);
 
-  syncStatus(v_->status_, U"Topics", -1, true);
+  syncStatus(v_->status_, kind_ == Kind::Genres ? U"Genres" : U"Topics", -1, true);
   const TextSize ts = app().cfg.textSize;
   const bool big = !palette_ && nav == 0;
   if (!big) list_.setBigHeads(0, 0, 0);
@@ -200,7 +212,10 @@ void TopicsScreen::sync() {
   if (palette_)
     syncHint(v_->hint_, U"\u2191\u2193 pick  \u25CF choose  back: close", U"tap: choose  outside: close");
   else
-    syncHint(v_->hint_, U"\u2191\u2193 pick  \u25CF open  \u2190 feed  ctrl cmds", U"tap to open");
+    syncHint(v_->hint_,
+             kind_ == Kind::Genres ? U"\u2191\u2193 pick  \u25CF open  \u2190 jukebox  ctrl cmds"
+                                   : U"\u2191\u2193 pick  \u25CF open  \u2190 feed  ctrl cmds",
+             U"tap to open");
 }
 
 }  // namespace rc

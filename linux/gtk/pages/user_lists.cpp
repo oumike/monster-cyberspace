@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A user's replies and the guilds they are in (src/screens/user_lists.cpp),
-// opened from their profile.
+// opened from their profile; and who I blocked or muted, from Account.
 #include "app/app_state.h"
 #include "feed/feed_source.h"
 #include "feed/markdown_text.h"
@@ -161,8 +161,70 @@ class UserGuildsPage : public UserListPage {
   UserGuildsPage(const std::string& user, const std::string&) : UserListPage(user, true) {}
 };
 
+// Account → Blocked & muted: one row per person; a row opens their profile,
+// where Unblock and Unmute are.
+class BlocksPage : public Page {
+ public:
+  BlocksPage(const std::string&, const std::string&) {
+    root_ = vbox(4);
+    GtkWidget* top = hbox(6);
+    gtk_container_set_border_width(GTK_CONTAINER(top), 4);
+    gtk_box_pack_start(GTK_BOX(top), button("Refresh", [this] { request(); }), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root_), top, FALSE, FALSE, 0);
+    list_.onActivate = [](const Row& r) {
+      if (!r.key.empty()) go(PageId::Profile, r.key);
+    };
+    list_.setDividers();
+    gtk_box_pack_start(GTK_BOX(root_), list_.widget(), TRUE, TRUE, 0);
+  }
+
+  GtkWidget* widget() override { return root_; }
+  std::string title() const override { return "Blocked & muted"; }
+  GtkWidget* focusWidget() override { return list_.list(); }
+
+  // Each visit reads the lists again: an Unblock on a profile changes them.
+  void show() override { request(); }
+
+  void onEvent(const Event& e) override {
+    if (e.type != EvtType::BlocksUpdated) return;
+    loading_ = false;
+    failed_ = !e.ok;
+    refresh();
+  }
+
+ private:
+  void request() {
+    loading_ = true;
+    failed_ = false;
+    feedSource().command(Command{CmdType::OpenBlocks});
+    refresh();
+  }
+
+  void refresh() {
+    std::vector<BlockRow> blocks = lockedPeople().with([](PeopleState& s) { return s.blockRows; });
+    std::vector<Row> rows;
+    for (const BlockRow& b : blocks) {
+      Row r;
+      r.key = b.username;
+      r.text = "@" + b.username;
+      r.badge = b.blocked && b.muted ? "blocked, muted" : b.blocked ? "blocked" : "muted";
+      rows.push_back(std::move(r));
+    }
+    list_.setEmptyText(loading_ && app().conn == 0 ? "Offline"
+                       : failed_                   ? "Couldn't load"
+                       : loading_                  ? "Loading\u2026"
+                                                   : "Nobody blocked or muted");
+    list_.setRows(std::move(rows));
+  }
+
+  GtkWidget* root_;
+  RowList list_;
+  bool loading_ = false, failed_ = false;
+};
+
 }  // namespace
 
+GAPP_PAGE(PageId::Blocks, BlocksPage);
 GAPP_PAGE(PageId::UserReplies, UserRepliesPage);
 GAPP_PAGE(PageId::UserGuilds, UserGuildsPage);
 

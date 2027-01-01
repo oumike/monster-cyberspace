@@ -254,6 +254,7 @@ static const char kPage[] = R"HTML(<!doctype html>
 <p id="acct"></p>
 <div class="row"><label for="email">Email</label><input id="email" type="email" autocomplete="username"></div>
 <div class="row"><label for="cpass">Password</label><input id="cpass" type="password" autocomplete="current-password"></div>
+<div class="row" id="coderow" hidden><label for="ccode">Authenticator code</label><input id="ccode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
 <div class="acts"><button type="button" class="go" id="signin">Sign in</button><button type="button" id="signout">Sign out</button><button type="button" id="resend">Resend verification email</button></div>
 <div id="acctmsg" class="msg"></div>
 <p>No account? <a href=")HTML" RC_SIGNUP_URL R"HTML(" target="_blank" rel="noopener">Sign up at cyberspace.online</a></p>
@@ -496,7 +497,8 @@ async function loadPrefs(){const p=await call('GET','/api/prefs');if(p.tz===unde
 
 // ---- actions: each its own button, sent at once ----
 )JS" RC_WIFI_ACTIONS_JS R"JS($('signin').onclick=async()=>{$('acctmsg').textContent='Signing in…';$('acctmsg').className='msg';
-  const r=await call('POST','/api/login',{email:$('email').value,password:$('cpass').value});$('cpass').value='';show('acctmsg',r);load();};
+  const r=await call('POST','/api/login',{email:$('email').value,password:$('cpass').value,code:$('ccode').value});$('ccode').value='';
+  $('coderow').hidden=!r.needCode;if(r.needCode)$('ccode').focus();else $('cpass').value='';show('acctmsg',r);load();};
 $('signout').onclick=async()=>{show('acctmsg',await call('POST','/api/logout',{}));setTimeout(load,800);};
 $('resend').onclick=async()=>{show('acctmsg',await call('POST','/api/resend',{}));};
 $('restart').onclick=async()=>{if(confirm('Restart the device?'))show('devmsg',await call('POST','/api/restart',{}));};

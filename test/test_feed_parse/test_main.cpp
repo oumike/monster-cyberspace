@@ -5,6 +5,7 @@
 
 #include "../fixtures/feed_fixtures.h"
 #include "feed/feed_parse.h"
+#include "feed/feed_tab.h"
 
 using namespace rc;
 
@@ -162,6 +163,19 @@ void test_parse_topics() {
   TEST_ASSERT_FALSE(parseTopics("{\"data\":null}", t, 10));
 }
 
+void test_parse_genres() {
+  std::vector<Genre> g{Genre{"stale", "Stale", 1}};
+  TEST_ASSERT_TRUE(parseGenres(
+      "{\"data\":[{\"slug\":\"hip-hop\",\"name\":\"Hip Hop\",\"tracksCount\":7}],\"cursor\":null}", g));
+  TEST_ASSERT_EQUAL(1, (int)g.size());
+  TEST_ASSERT_EQUAL_STRING("hip-hop", g[0].slug.c_str());
+  TEST_ASSERT_EQUAL_STRING("Hip Hop", g[0].name.c_str());
+  TEST_ASSERT_EQUAL(7, g[0].tracks);
+  TEST_ASSERT_TRUE(parseGenres("{\"data\":[]}", g));
+  TEST_ASSERT_EQUAL(0, (int)g.size());
+  TEST_ASSERT_FALSE(parseGenres("<html>", g));
+}
+
 void test_parse_event_and_attendance() {
   Entry e;
   TEST_ASSERT_TRUE(parseEntry(fx::kEventEntry, e));
@@ -222,6 +236,16 @@ void test_parse_rejects_garbage() {
   }
 }
 
+void test_feed_tab_path() {
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=20&feed=friends",
+                           rc::feedTabPath(rc::FeedTab::Friends, "", 20).c_str());
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=10&feed=discussions&cursor=abc",
+                           rc::feedTabPath(rc::FeedTab::Discussions, "abc", 10).c_str());
+  TEST_ASSERT_EQUAL_STRING("/v1/posts?limit=5&feed=following&cursor=a%2Bb%3D",
+                           rc::feedTabPath(rc::FeedTab::Following, "a+b=", 5).c_str());
+  TEST_ASSERT_EQUAL_STRING("interests", rc::feedTabName(rc::FeedTab::Interests));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_iso_ms);
@@ -233,7 +257,9 @@ int main(int, char**) {
   RUN_TEST(test_parse_created_ids);
   RUN_TEST(test_parse_bookmarks_watches);
   RUN_TEST(test_parse_topics);
+  RUN_TEST(test_parse_genres);
   RUN_TEST(test_parse_event_and_attendance);
   RUN_TEST(test_parse_rejects_garbage);
+  RUN_TEST(test_feed_tab_path);
   return UNITY_END();
 }

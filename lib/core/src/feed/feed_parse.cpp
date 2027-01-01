@@ -267,4 +267,18 @@ bool parseTopics(std::string_view body, std::vector<Topic>& out, size_t cap) {
   return true;
 }
 
+bool parseGenres(std::string_view body, std::vector<Genre>& out) {
+  JsonDocument doc;
+  std::string cursor;
+  if (!loadList(body, doc, cursor)) return false;
+  out.clear();
+  for (JsonVariantConst v : doc["data"].as<JsonArrayConst>()) {
+    std::string slug = str(v["slug"]);
+    if (slug.empty()) continue;
+    std::string name = str(v["name"]);
+    out.push_back(Genre{slug, name.empty() ? slug : name, v["tracksCount"] | 0});
+  }
+  return true;
+}
+
 }  // namespace rc

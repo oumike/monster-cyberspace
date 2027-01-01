@@ -57,6 +57,7 @@ enum class CmdType {
   OpenAttendees,         // a = postId; n = 1 to append the next page
   OpenBookmarks,         // n = 1 to append the next page
   OpenTopics,            // every topic, most entries first
+  OpenGenres,            // every Jukebox genre, most tracks first
   OpenTopic,             // a = topic name; n = 1 to append the next page
   OpenJukebox,           // entries with a song; a = genre, "" for all; n = 1 to append the next page
   // Guilds.
@@ -74,10 +75,15 @@ enum class CmdType {
   Follow,                // a = userId, b = username
   Unfollow,              // a = userId, b = username
   Poke,                  // a = username
+  Block,                 // a = username (also Unblock, Mute, Unmute)
+  Unblock,
+  Mute,
+  Unmute,
   OpenUserPosts,         // a = username; n = 1 to append the next page
-  OpenFollowingPosts,    // entries by people I follow; n = 1 for older ones
+  OpenFeedTab,           // a Feed tab: n = FeedTab; a = "more" to append the next page
   OpenUserReplies,       // a = username; n = 1 to append the next page
   OpenUserGuilds,        // a = username
+  OpenBlocks,            // who I blocked or muted (Settings → Account)
   SaveProfile,           // a = PATCH JSON (profilePatchJson), b = my username
   OpenAccount,           // the account's switches (GET /v1/settings)
   SaveAccount,           // a = PATCH JSON (accountPatchJson)
@@ -103,8 +109,8 @@ enum class CmdType {
   MarkRoomsRead,         // the rooms list: every unread cIRC room
 };
 
-// The side list's tag (FeedStore::sideTag) while it holds the Following list.
-constexpr const char* kFollowingSideTag = "following";
+// AuthState (ok=false): send the login again with the 2FA code.
+constexpr int kAuthNeedCode = 3;
 
 struct Command {
   CmdType type;
@@ -120,7 +126,8 @@ enum class EvtType {
   ConnState,        // code: 0 offline, 1 reconnecting, 2 live
   Banner,           // text; ok=false for an error
   MentionAlert,     // text = "@actor in #room: content"
-  AuthState,        // code: 0 signed out, 1 signed in, 2 email unverified; text = username or error
+  AuthState,        // code: 0 signed out, 1 signed in, 2 email unverified; text = username or error;
+                    // ok=false with kAuthNeedCode: the login needs an authenticator code
   SendDone,         // ok; text = error message when !ok
   OlderLoaded,      // code = messages added
   PrefsChanged,     // from the web page: code = TextSize index; ok = buzzer; text = theme key
@@ -141,6 +148,7 @@ enum class EvtType {
   EntryEdited,          // text = postId; !ok: text = error (nothing changed)
   FeedAlert,            // text = banner; code = 1 to beep
   TopicsUpdated,        // ok=false on a failed load
+  GenresUpdated,        // ok=false on a failed load
   AttendeesUpdated,     // the open entry's attendees; ok=false on a failed load
   // Guilds.
   GuildsUpdated,        // ok=false on a failed load
@@ -149,9 +157,10 @@ enum class EvtType {
   GuildWriteDone,       // join/leave/promote: ok; text = error or the success banner
   // People.
   ProfileUpdated,       // ok=false on a failed load; code = 404 when there's no such user
-  PeopleWriteDone,      // follow/unfollow/poke: ok; text = error or the success banner
+  PeopleWriteDone,      // follow/unfollow/poke/block/mute: ok; text = error or the success banner
   UserRepliesUpdated,   // ok=false on a failed load
   UserGuildsUpdated,    // ok=false on a failed load
+  BlocksUpdated,        // ok=false on a failed load
   ProfileSaved,         // ok; text = error when !ok
   AccountLoaded,        // ok=false on a failed load
   AccountSaved,         // ok; text = error when !ok

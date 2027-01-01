@@ -4,7 +4,9 @@
 #include <vector>
 
 #include "feature_flags.h"
+#include "feed/feed_tab.h"
 #include "input/type_filter.h"
+#include "ui/widgets/login_flow.h"
 #include "lvui/tree_views.h"
 #include "lvui/views/cell_text.h"
 #include "lvui/views/entry_list_box.h"
@@ -89,7 +91,7 @@ class SetupScreen : public Screen {
   ButtonPad pad_;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {
-    SyncGate<5> gate_;  // the update check, fresh with each tree
+    SyncGate<6> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;
     lvui::ListBox menuView_;
@@ -107,36 +109,50 @@ class LoginFormScreen : public Screen {
   void onEvent(const Event&) override;
   void build(lv_obj_t* root) override;
   void update(int64_t nowMs) override;
-  bool acceptsText() const override { return !busy_ && focus_ != kSignupFocus; }
+  bool acceptsText() const override { return !busy_ && !onSignup(); }
   TextKind textKind() const override {
-    return !acceptsText() ? TextKind::None : focus_ == 0 ? TextKind::Username : TextKind::Password;
+    return !acceptsText() ? TextKind::None : flow_.kind(focus_);
   }
-  bool consumesBackspace() const override {
-    return acceptsText() && !(focus_ == 0 ? email_ : password_).text().empty();
-  }
+  bool consumesBackspace() const override { return acceptsText() && !field().text().empty(); }
 
  private:
   void sync();
   void syncGrid();
   void syncBig();  // board::bigLoginForm
   void syncSignup(int x, int y, int w, int h, const lv_font_t* font);
+  // Focus 2 is the Sign up row, or the code field while the login asks for
+  // one (the row is hidden then).
   static constexpr int kSignupFocus = 2;
+  bool onSignup() const { return focus_ == kSignupFocus && !flow_.needCode(); }
+  const InputLine& field() const {
+    return focus_ == 0 ? flow_.email : focus_ == 1 ? flow_.password : flow_.code;
+  }
+  InputLine& field() { return focus_ == 0 ? flow_.email : focus_ == 1 ? flow_.password : flow_.code; }
   // The "No account? Sign up" row: a tap focuses it and selects.
   struct SignupRow : lvui::Tappable {
     lv_obj_t* label = nullptr;
     void tapped(lv_obj_t*, bool hold) override;
   };
-  InputLine email_, password_;
+  // The fields and the 2FA step: the password is kept (in RAM only) while a
+  // code is asked for, and wiped once the login is done with.
+  LoginFlow flow_;
   InputLine mask_;  // the password as dots, for the LVGL field
-  int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row
+  int focus_ = 0;  // 0 email, 1 password, 2 the Sign up row or the code
   bool busy_ = false;
   std::string note_;
+  // The web config page's address as a QR code above the fields, while it
+  // can be reached (encoded again only when the address changes).
+  void syncQrCode();
+  std::string qrUrl_;
+  std::vector<uint8_t> qrBits_;
+  int qrSize_ = 0;
   // The views, on the heap only while their tree is up (lvui/tree_views.h).
   struct Views {
     SyncGate<> gate_;  // the update check, fresh with each tree
     lvui::TopBar status_;
     lvui::CellText text_;
-    lvui::InputField emailView_, passwordView_;
+    lvui::QrImage qr_;
+    lvui::InputField emailView_, passwordView_, codeView_;
     SignupRow signup_;
     lvui::HintBar hint_;
   };
@@ -471,7 +487,8 @@ class CmailListScreen : public Screen {
 // and the entries of people I follow (Home's Following).
 class FeedListScreen : public Screen {
  public:
-  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox };
+  enum class Kind { Feed, Watched, Bookmarks, Guild, User, Topic, Following, Jukebox, Friends,
+                    Interests, Discussions };
   explicit FeedListScreen(Kind kind) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override;
@@ -492,6 +509,12 @@ class FeedListScreen : public Screen {
   void openPalette();
   std::u32string guildTitle() const;
   void askConfirm(CmdType type, const Guild& g);
+  // A Feed tab (Following, Friends, Interests or Discussions).
+  bool isTab() const {
+    return kind_ == Kind::Following || kind_ == Kind::Friends || kind_ == Kind::Interests ||
+           kind_ == Kind::Discussions;
+  }
+  FeedTab tab() const;  // which, for isTab()
   void open();         // the first page
   void requestMore();  // the next page
   void rebuild(int cols, const Theme& t);
@@ -548,9 +571,12 @@ class FeedListScreen : public Screen {
 
 #if RC_FEAT_FEED
 // Every topic, most entries first (GET /v1/topics, read-only); one opens its
-// entries. Reached from the Feed's commands.
+// entries. Reached from the Feed's commands. Kind::Genres lists the Jukebox's
+// genres (GET /v1/genres) the same way, from the Jukebox's commands.
 class TopicsScreen : public Screen {
  public:
+  enum class Kind { Topics, Genres };
+  explicit TopicsScreen(Kind kind = Kind::Topics) : kind_(kind) {}
   void enter(const std::string&) override;
   void leave() override { palette_ = false; }
   void onKey(const KeyEvent&) override;
@@ -570,10 +596,11 @@ class TopicsScreen : public Screen {
   const char* emptyText() const;  // before withMenuKey
   void sync();
 
+  const Kind kind_;
   EntryList list_;
   Overlay box_;
   bool palette_ = false;
-  std::vector<std::string> names_;  // per row
+  std::vector<std::string> names_;  // per row: the topic name or genre slug
   std::string selName_;
   bool dirty_ = true, failed_ = false, waiting_ = false;
   int cols_ = 0;
@@ -914,7 +941,8 @@ class ComingSoonScreen : public Screen {
 // at the reply. Or (guilds = true) the guilds they are in, at most six.
 class UserListScreen : public Screen {
  public:
-  explicit UserListScreen(bool guilds) : guilds_(guilds) {}
+  enum class Kind { Replies, Guilds, Blocks };  // Blocks: Settings → Account → Blocked & muted
+  explicit UserListScreen(Kind kind) : kind_(kind), guilds_(kind == Kind::Guilds) {}
   void enter(const std::string& username) override;
   void onKey(const KeyEvent&) override;
   void onEvent(const Event&) override;
@@ -926,10 +954,11 @@ class UserListScreen : public Screen {
   std::vector<ListItem> rows(int64_t nowMs);
   const char* emptyText() const;
   void sync(int64_t nowMs);
+  const Kind kind_;
   const bool guilds_;
   ListView list_;
   std::string user_;
-  std::vector<std::string> keys_;  // by row: the Entry arg, or the guild slug
+  std::vector<std::string> keys_;  // by row: the Entry arg, the guild slug or the username
   bool more_ = false, asked_ = false, failed_ = false, loading_ = false;
   int64_t nowMs_ = 0;
   struct Views {

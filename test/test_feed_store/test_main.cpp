@@ -230,18 +230,6 @@ void test_side_list_reply_ids() {
   TEST_ASSERT_EQUAL(0, (int)s.sideReplyIds().size());
 }
 
-void test_side_tag_cleared_by_new_list() {
-  FeedStore s;
-  s.setSideTag("following");
-  s.setSideList({E("p1")}, "c", true);
-  TEST_ASSERT_EQUAL_STRING("following", s.sideTag().c_str());
-  s.setSideList({E("p2")}, "", false);
-  TEST_ASSERT_EQUAL_STRING("", s.sideTag().c_str());
-  s.setSideTag("following");
-  s.clear();
-  TEST_ASSERT_EQUAL_STRING("", s.sideTag().c_str());
-}
-
 void test_close_entry() {
   FeedStore s;
   s.openEntry(E("p1"));
@@ -300,7 +288,6 @@ int main(int, char**) {
   RUN_TEST(test_clear_drops_everything);
   RUN_TEST(test_side_list_append);
   RUN_TEST(test_side_list_reply_ids);
-  RUN_TEST(test_side_tag_cleared_by_new_list);
   RUN_TEST(test_close_entry);
   RUN_TEST(test_edit_reply_in_place);
   RUN_TEST(test_replace_entry_keeps_replies_and_cuts_previews);

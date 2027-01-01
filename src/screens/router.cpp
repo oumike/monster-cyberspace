@@ -39,8 +39,12 @@ FeedListScreen feedList{FeedListScreen::Kind::Feed};
 FeedListScreen watched{FeedListScreen::Kind::Watched};
 FeedListScreen bookmarks{FeedListScreen::Kind::Bookmarks};
 TopicsScreen topics;
+TopicsScreen genres{TopicsScreen::Kind::Genres};
 FeedListScreen topic{FeedListScreen::Kind::Topic};
 FeedListScreen jukebox{FeedListScreen::Kind::Jukebox};
+FeedListScreen friendsTab{FeedListScreen::Kind::Friends};
+FeedListScreen interestsTab{FeedListScreen::Kind::Interests};
+FeedListScreen discussionsTab{FeedListScreen::Kind::Discussions};
 #endif
 #if RC_FEAT_ENTRIES
 EntryScreen entry;
@@ -57,8 +61,9 @@ MembersScreen members;
 #if RC_FEAT_PEOPLE
 ProfileScreen profile;
 FeedListScreen userPosts{FeedListScreen::Kind::User};
-UserListScreen userReplies{false};
-UserListScreen userGuilds{true};
+UserListScreen userReplies{UserListScreen::Kind::Replies};
+UserListScreen userGuilds{UserListScreen::Kind::Guilds};
+UserListScreen blocks{UserListScreen::Kind::Blocks};
 ProfileEditScreen profileEdit;
 AccountScreen account;
 #endif
@@ -124,8 +129,12 @@ Screen* lookup(Id id) {
     case Id::Watched: return &watched;
     case Id::Bookmarks: return &bookmarks;
     case Id::Topics: return &topics;
+    case Id::Genres: return &genres;
     case Id::Topic: return &topic;
     case Id::Jukebox: return &jukebox;
+    case Id::Friends: return &friendsTab;
+    case Id::Interests: return &interestsTab;
+    case Id::Discussions: return &discussionsTab;
 #endif
 #if RC_FEAT_ENTRIES
     case Id::Entry: return &entry;
@@ -144,6 +153,7 @@ Screen* lookup(Id id) {
     case Id::UserPosts: return &userPosts;
     case Id::UserReplies: return &userReplies;
     case Id::UserGuilds: return &userGuilds;
+    case Id::Blocks: return &blocks;
     case Id::ProfileEdit: return &profileEdit;
     case Id::Account: return &account;
 #endif

@@ -54,4 +54,10 @@ struct Topic {
   int posts = 0;  // postsCount
 };
 
+// A Jukebox genre from GET /v1/genres; its slug filters the Jukebox.
+struct Genre {
+  std::string slug, name;
+  int tracks = 0;  // tracksCount
+};
+
 }  // namespace rc

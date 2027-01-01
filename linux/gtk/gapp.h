@@ -30,8 +30,12 @@ enum class PageId {
   Watched,
   Bookmarks,
   Topics,
+  Genres,         // the Jukebox's genres
   Topic,          // arg = topic name
-  Following,
+  Following,      // the Feed's tabs
+  Friends,
+  Interests,
+  Discussions,
   Jukebox,        // arg = genre, "" for all
   Guilds,
   Guild,          // arg = slug
@@ -42,6 +46,7 @@ enum class PageId {
   UserPosts,      // arg = username
   UserReplies,    // arg = username
   UserGuilds,     // arg = username
+  Blocks,         // Account → Blocked & muted
   Notes,
   Note,           // arg = id, arg2 = revision ("" the latest)
   NoteHistory,    // arg = id

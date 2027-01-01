@@ -137,7 +137,8 @@ void EntryScreen::leaveToList() {
   const router::Place base = router::lastBase();
   if (base.id == router::Id::Guild || base.id == router::Id::UserPosts ||
       base.id == router::Id::Topic || base.id == router::Id::Jukebox ||
-      base.id == router::Id::Following ||
+      base.id == router::Id::Following || base.id == router::Id::Friends ||
+      base.id == router::Id::Interests || base.id == router::Id::Discussions ||
       base.id == router::Id::UserReplies || base.id == router::Id::Profile)
     router::go(base.id, base.arg);
   else router::go(router::Id::FeedList);

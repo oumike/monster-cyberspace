@@ -115,8 +115,10 @@ bool FeedWorker::isFeedCommand(CmdType t) {
     case CmdType::OpenAttendees:
     case CmdType::OpenBookmarks:
     case CmdType::OpenTopics:
+    case CmdType::OpenGenres:
     case CmdType::OpenTopic:
     case CmdType::OpenJukebox:
+    case CmdType::OpenFeedTab:
     case CmdType::OpenGuilds:
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
@@ -182,8 +184,10 @@ void FeedWorker::handle(const Command& c) {
     case CmdType::OpenAttendees: openAttendees(c.a, c.n == 1); break;
     case CmdType::OpenBookmarks: openBookmarks(c.n == 1); break;
     case CmdType::OpenTopics: openTopics(); break;
+    case CmdType::OpenGenres: openGenres(); break;
     case CmdType::OpenTopic: openTopic(c.a, c.n == 1); break;
     case CmdType::OpenJukebox: openJukebox(c.a, c.n == 1); break;
+    case CmdType::OpenFeedTab: openFeedTab(FeedTab(c.n), c.a == "more"); break;
     case CmdType::OpenGuilds: openGuilds(c.n == 1); break;
     case CmdType::OpenGuild: openGuild(c.a); break;
     case CmdType::GuildThreadsMore: guildThreadsMore(c.a); break;
@@ -240,6 +244,8 @@ void FeedWorker::signOut() {
     s.notices.clear();
     s.topics.clear();
     s.topicsLoaded = false;
+    s.genres.clear();
+    s.genresLoaded = false;
     s.loading = false;
   });
 #if RC_FEAT_NOTES
@@ -716,6 +722,23 @@ void FeedWorker::openTopics() {
   post(EvtType::TopicsUpdated);
 }
 
+void FeedWorker::openGenres() {
+  setLoading(true);
+  std::vector<Genre> genres;
+  ApiError e = api_.genres(genres);
+  setLoading(false);
+  if (!e.ok()) {
+    fail(e);
+    post(EvtType::GenresUpdated, "", 0, false);
+    return;
+  }
+  lockedFeed().with([&](FeedState& s) {
+    s.genres = std::move(genres);
+    s.genresLoaded = true;
+  });
+  post(EvtType::GenresUpdated);
+}
+
 template <class F>
 void FeedWorker::openPaged(bool append, F fetch) {
   std::string cursor;
@@ -757,6 +780,12 @@ void FeedWorker::openTopic(const std::string& name, bool append) {
 void FeedWorker::openJukebox(const std::string& genre, bool append) {
   openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
     return api_.jukebox(genre, cursor, limit, out, next);
+  });
+}
+
+void FeedWorker::openFeedTab(FeedTab tab, bool append) {
+  openPaged(append, [&](const std::string& cursor, int limit, std::vector<Entry>& out, std::string& next) {
+    return api_.feedTab(tab, cursor, limit, out, next);
   });
 }
 

@@ -22,6 +22,7 @@ struct LoginResult {
   bool ok = false;
   int code = 0;  // the auth state afterwards
   std::string message;
+  bool needCode = false;  // the account has 2FA: send the login again with its code
 };
 uint32_t beginLogin();
 bool waitLogin(uint32_t ticket, int timeoutMs, LoginResult& out);

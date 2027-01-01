@@ -26,6 +26,7 @@
 #include "chat/room_read.h"
 #include "cs/cs_api.h"
 #include "cs/rtdb.h"
+#include "cs/totp.h"
 #include "hal/board.h"
 #include "net/https_client.h"
 #include "net/sse_client.h"
@@ -203,7 +204,10 @@ class Worker {
       api_.signOut();
       self_.clear();
       ready_ = false;
-      post(EvtType::AuthState, auth_ = 0, "Signed out: please log in again", false);
+      // A real sign-out first (screens go to the sign-in page, authState()
+      // reads 0), then the note: e.g. a restored backup's token, already used.
+      post(EvtType::AuthState, auth_ = 0);
+      post(EvtType::AuthState, auth_, "Signed out: please log in again", false);
     }
   }
 
@@ -811,9 +815,10 @@ class Worker {
         c.type == CmdType::FeedRefresh)
       post(EvtType::FeedUpdated);
     if (c.type == CmdType::OpenTopics) post(EvtType::TopicsUpdated, 0, "", false);
+    if (c.type == CmdType::OpenGenres) post(EvtType::GenresUpdated, 0, "", false);
     if (c.type == CmdType::OpenWatched || c.type == CmdType::OpenBookmarks ||
         c.type == CmdType::OpenTopic || c.type == CmdType::OpenJukebox ||
-        c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
+        c.type == CmdType::OpenFeedTab || c.type == CmdType::OpenGuild || c.type == CmdType::GuildThreadsMore)
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenGuilds) post(EvtType::GuildsUpdated, 0, "", false);
     if (c.type == CmdType::OpenMembers) post(EvtType::MembersUpdated, 0, "", false);
@@ -825,12 +830,15 @@ class Worker {
         c.type == CmdType::PromoteGuild)
       post(EvtType::GuildWriteDone, 0, why, false);
     if (c.type == CmdType::OpenProfile) post(EvtType::ProfileUpdated, 0, "", false);
-    if (c.type == CmdType::Follow || c.type == CmdType::Unfollow || c.type == CmdType::Poke)
+    if (c.type == CmdType::Follow || c.type == CmdType::Unfollow || c.type == CmdType::Poke ||
+        c.type == CmdType::Block || c.type == CmdType::Unblock || c.type == CmdType::Mute ||
+        c.type == CmdType::Unmute)
       post(EvtType::PeopleWriteDone, 0, why, false);
-    if (c.type == CmdType::OpenUserPosts || c.type == CmdType::OpenFollowingPosts)
+    if (c.type == CmdType::OpenUserPosts)
       post(EvtType::SideListUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserReplies) post(EvtType::UserRepliesUpdated, 0, "", false);
     if (c.type == CmdType::OpenUserGuilds) post(EvtType::UserGuildsUpdated, 0, "", false);
+    if (c.type == CmdType::OpenBlocks) post(EvtType::BlocksUpdated, 0, "", false);
     if (c.type == CmdType::SaveProfile) post(EvtType::ProfileSaved, 0, why, false);
     if (c.type == CmdType::OpenAccount) post(EvtType::AccountLoaded, 0, "", false);
     if (c.type == CmdType::SaveAccount) post(EvtType::AccountSaved, 0, why, false);
@@ -1008,10 +1016,13 @@ class Worker {
       post(EvtType::AuthState, auth_, r.message, false);
     } else {
       Tokens t;
-      ApiError e = api_.login(c.a, c.b, t);
+      std::string code = unpackTotp(c.n);
+      ApiError e = api_.login(c.a, c.b, code, t);
+      std::fill(code.begin(), code.end(), '\0');
       if (!e.ok()) {
-        r.message = e.message;
-        post(EvtType::AuthState, auth_, e.message, false);
+        r.message = loginErrorText(e);
+        r.needCode = needsTotp(e);
+        post(EvtType::AuthState, r.needCode ? kAuthNeedCode : auth_, r.message, false);
       } else {
         email_ = c.a;
         settings::saveAccount(c.a, t.refreshToken);

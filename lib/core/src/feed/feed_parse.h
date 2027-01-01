@@ -30,5 +30,7 @@ bool parseAttendees(std::string_view body, std::vector<std::string>& usernames, 
 // GET /v1/topics, in the order given, at most `cap`; a topic with no name is
 // dropped. Any cursor is ignored (the docs show none).
 bool parseTopics(std::string_view body, std::vector<Topic>& out, size_t cap);
+// GET /v1/genres: every genre (one page); rows without a slug are skipped.
+bool parseGenres(std::string_view body, std::vector<Genre>& out);
 
 }  // namespace rc

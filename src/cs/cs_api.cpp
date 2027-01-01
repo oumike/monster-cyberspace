@@ -71,6 +71,7 @@ CsApi::CsApi(HttpsClient& h)
       followL_(makeFollowLimiter()),
       unfollowL_(makeFollowLimiter()),
       pokeL_(makePokeLimiter()),
+      blockL_(makeBlockLimiter()),
       profileL_(makeProfileLimiter()),
       settingsL_(makeSettingsLimiter()),
       editL_(makeEditLimiter())
@@ -127,10 +128,12 @@ ApiError CsApi::call(const char* method, const std::string& path, const std::str
   return parseError(out.status, out.body);
 }
 
-ApiError CsApi::login(const std::string& email, const std::string& password, Tokens& out) {
+ApiError CsApi::login(const std::string& email, const std::string& password, const std::string& code,
+                      Tokens& out) {
   JsonDocument d;
   d["email"] = email;
   d["password"] = password;
+  if (!code.empty()) d["code"] = code;
   std::string body = json(d);
   HttpResult r = http_.request("POST", "/v1/auth/login", body, "");
   // Don't leave the password in freed memory.
@@ -565,6 +568,21 @@ ApiError CsApi::topics(std::vector<Topic>& out, size_t cap) {
   return e;
 }
 
+ApiError CsApi::genres(std::vector<Genre>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/genres", "", r);
+  if (e.ok() && !parseGenres(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::feedTab(FeedTab tab, const std::string& cursor, int limit,
+                        std::vector<Entry>& out, std::string& next) {
+  HttpResult r;
+  ApiError e = call("GET", feedTabPath(tab, cursor, limit), "", r);
+  if (e.ok() && !parseFeedPage(r.body, out, next)) return badBody(r.status);
+  return e;
+}
+
 ApiError CsApi::jukebox(const std::string& genre, const std::string& cursor, int limit,
                         std::vector<Entry>& out, std::string& next) {
   HttpResult r;
@@ -714,6 +732,34 @@ ApiError CsApi::poke(const std::string& username) {
   HttpResult r;
   ApiError e = call("POST", "/v1/users/" + enc(username) + "/poke", "", r);
   if (e.ok() || e.http == 429) pokeL_.tryAcquire(now);
+  return e;
+}
+
+ApiError CsApi::setBlocked(const std::string& username, bool on) {
+  ApiError l = limited(blockL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call(on ? "POST" : "DELETE", "/v1/users/" + enc(username) + "/block", "", r);
+}
+
+ApiError CsApi::setMuted(const std::string& username, bool on) {
+  ApiError l = limited(blockL_);
+  if (!l.ok()) return l;
+  HttpResult r;
+  return call(on ? "POST" : "DELETE", "/v1/users/" + enc(username) + "/mute", "", r);
+}
+
+ApiError CsApi::blocks(std::vector<UserRef>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/users/me/blocks", "", r);
+  if (e.ok() && !parseUserRefs(r.body, out)) return badBody(r.status);
+  return e;
+}
+
+ApiError CsApi::mutes(std::vector<UserRef>& out) {
+  HttpResult r;
+  ApiError e = call("GET", "/v1/users/me/mutes", "", r);
+  if (e.ok() && !parseUserRefs(r.body, out)) return badBody(r.status);
   return e;
 }
 

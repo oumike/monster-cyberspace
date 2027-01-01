@@ -6,6 +6,7 @@
 #include "feed/feed_source.h"
 #include "feed/markdown_text.h"
 #include "screens/lv_draw.h"
+#include "screens/people_nav.h"
 #include "screens/screens.h"
 #include "store/locked_people.h"
 #include "ui/feed_layout.h"
@@ -41,6 +42,10 @@ void UserListScreen::enter(const std::string& username) {
 void UserListScreen::request(bool append) {
   asked_ = append;
   loading_ = true;
+  if (kind_ == Kind::Blocks) {
+    feedSource().command(Command{CmdType::OpenBlocks});
+    return;
+  }
   Command c{guilds_ ? CmdType::OpenUserGuilds : CmdType::OpenUserReplies};
   c.a = user_;
   c.n = append ? 1 : 0;
@@ -70,7 +75,9 @@ void UserListScreen::onKey(const KeyEvent& k) {
     case Action::Right: {
       int i = list_.selected();
       if (i < 0 || i >= int(keys_.size()) || keys_[i].empty()) break;
-      if (!guilds_) {
+      if (kind_ == Kind::Blocks) {
+        people::openProfile(keys_[i]);
+      } else if (!guilds_) {
 #if RC_FEAT_ENTRIES
         router::goFrom(router::Id::UserReplies, router::Id::Entry, keys_[i]);
 #endif
@@ -83,7 +90,8 @@ void UserListScreen::onKey(const KeyEvent& k) {
     }
     case Action::Left:
     case Action::Back:
-      router::go(router::Id::Profile, user_);
+      if (kind_ == Kind::Blocks) router::go(router::Id::Account);
+      else router::go(router::Id::Profile, user_);
       break;
     default:
       break;
@@ -91,12 +99,26 @@ void UserListScreen::onKey(const KeyEvent& k) {
 }
 
 void UserListScreen::onEvent(const Event& e) {
-  if (e.type != (guilds_ ? EvtType::UserGuildsUpdated : EvtType::UserRepliesUpdated)) return;
+  const EvtType want = kind_ == Kind::Blocks ? EvtType::BlocksUpdated
+                       : guilds_             ? EvtType::UserGuildsUpdated
+                                             : EvtType::UserRepliesUpdated;
+  if (e.type != want) return;
   asked_ = loading_ = false;
   failed_ = !e.ok;
 }
 
 std::vector<ListItem> UserListScreen::rows(int64_t nowMs) {
+  std::vector<ListItem> items;
+  keys_.clear();
+  if (kind_ == Kind::Blocks) {
+    std::vector<BlockRow> blocks = lockedPeople().with([](PeopleState& s) { return s.blockRows; });
+    more_ = false;
+    for (const BlockRow& b : blocks) {
+      items.push_back(ListItem{utf8ToU32(blockRowLabel(b)), U""});
+      keys_.push_back(b.username);
+    }
+    return items;
+  }
   std::vector<UserReply> replies;
   std::vector<UserGuild> guilds;
   lockedPeople().with([&](PeopleState& s) {
@@ -109,8 +131,6 @@ std::vector<ListItem> UserListScreen::rows(int64_t nowMs) {
       more_ = !s.repliesCursor.empty();
     }
   });
-  std::vector<ListItem> items;
-  keys_.clear();
   if (guilds_) {
     for (const auto& g : guilds) {
       ListItem it;
@@ -136,6 +156,7 @@ const char* UserListScreen::emptyText() const {
   return loading_ && app().conn == 0 ? "offline"
          : failed_                   ? "couldn't load"
          : loading_                  ? "loading\u2026"
+         : kind_ == Kind::Blocks     ? "Nobody blocked or muted"
          : guilds_                   ? "not in a guild"
                                      : "no replies yet";
 }
@@ -162,7 +183,10 @@ void UserListScreen::sync(int64_t nowMs) {
   std::vector<ListItem> items = rows(nowMs);
   const int cols = v_->text_.cols(), bottom = v_->text_.rows() - 1;
   const int nav = sideNavWidth(v_->text_);
-  syncStatus(v_->status_, (guilds_ ? U"guilds \u00b7 @" : U"replies \u00b7 @") + utf8ToU32(user_), -1);
+  syncStatus(v_->status_,
+             kind_ == Kind::Blocks ? std::u32string(U"blocked & muted")
+                                   : (guilds_ ? U"guilds \u00b7 @" : U"replies \u00b7 @") + utf8ToU32(user_),
+             -1);
   const bool empty = items.empty();
   list_.setItems(std::move(items));
   placeCells(v_->listView_.obj(), 0, 1, cols - nav, bottom);
@@ -173,6 +197,8 @@ void UserListScreen::sync(int64_t nowMs) {
   v_->navView_.sync(nav, 1, bottom, cols);
   if (asked_) {
     syncHint(v_->hint_, U"loading more\u2026", U"loading more\u2026");
+  } else if (kind_ == Kind::Blocks) {
+    syncHint(v_->hint_, U"\u2191\u2193 pick  \u25CF profile  \u2190 account", U"tap a person  \u2039 account");
   } else if (guilds_) {
     syncHint(v_->hint_, U"\u2191\u2193 pick  \u25CF guild  \u2190 profile", U"tap a guild  \u2039 profile");
   } else {

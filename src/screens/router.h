@@ -87,9 +87,14 @@ enum class Id {
   Topics,         // every topic, from the Feed's commands
   Topic,          // a topic's entries; arg = its name
   Jukebox,        // entries with a song, from the Feed's commands; arg = genre, "" for all
-  Following,      // entries by people I follow (Home)
+  Genres,         // the Jukebox's genres, from its commands
+  Following,      // the Feed's Following tab (Home)
+  Friends,        // the Feed's tabs, from its commands
+  Interests,
+  Discussions,
   UserReplies,    // a user's replies; arg = username
   UserGuilds,     // the guilds a user is in; arg = username
+  Blocks,         // Settings → Account → Blocked & muted
   ProfileEdit,    // Edit profile (your own)
   Notes,          // my notes (Home)
   Note,           // a note; arg = id, or "id\nN" for revision N

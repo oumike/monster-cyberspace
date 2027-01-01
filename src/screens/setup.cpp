@@ -118,7 +118,8 @@ void SetupScreen::build(lv_obj_t* root) {
 
 void SetupScreen::update(int64_t nowMs) {
   const AppState& a = app();
-  if (v_->gate_.due(v_->text_.obj(), nowMs, {wifiUp(), setupApUp(), a.auth, a.cfg.wifi.empty(), pageUp()}))
+  if (v_->gate_.due(v_->text_.obj(), nowMs, {wifiUp(), setupApUp(), a.auth, a.cfg.wifi.empty(), pageUp(),
+                                              int64_t(a.authNote.size())}))
     sync();
 }
 
@@ -159,6 +160,10 @@ void SetupScreen::sync() {
   }
 #endif
   const bool signingIn = app().auth != 1 && app().auth != 2;
+  if (signingIn && !app().authNote.empty()) {  // e.g. a restored backup's sign-in has expired
+    line(1, app().authNote, t.selectBg);
+    ++r;
+  }
 #if RC_WEB_OPT_IN
   // The page is served only once turned on, on web::kPort, and with no mDNS name.
   if (wifiUp() && pageUp()) {

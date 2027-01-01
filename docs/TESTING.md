@@ -32,6 +32,20 @@ These were built without flashing and still need a run on the device. The
 scripted fake-API builds (`m9_fake`, `wio_l2_fake`, `tdeck_fake`) were removed
 on 2026-10-27; the sections marked `m9_fake` passed on it before then.
 
+**Catching up with API 1.0.0 (every board; the T-Deck Plus first):**
+
+- [ ] An account with two-factor sign-in: Log in on this device asks for the Authenticator code after the password; a wrong code says so and lets you retry; the right one signs in; Back from the code returns to email and password
+- [ ] Web config and the CardputerZero desktop app: the Authenticator code line appears only when needed, and signs in
+- [ ] An account without two-factor sign-in still signs in with email and password alone
+- [ ] Feed palette: Friends, Interests and Discussions match the website's tabs; Down on the last loads more; Back returns to the Feed
+- [ ] Home → Following matches the website's Following tab and pages with Down
+- [ ] A profile's Mute then Unmute, Block then Unblock: each asks first, the website agrees, the profile says `you blocked them` while blocked; follows both ways end on a block
+- [ ] Settings → Account → Blocked & muted… lists them with `blocked`/`muted`; Centre opens the profile; with nobody, `Nobody blocked or muted`; with unsaved switches it says "Save or discard changes first"
+- [ ] Feed → Jukebox → Genres: names and track counts match the website; a genre opens its songs; Back returns to Genres, then the Jukebox
+- [ ] CardputerZero desktop app: Mute/Block on a profile, Blocked & muted… on the Account page, the Feed tabs and the Jukebox's Genres button
+- [ ] Restore an old backup (its sign-in token already used): after the restart the device goes to the setup screen saying "Signed out: please log in again", the login form keeps the email and says the same, and signing in (with the code, if asked) works
+- [ ] Log in on this device with Wi-Fi up: a QR code above the email field scans to web config (`http://<device IP>`); it is left out where it doesn't fit (larger text, the Cardputer ADV), and the fields don't overlap it
+
 **Catching up with API 0.9.8 (every board; the Tanmatsu, m9 and Cardputer ADV first):**
 
 - [ ] C-Mail: Delete on your own message asks, then the message goes on both sides; someone else's has no Delete

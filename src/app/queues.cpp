@@ -73,7 +73,7 @@ void refuseCommand(const Command& c) {
     case CmdType::OpenGuild:
     case CmdType::GuildThreadsMore:
     case CmdType::OpenUserPosts:
-    case CmdType::OpenFollowingPosts:
+    case CmdType::OpenFeedTab:
       postEvent(Event{EvtType::SideListUpdated, "", 0, false});
       break;
     case CmdType::OpenGuilds:
@@ -81,6 +81,9 @@ void refuseCommand(const Command& c) {
       break;
     case CmdType::OpenTopics:
       postEvent(Event{EvtType::TopicsUpdated, "", 0, false});
+      break;
+    case CmdType::OpenGenres:
+      postEvent(Event{EvtType::GenresUpdated, "", 0, false});
       break;
     case CmdType::OpenMembers:
       postEvent(Event{EvtType::MembersUpdated, "", 0, false});
@@ -102,6 +105,10 @@ void refuseCommand(const Command& c) {
     case CmdType::Follow:
     case CmdType::Unfollow:
     case CmdType::Poke:
+    case CmdType::Block:
+    case CmdType::Unblock:
+    case CmdType::Mute:
+    case CmdType::Unmute:
       postEvent(Event{EvtType::PeopleWriteDone, busy, 0, false});
       return;
     case CmdType::SaveProfile:
@@ -118,6 +125,9 @@ void refuseCommand(const Command& c) {
       break;
     case CmdType::OpenUserGuilds:
       postEvent(Event{EvtType::UserGuildsUpdated, "", 0, false});
+      break;
+    case CmdType::OpenBlocks:
+      postEvent(Event{EvtType::BlocksUpdated, "", 0, false});
       break;
     case CmdType::OpenNotes:
       postEvent(Event{EvtType::NotesUpdated, "", 0, false});

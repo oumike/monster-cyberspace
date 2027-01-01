@@ -29,6 +29,11 @@ struct UserReply {
   int64_t createdMs = -1;
 };
 
+// GET /v1/users/me/blocks and /v1/users/me/mutes: one user.
+struct UserRef {
+  std::string userId, username;
+};
+
 // GET /v1/users/:username/guilds. role: founder, member or apprentice.
 struct UserGuild {
   std::string slug, name, icon, role;

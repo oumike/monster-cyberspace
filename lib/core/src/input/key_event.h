@@ -38,8 +38,9 @@ struct KeyEvent {
 };
 
 // What the focused text field holds, for a board whose system keyboard and
-// password manager fill it (board::systemKeyboard).
-enum class TextKind : uint8_t { None, Text, Username, Password };
+// password manager fill it (board::systemKeyboard). Code is a one-time
+// (authenticator) code.
+enum class TextKind : uint8_t { None, Text, Username, Password, Code };
 
 // With anyInputWakes false, only a centre hold (ScreenOff) wakes a dark screen,
 // so a stray press or tap in a pocket can't light it or type into it. Boards

@@ -16,6 +16,7 @@
 #include "ui/widgets/entry_list.h"
 #include "ui/widgets/input_line.h"
 #include "ui/widgets/list_view.h"
+#include "ui/widgets/login_flow.h"
 #include "ui/widgets/scroll_bar.h"
 #include "ui/widgets/log_view.h"
 #include "ui/widgets/palette.h"
@@ -2205,6 +2206,64 @@ void test_menu_key_names_the_board_key() {
   TEST_ASSERT_TRUE(withMenuKey(U"ctrlx xctrl", U"vol-") == U"ctrlx xctrl");
 }
 
+static void typeInto(rc::InputLine& in, const char32_t* s) {
+  while (*s) in.insert(*s++);
+}
+
+// Two-factor sign-in: the password typed for the first try goes again with
+// the code, without being typed twice; any other reply wipes it.
+void test_login_flow_keeps_password_for_code() {
+  LoginFlow f;
+  typeInto(f.email, U"ann@example.com");
+  typeInto(f.password, U"hunter22");
+  TEST_ASSERT_NULL(f.check());
+  LoginFlow::Sent first = f.send();
+  TEST_ASSERT_EQUAL_STRING("hunter22", first.password.c_str());
+  TEST_ASSERT_EQUAL_STRING("", first.code.c_str());
+  f.reply(false, true);
+  TEST_ASSERT_TRUE(f.needCode());
+  TEST_ASSERT_EQUAL_STRING("Enter the 6-digit code", f.check());
+  typeInto(f.code, U"123 456");
+  TEST_ASSERT_NULL(f.check());
+  LoginFlow::Sent second = f.send();
+  TEST_ASSERT_EQUAL_STRING("hunter22", second.password.c_str());
+  TEST_ASSERT_EQUAL_STRING("123456", second.code.c_str());
+  TEST_ASSERT_TRUE(f.code.text().empty());
+  f.reply(true, false);
+  TEST_ASSERT_FALSE(f.needCode());
+  TEST_ASSERT_TRUE(f.password.text().empty());
+}
+
+void test_login_flow_back_and_failure_wipe() {
+  LoginFlow f;
+  typeInto(f.email, U"ann@example.com");
+  typeInto(f.password, U"hunter22");
+  f.send();
+  f.reply(false, false);  // wrong password
+  TEST_ASSERT_TRUE(f.password.text().empty());
+  TEST_ASSERT_EQUAL_STRING("Enter your email and password", f.check());
+  typeInto(f.password, U"hunter22");
+  f.send();
+  f.reply(false, true);
+  typeInto(f.code, U"12");
+  f.back();
+  TEST_ASSERT_FALSE(f.needCode());
+  TEST_ASSERT_TRUE(f.password.text().empty());
+  TEST_ASSERT_TRUE(f.code.text().empty());
+  TEST_ASSERT_EQUAL_STRING("ann@example.com", f.email.utf8().c_str());
+}
+
+// The code line is a one-time code to the system's text input, never the
+// username (iOS would offer to save it as one).
+void test_login_flow_field_kinds() {
+  LoginFlow f;
+  TEST_ASSERT_TRUE(f.kind(0) == TextKind::Username);
+  TEST_ASSERT_TRUE(f.kind(1) == TextKind::Password);
+  TEST_ASSERT_TRUE(f.kind(2) == TextKind::None);  // the Sign up row
+  f.reply(false, true);
+  TEST_ASSERT_TRUE(f.kind(2) == TextKind::Code);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_overlay_button_menu);
@@ -2310,5 +2369,8 @@ int main() {
   RUN_TEST(test_slider_minimum);
   RUN_TEST(test_slider_named_stops);
   RUN_TEST(test_menu_key_names_the_board_key);
+  RUN_TEST(test_login_flow_keeps_password_for_code);
+  RUN_TEST(test_login_flow_back_and_failure_wipe);
+  RUN_TEST(test_login_flow_field_kinds);
   return UNITY_END();
 }

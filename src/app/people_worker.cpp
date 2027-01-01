@@ -5,6 +5,7 @@
 
 #include "app/people_worker.h"
 
+#include <algorithm>
 #include <set>
 #include <utility>
 #include <vector>
@@ -22,11 +23,6 @@ namespace rc {
 namespace {
 
 constexpr int kFollowLimit = 50, kFollowPages = 10, kPostsLimit = 10, kRepliesLimit = 20;
-// Following: the API can't list entries by followed users and has no user
-// lookup by id, so Feed pages are scanned for their authorIds: up to
-// kScanPages pages of kScanLimit per load, stopping once kScanWant are found.
-constexpr int kScanLimit = 20, kScanPages = 8;
-constexpr size_t kScanWant = 10;
 
 void post(EvtType t, const std::string& text = "", int code = 0, bool ok = true) {
   postEvent(Event{t, text, code, ok});
@@ -58,10 +54,14 @@ bool PeopleWorker::isPeopleCommand(CmdType t) {
     case CmdType::Follow:
     case CmdType::Unfollow:
     case CmdType::Poke:
+    case CmdType::Block:
+    case CmdType::Unblock:
+    case CmdType::Mute:
+    case CmdType::Unmute:
     case CmdType::OpenUserPosts:
-    case CmdType::OpenFollowingPosts:
     case CmdType::OpenUserReplies:
     case CmdType::OpenUserGuilds:
+    case CmdType::OpenBlocks:
     case CmdType::SaveProfile:
     case CmdType::PinEntry:
     case CmdType::OpenAccount:
@@ -78,10 +78,14 @@ void PeopleWorker::handle(const Command& c) {
     case CmdType::Follow: follow(c); break;
     case CmdType::Unfollow: unfollow(c); break;
     case CmdType::Poke: poke(c); break;
+    case CmdType::Block: setRelation(c.a, true, true); break;
+    case CmdType::Unblock: setRelation(c.a, true, false); break;
+    case CmdType::Mute: setRelation(c.a, false, true); break;
+    case CmdType::Unmute: setRelation(c.a, false, false); break;
     case CmdType::OpenUserPosts: openUserPosts(c.a, c.n == 1); break;
-    case CmdType::OpenFollowingPosts: openFollowingPosts(c.n == 1); break;
     case CmdType::OpenUserReplies: openUserReplies(c.a, c.n == 1); break;
     case CmdType::OpenUserGuilds: openUserGuilds(c.a); break;
+    case CmdType::OpenBlocks: openBlocks(); break;
     case CmdType::SaveProfile: saveProfile(c); break;
     case CmdType::PinEntry: pinEntry(c); break;
     case CmdType::OpenAccount: openAccount(); break;
@@ -108,11 +112,13 @@ void PeopleWorker::openProfile(const std::string& username) {
     post(EvtType::ProfileUpdated, "", e.http == 404 ? 404 : 0, false);
     return;
   }
-  // Blocks change on the website; read them again with each profile.
+  // Blocks and mutes change on the website too; read them again with each profile.
   std::string self;
   std::vector<std::string> blocked;
   std::string pinned;
   bool haveBlocked = api_.me(self, &blocked, &pinned).ok();
+  std::vector<UserRef> mutes;
+  bool haveMuted = api_.mutes(mutes).ok();
   bool needFollows = lockedPeople().with(
       [](PeopleState& s) { return !s.follows.loaded() || !s.follows.cursor().empty(); });
   if (needFollows) loadFollowing();
@@ -120,6 +126,10 @@ void PeopleWorker::openProfile(const std::string& username) {
     if (haveBlocked) {
       s.blocked = std::move(blocked);
       s.pinned = pinned;
+    }
+    if (haveMuted) {
+      s.muted.clear();
+      for (UserRef& u : mutes) s.muted.push_back(std::move(u.username));
     }
     if (s.wanted == username) {
       s.profile = std::move(p);
@@ -179,7 +189,6 @@ void PeopleWorker::follow(const Command& c) {
   } else {
     lockedPeople().with([&](PeopleState& s) { s.follows.set(c.a, followId); });
   }
-  lockedFeed().with([](FeedState& s) { s.store.setSideTag(""); });
   done("Following @" + c.b, true);
   refreshProfile(c.b);
 }
@@ -198,9 +207,30 @@ void PeopleWorker::unfollow(const Command& c) {
   }
   // 404: the follow was already gone.
   lockedPeople().with([&](PeopleState& s) { s.follows.erase(c.a); });
-  lockedFeed().with([](FeedState& s) { s.store.setSideTag(""); });
   done("Unfollowed @" + c.b, true);
   refreshProfile(c.b);
+}
+
+void PeopleWorker::setRelation(const std::string& username, bool block, bool on) {
+  ApiError e = block ? api_.setBlocked(username, on) : api_.setMuted(username, on);
+  if (!e.ok()) {
+    done(e.http == 404 ? std::string("No such user") : errorText(e), false, e.http);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) {
+    std::vector<std::string>& v = block ? s.blocked : s.muted;
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [&](const std::string& n) { return hasUsername({n}, username); }),
+            v.end());
+    if (on) v.push_back(username);
+    // A block ends follows both ways: read who I follow again.
+    if (block && on) s.follows.clear();
+  });
+  if (block && on) loadFollowing();
+  done(std::string(on ? (block ? "Blocked @" : "Muted @") : (block ? "Unblocked @" : "Unmuted @")) +
+           username,
+       true);
+  refreshProfile(username);
 }
 
 void PeopleWorker::poke(const Command& c) {
@@ -255,64 +285,6 @@ void PeopleWorker::openUserPosts(const std::string& username, bool append) {
   post(EvtType::SideListUpdated);
 }
 
-void PeopleWorker::openFollowingPosts(bool append) {
-  std::string cursor;
-  if (append) {
-    cursor = lockedFeed().with([](FeedState& s) { return s.store.sideCursor(); });
-    if (cursor.empty()) {
-      post(EvtType::SideListUpdated);
-      return;
-    }
-  } else {
-    lockedFeed().with([](FeedState& s) { s.store.setSideList({}, "", false); });
-  }
-  setFeedLoading(true);
-  auto fail = [&](const std::string& text) {
-    setFeedLoading(false);
-    banner(text);
-    post(EvtType::SideListUpdated, "", 0, false);
-  };
-  // Who I follow: loaded once per sign-in (a profile loads it too).
-  bool need = lockedPeople().with(
-      [](PeopleState& s) { return !s.follows.loaded() || !s.follows.cursor().empty(); });
-  if (need && !loadFollowing() &&
-      !lockedPeople().with([](PeopleState& s) { return s.follows.loaded(); }))
-    return fail("Couldn't load who you follow");
-  const std::vector<std::string> list =
-      lockedPeople().with([](PeopleState& s) { return s.follows.followedIds(); });
-  const std::set<std::string> ids(list.begin(), list.end());
-  std::vector<Entry> kept;
-  std::string next = ids.empty() ? std::string() : (append ? cursor : std::string());
-  ApiError e;
-  for (int i = 0; i < kScanPages && !ids.empty(); ++i) {
-    std::vector<Entry> page;
-    std::string after;
-    int limit = kScanLimit;
-    for (;;) {
-      page.clear();
-      e = api_.feed(next, limit, page, after);
-      if (e.code != "TOO_LARGE") break;
-      limit = nextSmallerLimit(limit);
-      if (limit <= 0) break;
-    }
-    if (!e.ok()) break;
-    for (Entry& en : page)
-      if (ids.count(en.authorId)) kept.push_back(std::move(en));
-    next = after;
-    if (next.empty() || kept.size() >= kScanWant) break;
-  }
-  if (!e.ok() && kept.empty())
-    return fail(e.code == "TOO_LARGE" ? std::string("Too large to load") : errorText(e));
-  if (!e.ok()) banner(errorText(e));  // keep what was found; ↓ resumes from there
-  lockedFeed().with([&](FeedState& s) {
-    s.store.setSideList(std::move(kept), next, append);
-    // Kept for Back from an entry; a follow or unfollow drops it.
-    if (!append) s.store.setSideTag(kFollowingSideTag);
-    s.loading = false;
-  });
-  post(EvtType::SideListUpdated);
-}
-
 void PeopleWorker::openUserReplies(const std::string& username, bool append) {
   std::string cursor;
   if (append) {
@@ -344,6 +316,27 @@ void PeopleWorker::openUserReplies(const std::string& username, bool append) {
     s.repliesCursor = next;
   });
   post(EvtType::UserRepliesUpdated);
+}
+
+void PeopleWorker::openBlocks() {
+  std::vector<UserRef> blocked, muted;
+  ApiError e = api_.blocks(blocked);
+  if (e.ok()) e = api_.mutes(muted);
+  if (!e.ok()) {
+    banner(errorText(e));
+    post(EvtType::BlocksUpdated, "", 0, false);
+    return;
+  }
+  lockedPeople().with([&](PeopleState& s) {
+    s.blockRows = mergeBlockRows(blocked, muted);
+    s.blocked.clear();
+    s.muted.clear();
+    for (const BlockRow& r : s.blockRows) {
+      if (r.blocked) s.blocked.push_back(r.username);
+      if (r.muted) s.muted.push_back(r.username);
+    }
+  });
+  post(EvtType::BlocksUpdated);
 }
 
 void PeopleWorker::openUserGuilds(const std::string& username) {

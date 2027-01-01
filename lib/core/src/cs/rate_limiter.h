@@ -46,6 +46,8 @@ RateLimiter makeAttendLimiter();
 RateLimiter makeMembershipLimiter();
 // Follows and unfollows each have their own.
 RateLimiter makeFollowLimiter();
+// Block, unblock, mute and unmute share it: 10 a minute, 100 a day.
+RateLimiter makeBlockLimiter();
 // Profile saves: 2 a minute, 15 a day.
 RateLimiter makeProfileLimiter();
 RateLimiter makeSettingsLimiter();  // account settings: 2 a minute, 15 a day

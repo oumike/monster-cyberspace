@@ -235,9 +235,12 @@ class FakeFeedSource : public FeedSource {
   void openProfile(const std::string& username);
   void follow(const Command& c, bool on);
   void poke(const Command& c);
+  void setRelation(const Command& c, bool block, bool on);
+  void openBlocks();
   void openUserPosts(const std::string& username);
-  void openFollowingPosts();
+  void openFeedTab();
   void openTopics();
+  void openGenres();
   void openTopic(const std::string& name);
   void openJukebox(const std::string& genre);
 #if RC_FEAT_PROGRAMS
@@ -273,6 +276,8 @@ class FakeFeedSource : public FeedSource {
   RateLimiter unfollowL_ = makeFollowLimiter();
   RateLimiter pokeL_ = makePokeLimiter();
   std::set<std::string> followed_{"id-rain"};  // user ids
+  std::set<std::string> blocked_{"troll"}, muted_;  // usernames
+  RateLimiter blockL_ = makeBlockLimiter();
   int seq_ = 0, noticeN_ = 0;
   esp_timer_handle_t timer_ = nullptr;
 };
@@ -539,7 +544,12 @@ void FakeFeedSource::command(const Command& c) {
     case CmdType::Follow: follow(c, true); break;
     case CmdType::Unfollow: follow(c, false); break;
     case CmdType::Poke: poke(c); break;
+    case CmdType::Block: setRelation(c, true, true); break;
+    case CmdType::Unblock: setRelation(c, true, false); break;
+    case CmdType::Mute: setRelation(c, false, true); break;
+    case CmdType::Unmute: setRelation(c, false, false); break;
     case CmdType::OpenTopics: openTopics(); break;
+    case CmdType::OpenGenres: openGenres(); break;
     case CmdType::OpenTopic:
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openTopic(c.a);
@@ -552,9 +562,13 @@ void FakeFeedSource::command(const Command& c) {
       if (c.n == 1) post(EvtType::SideListUpdated);  // one page
       else openJukebox(c.a);
       break;
-    case CmdType::OpenFollowingPosts: openFollowingPosts(); break;
+    case CmdType::OpenFeedTab:
+      if (c.a == "more") post(EvtType::SideListUpdated);  // one page
+      else openFeedTab();
+      break;
     case CmdType::OpenUserReplies: post(EvtType::UserRepliesUpdated, "", 0, false); break;
     case CmdType::OpenUserGuilds: post(EvtType::UserGuildsUpdated, "", 0, false); break;
+    case CmdType::OpenBlocks: openBlocks(); break;
     case CmdType::OpenAccount: post(EvtType::AccountLoaded); break;  // everything on
     case CmdType::SaveAccount: post(EvtType::AccountSaved, "Not in the demo", 0, false); break;
     case CmdType::PinEntry:
@@ -1381,9 +1395,11 @@ void FakeFeedSource::openProfile(const std::string& username) {
   }
   if (h % 5 == 0) p.websiteUrl = "https://" + username + ".example";
   bool following;
-  std::vector<std::string> mine;
+  std::vector<std::string> mine, blocked, muted;
   {
     std::lock_guard<std::mutex> g(mu_);
+    blocked.assign(blocked_.begin(), blocked_.end());
+    muted.assign(muted_.begin(), muted_.end());
     for (const Entry& e : entries_)
       if (e.author == username) ++p.publicPosts;
     following = followed_.count(p.userId) > 0;
@@ -1396,7 +1412,8 @@ void FakeFeedSource::openProfile(const std::string& username) {
     s.profile = std::move(p);
     s.loaded = true;
     s.loading = false;
-    s.blocked = {"troll"};
+    s.blocked = std::move(blocked);
+    s.muted = std::move(muted);
     s.follows.clear();
     std::vector<Follow> page;
     for (const std::string& id : mine) page.push_back(Follow{"f-" + id, "id-oumike", id});
@@ -1423,6 +1440,38 @@ void FakeFeedSource::follow(const Command& c, bool on) {
   }
   post(EvtType::PeopleWriteDone, (on ? "Following @" : "Unfollowed @") + c.b);
   openProfile(c.b);
+}
+
+void FakeFeedSource::openBlocks() {
+  std::vector<UserRef> blocked, muted;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const std::string& n : blocked_) blocked.push_back(UserRef{"id-" + n, n});
+    for (const std::string& n : muted_) muted.push_back(UserRef{"id-" + n, n});
+  }
+  lockedPeople().with([&](PeopleState& s) { s.blockRows = mergeBlockRows(blocked, muted); });
+  post(EvtType::BlocksUpdated);
+}
+
+// Block and mute apply locally; a block ends my follow of them.
+void FakeFeedSource::setRelation(const Command& c, bool block, bool on) {
+  std::string why;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    if (!limited(blockL_, why)) {
+      std::set<std::string>& set = block ? blocked_ : muted_;
+      if (on) set.insert(c.a);
+      else set.erase(c.a);
+      if (block && on) followed_.erase("id-" + c.a);
+    }
+  }
+  if (!why.empty()) {
+    post(EvtType::PeopleWriteDone, why, 0, false);
+    return;
+  }
+  post(EvtType::PeopleWriteDone,
+       std::string(on ? (block ? "Blocked @" : "Muted @") : (block ? "Unblocked @" : "Unmuted @")) + c.a);
+  openProfile(c.a);
 }
 
 void FakeFeedSource::poke(const Command& c) {
@@ -1457,8 +1506,8 @@ void FakeFeedSource::openUserPosts(const std::string& username) {
   post(EvtType::SideListUpdated);
 }
 
-// Following: the scripted entries by the users followed here (ids "id-<name>").
-void FakeFeedSource::openFollowingPosts() {
+// Every Feed tab: the scripted entries by the users followed here (ids "id-<name>").
+void FakeFeedSource::openFeedTab() {
   std::vector<Entry> entries;
   {
     std::lock_guard<std::mutex> g(mu_);
@@ -1467,10 +1516,28 @@ void FakeFeedSource::openFollowingPosts() {
   }
   lockedFeed().with([&](FeedState& s) {
     s.store.setSideList(std::move(entries), "", false);
-    s.store.setSideTag(kFollowingSideTag);
     s.loading = false;
   });
   post(EvtType::SideListUpdated);
+}
+
+// Genres: counted from the scripted songs, most tracks first.
+void FakeFeedSource::openGenres() {
+  std::map<std::string, int> counts;
+  {
+    std::lock_guard<std::mutex> g(mu_);
+    for (const Entry& e : entries_)
+      if (!e.song.genre.empty()) ++counts[e.song.genre];
+  }
+  std::vector<Genre> genres;
+  for (const auto& kv : counts) genres.push_back(Genre{kv.first, kv.first, kv.second});
+  std::stable_sort(genres.begin(), genres.end(),
+                   [](const Genre& a, const Genre& b) { return a.tracks > b.tracks; });
+  lockedFeed().with([&](FeedState& s) {
+    s.genres = std::move(genres);
+    s.genresLoaded = true;
+  });
+  post(EvtType::GenresUpdated);
 }
 
 // Topics: counted from the scripted entries, most entries first.

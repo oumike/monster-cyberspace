@@ -480,18 +480,25 @@ and installs it beside itself. The boards it has a build for are
 | `crowpanel50` | `elecrow-esp32s3-5in` | `elecrow-esp32s3-5in` | `-ota.bin` |
 | `pager` | `lilygo-t-lora-pager` | `t-lora-pager` | `-ota.bin` |
 | `tdeck_pro` | `lilygo-t-deck-pro` | `t-deck-pro` | `-ota.bin` |
-| `cardputer_adv` | `m5stack-cardputer` | `cardputer` | `-app.bin` |
+| `cardputer_adv` | `m5stack-cardputer` | `cardputer-adv` (set at runtime on the ADV) | `-app.bin` |
 | `tdisplay_p4` | `lilygo-t-display-p4` | `t-display-p4` | `-ota.bin` |
 | `tab5` | `m5stack-tab5` | `tab5` | `-ota.bin` |
 
-Launcher has no build for the CrowPanel Advance 3.5" (its `elecrow` env is
-the older ESP32 panel), the Mesh Deck, the Cyber Deck Plus or the Tanmatsu.
-Submit the app-only image
+Launcher has no build for the CrowPanel Advance 3.5" (its `elecrow` envs are
+the ESP32 CrowPanel Basic panels), the Mesh Deck, the Cyber Deck Plus or the Tanmatsu.
+List the app-only image
 from the table: Launcher sizes the app slot to it. A factory image would make
 Launcher reserve our whole first app partition (6.25 MB; the Cardputer ADV's
-7.75 MB does not fit beside Launcher at all). Listing a release is a
-submission to LauncherHub (through M5Burner, or an issue on
-bmorcelli/Launcher); nothing in this repo or its workflows does it.
+7.75 MB does not fit beside Launcher at all).
+
+LauncherHub lists this firmware from its GitHub releases, not M5Burner: the
+"Monster for Cyberspace" entry in
+[bmorcelli/M5Stack-json-fw](https://github.com/bmorcelli/M5Stack-json-fw)'s
+`3rd/update_firmware.json` maps each category's JSON file to a release asset
+pattern. That repo's Database Update workflow picks up every new release by
+itself, so a release needs nothing more. A new board or a renamed asset needs
+a pull request there that edits the entry. A device's `name` and the entry's
+`fid_prefix` make the firmware id, so keep them as they are.
 
 Under Launcher the device runs Launcher's partition table: Launcher in a
 `test` (ESP32-S3) or `factory` (ESP32-P4) app at `0x10000`, this firmware in an
